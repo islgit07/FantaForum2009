@@ -7,7 +7,7 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: #0d0c10; color: #e7e3da; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { margin: 0; min-height: 100vh; padding-bottom: 68px; background: #0d0c10; color: #e7e3da; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 48px; }
   header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
   h1 { margin: 0; font-size: 26px; letter-spacing: .16em; color: #e9c98a; font-weight: 600; }
@@ -44,6 +44,13 @@
   .private { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 13px; line-height: 1.7; }
   .private.wolf { border-color: rgba(214,122,109,.3); color: #e6a79c; }
   .err { border: 1px solid rgba(214,122,109,.4); background: rgba(214,122,109,.1); color: #f0b3a8; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 15; }
+  .danmuItem { position: absolute; left: 100%; white-space: nowrap; font-size: 18px; font-weight: 700; color: #f6e7c6; text-shadow: 0 2px 6px #000, 0 0 2px #000; will-change: transform; }
+  .danmuBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(13,12,16,.94); border-top: 1px solid rgba(255,255,255,.09); padding: 10px 16px; }
+  .danmuBar[hidden] { display: none; }
+  .danmuBar .inner { max-width: 1120px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  .danmuBar input { flex: 1; }
+  .danmuBar button { flex: 0 0 auto; }
   a { color: #e9c98a; }
 </style>
 </head>
@@ -108,6 +115,14 @@
         <div class="log" id="logs"></div>
       </section>
     </aside>
+  </div>
+</div>
+
+<div id="danmuLayer" aria-hidden="true"></div>
+<div class="danmuBar" id="danmuBar" hidden>
+  <div class="inner">
+    <input type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，刷新后就没了…">
+    <button type="button" id="danmuSend">发送</button>
   </div>
 </div>
 
@@ -272,9 +287,13 @@
         return r.json().then(function (j) { return { ok: r.ok, j: j }; });
       })
       .then(function (out) {
-        if (out.unauthorized) { $('lobby').hidden = false; $('game').hidden = true; return; }
+        if (out.unauthorized) {
+          $('lobby').hidden = false; $('game').hidden = true; $('danmuBar').hidden = true;
+          $('danmuLayer').textContent = '';
+          return;
+        }
         if (!out.ok) { showError(out.j.error || '加载失败'); return; }
-        $('lobby').hidden = true; $('game').hidden = false;
+        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
         render(out.j);
       }).catch(function () { showError('无法连接论坛服务。'); });
   }
@@ -383,6 +402,37 @@
     return m[r] || r;
   }
 
+  var danmuLane = 0;
+  function spawnDanmu(text) {
+    var n = el('div', 'danmuItem', text);
+    var lanes = Math.max(1, Math.floor((window.innerHeight - 80) / 40));
+    n.style.top = (16 + (danmuLane++ % lanes) * 40) + 'px';
+    $('danmuLayer').appendChild(n);
+    var width = n.offsetWidth || 200;
+    var duration = Math.max(6000, Math.min(14000, Math.round((window.innerWidth + width) / 0.18)));
+    n.style.transition = 'transform ' + duration + 'ms linear';
+    requestAnimationFrame(function () {
+      n.style.transform = 'translateX(calc(-100vw - ' + width + 'px))';
+    });
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, duration + 200);
+  }
+
+  function sendDanmu() {
+    var input = $('danmuText');
+    var text = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+    if (!text) return;
+    fetch('/api/wolf/danmu', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '弹幕发送失败'); return; }
+        showError(''); input.value = '';
+      }).catch(function () { showError('弹幕发送失败，请重试。'); });
+  }
+
   $('cfgSave').onclick = function () {
     if (view && cfgDraft) act({ type: 'config', config: cfgDraft });
   };
@@ -390,11 +440,18 @@
     cfgDirty = false;
     if (view) { cfgDraft = cloneCfg(view.config); render(view); }
   };
+  $('danmuSend').onclick = sendDanmu;
+  $('danmuText').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); }
+  });
 
   loadState();
   var es = new EventSource('/api/events');
   es.addEventListener('wolf', function (e) {
     try { render(JSON.parse(e.data)); } catch (_) {}
+  });
+  es.addEventListener('wolf_danmu', function (e) {
+    try { var d = JSON.parse(e.data); if (d.text) spawnDanmu(String(d.text)); } catch (_) {}
   });
   setInterval(function () { if (!document.hidden) loadState(); }, 10000);
 })();

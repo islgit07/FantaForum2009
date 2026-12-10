@@ -700,6 +700,10 @@ function wolfBroadcast() {
     broadcastTo(uid, 'wolf', view);
   }
 }
+/* 弹幕只走实时 SSE，不写日志、不写数据文件、不进房间状态 */
+function wolfBroadcastDanmu(text) {
+  for (const uid of wolfWatchers) broadcastTo(uid, 'wolf_danmu', { text: text });
+}
 function wolfCheckWinner() {
   const wolves = wolfWolves().length;
   const good = wolfAlive().length - wolves;
@@ -1293,6 +1297,17 @@ route('POST', /^\/api\/wolf\/act$/, async (req, res) => {
   wolfAct(u, b);
   wolfBroadcast();
   sendJSON(res, 200, wolfView(u.id));
+});
+/* 实时弹幕：只推给当前在线的房间观众，不留存 */
+route('POST', /^\/api\/wolf\/danmu$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能发送弹幕。');
+  const b = await readJSON(req);
+  const text = String((b && b.text) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+  if (!text) throw httpError(400, '弹幕不能为空。');
+  wolfBroadcastDanmu(text);
+  sendJSON(res, 200, { ok: true });
 });
 
 /* 二进制图片直传：前端先压缩，再以原始字节上传，XHR 能给出真实进度。
