@@ -725,7 +725,7 @@
       <div class="grid2" style="margin-top:9px">
         <div class="field"><label for="cfgBlankCount">白板数量（任意人数可加）</label>
           <input id="cfgBlankCount" type="number" min="0" max="10" step="1" value="0">
-          <div class="hint" style="margin-top:4px">白板发不到词，属于平民阵营；卧底人数按上方模板自动计算。</div>
+          <div class="hint" style="margin-top:4px">白板发不到词，属于卧底阵营（与卧底一起算人数）；卧底人数按上方模板自动计算。</div>
         </div>
         <div class="field"><label>卧底人数</label>
           <div class="hint" id="spyCountHint" style="padding-top:6px">按人数自动分配。</div>
@@ -760,7 +760,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var view = null, sig = '';
   var cfgMode = 'describe', qaHints = [];
-  var ROLE = { civilian: '平民', spy: '卧底', blank: '白板' };
+  var ROLE = { civilian: '平民', spy: '卧底', blank: '白板（卧底方）' };
   var PHASE = { waiting: '等待开局', describe: '描述阶段', vote: '投票阶段', qa: '问答阶段', over: '本局结束' };
 
   /* ---------- 棋子造型（座位与投票按钮用） ---------- */
@@ -1130,7 +1130,7 @@
     var s = spyCountFor(n);
     var bc = Math.max(0, Math.floor(Number($('cfgBlankCount').value) || 0));
     $('spyCountHint').textContent = Number.isFinite(n) && n >= 4
-      ? (n + ' 人 → ' + s + ' 卧底 · ' + Math.max(0, n - s - bc) + ' 平民' + (bc ? ' · ' + bc + ' 白板' : ''))
+      ? (n + ' 人 → ' + s + ' 卧底 · ' + Math.max(0, n - s - bc) + ' 平民' + (bc ? ' · ' + bc + ' 白板（卧底方）' : ''))
       : '按人数自动分配。';
   }
   renderTpl();

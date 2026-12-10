@@ -1499,7 +1499,7 @@ setInterval(function () { if (soupRefresh()) soupBroadcast(); }, 5000).unref();
 
 /* ---------- 谁是卧底：论坛唯一房间（工具12） ----------
  * 主持人不占席位、只发词与开局；身份/词只按账号私发，弹幕独立事件、不写库。
- * 描述版：4 人 3 平民 + 1 卧底；5 人可选白板；6–8 人 2 卧底；9–12 人 3 卧底。
+ * 描述版：4 人 3 平民 + 1 卧底；白板归属卧底阵营（与卧底一起算人数）；6–8 人 2 卧底；9–12 人 3 卧底。
  * 问答版：固定 5 人（4 平民 + 1 空白卧底），裁判提示限 5 条，玩家 @ 互相提问，
  *        随时发起指认投票：指认卧底=平民胜，指认错=卧底胜；卧底猜中平民词则翻盘。
  */
@@ -1588,17 +1588,19 @@ function spyCheckEnd() {
   if (SPY.phase === 'over') return true;
   if (SPY.phase === 'waiting') return false;
   const alive = spyAliveSeats();
-  const spies = alive.filter(function (s) { return s.role === 'spy'; }).length;
-  if (spies === 0) {
+  // 描述版白板属于卧底阵营：卧底 + 白板 与平民对拆；问答版没有白板，等价于原来的卧底
+  const evil = alive.filter(function (s) { return s.role === 'spy' || s.role === 'blank'; }).length;
+  const sideName = spyIsQA() ? '卧底' : '卧底方（卧底与白板）';
+  if (evil === 0) {
     SPY.phase = 'over';
-    SPY.result = { winner: 'civilian', reason: '卧底全部出局，平民获胜。' };
-    spyLog('卧底全部出局，平民获胜。');
+    SPY.result = { winner: 'civilian', reason: sideName + '全部出局，平民获胜。' };
+    spyLog(sideName + '全部出局，平民获胜。');
     return true;
   }
-  if (spies >= alive.length - spies) {
+  if (evil >= alive.length - evil) {
     SPY.phase = 'over';
-    SPY.result = { winner: 'spy', reason: '卧底人数不少于平民，卧底获胜。' };
-    spyLog('卧底人数不少于平民，卧底获胜。');
+    SPY.result = { winner: 'spy', reason: sideName + '人数不少于平民，卧底获胜。' };
+    spyLog(sideName + '人数不少于平民，卧底获胜。');
     return true;
   }
   return false;
@@ -1647,6 +1649,9 @@ function spyStartGame() {
   } else {
     const spyCount = spySpyCount(SPY.capacity);
     const blankN = Math.min(SPY.blankCount, Math.max(0, SPY.capacity - spyCount));
+    const civilians = SPY.capacity - spyCount - blankN;
+    spyRequire(spyCount + blankN < civilians,
+      '白板属于卧底方：当前卧底方 ' + (spyCount + blankN) + ' 人已不少于平民 ' + civilians + ' 人，开局会立刻结束，请减少白板数量。');
     roles = [];
     for (let i = 0; i < spyCount; i++) roles.push('spy');
     for (let i = 0; i < blankN; i++) roles.push('blank');
@@ -1732,7 +1737,7 @@ function spyView(uid) {
       ? '5 人 · 4 平民 + 1 卧底（空白）'
       : (SPY.capacity + ' 人 · ' + (SPY.capacity - spySpyCount(SPY.capacity) - SPY.blankCount)
         + ' 平民 + ' + spySpyCount(SPY.capacity) + ' 卧底'
-        + (SPY.blankCount ? ' + ' + SPY.blankCount + ' 白板' : '')),
+        + (SPY.blankCount ? ' + ' + SPY.blankCount + ' 白板（卧底方）' : '')),
     phase: SPY.phase, round: SPY.round, tieNotice: SPY.tieNotice,
     result: SPY.result,
     words: role === 'host'
@@ -1811,7 +1816,7 @@ function spyResolveVote() {
   const out = SPY.seats.find(function (s) { return s.id === leaders[0]; });
   if (out) {
     out.alive = false; out.outRound = SPY.round;
-    spyLog(out.name + ' 被投出局，身份是「' + (out.role === 'spy' ? '卧底' : (out.role === 'blank' ? '白板' : '平民')) + '」。');
+    spyLog(out.name + ' 被投出局，身份是「' + (out.role === 'spy' ? '卧底' : (out.role === 'blank' ? '白板（卧底方）' : '平民')) + '」。');
   }
   if (spyCheckEnd()) return;
   spyNextRound();
@@ -1865,7 +1870,7 @@ function spyAct(u, b) {
       SPY.capacity = cap; SPY.blankCount = blankN; SPY.blank = blankN > 0;
       SPY.civilianWord = cw; SPY.spyWord = sw;
       SPY.hints = [];
-      spyLog('主持人更新了设置：' + cap + ' 人' + (blankN ? '（含 ' + blankN + ' 白板）' : '') + '。');
+      spyLog('主持人更新了设置：' + cap + ' 人' + (blankN ? '（含 ' + blankN + ' 白板·卧底方）' : '') + '。');
     }
     return;
   }
