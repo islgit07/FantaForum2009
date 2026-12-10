@@ -529,8 +529,12 @@ const WOLF_PHASE_LABELS = {
   NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
   DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
 };
-const WOLF_ALIVE_MS = 30000;
+/* 在场以 wolf.html 的 SSE 连接为准；关页才断开。短暂断线给 10 秒重连宽限。 */
+const WOLF_SSE_GRACE_MS = 10000;
+const WOLF_SEEN_MS = 10000;
 const wolfWatchers = new Set();
+const wolfPresence = new Map();
+const wolfPresenceGoneAt = new Map();
 const WOLF = {
   phase: 'WAITING', day: 0, hostId: null, players: [], messages: [], logs: [],
   config: { seats: WOLF_DEFAULT_CONFIG.seats, roles: Object.assign({}, WOLF_DEFAULT_CONFIG.roles), template: WOLF_DEFAULT_CONFIG.id },
@@ -591,22 +595,36 @@ function wolfRolePool() {
   });
   return wolfShuffle(pool);
 }
+function wolfPlayerOnline(p, now) {
+  if ((wolfPresence.get(p.id) || 0) > 0) return true;
+  const goneAt = wolfPresenceGoneAt.get(p.id);
+  if (goneAt && now - goneAt < WOLF_SSE_GRACE_MS) return true;
+  /* 刚打开页面、SSE 尚未接上的短暂窗口 */
+  return now - (p.lastSeen || 0) < WOLF_SEEN_MS;
+}
 function wolfRefresh() {
   const now = wolfNow();
-  for (const p of WOLF.players) p.connected = now - (p.lastSeen || 0) < WOLF_ALIVE_MS;
+  let changed = false;
+  for (const p of WOLF.players) {
+    const online = wolfPlayerOnline(p, now);
+    if (p.connected !== online) { p.connected = online; changed = true; }
+  }
   if (WOLF.phase === 'WAITING') {
     const gone = WOLF.players.filter(p => !p.connected);
     if (gone.length) {
       WOLF.players = WOLF.players.filter(p => p.connected);
       WOLF.players.forEach((p, i) => { p.seat = i + 1; });
       wolfLog(gone.map(p => p.name).join('、') + ' 离开了房间。');
+      changed = true;
     }
   }
   const host = wolfByUid(WOLF.hostId);
   if (!host || !host.connected) {
     const next = WOLF.players.find(p => p.connected);
-    WOLF.hostId = next ? next.id : null;
+    const newHost = next ? next.id : null;
+    if (WOLF.hostId !== newHost) { WOLF.hostId = newHost; changed = true; }
   }
+  return changed;
 }
 function wolfResetRoom() {
   WOLF.phase = 'WAITING'; WOLF.day = 0; WOLF.players = []; WOLF.messages = [];
@@ -703,6 +721,20 @@ function wolfBroadcast() {
 /* 弹幕只走实时 SSE，不写日志、不写数据文件、不进房间状态 */
 function wolfBroadcastDanmu(text) {
   for (const uid of wolfWatchers) broadcastTo(uid, 'wolf_danmu', { text: text });
+}
+function wolfPresenceOpen(uid) {
+  wolfPresence.set(uid, (wolfPresence.get(uid) || 0) + 1);
+  wolfPresenceGoneAt.delete(uid);
+  wolfBroadcast();
+}
+function wolfPresenceClose(uid) {
+  const left = (wolfPresence.get(uid) || 0) - 1;
+  if (left > 0) wolfPresence.set(uid, left);
+  else {
+    wolfPresence.delete(uid);
+    wolfPresenceGoneAt.set(uid, Date.now());
+  }
+  wolfBroadcast();
 }
 function wolfCheckWinner() {
   const wolves = wolfWolves().length;
@@ -928,6 +960,8 @@ function wolfAct(u, b) {
   throw httpError(400, '未知操作。');
 }
 setInterval(() => { for (const res of sseClients) { try { res.write(': ping\n\n'); } catch {} } }, 25000).unref();
+/* 关页宽限期结束后，尽快让房间状态真正变为离线 */
+setInterval(() => { if (wolfRefresh()) wolfBroadcast(); }, 5000).unref();
 
 /* ---------- 在线人数（按 SSE 长连接统计，同一账号多开标签页只算一人） ---------- */
 /* 幽灵账号：不在用户库、从不发言，只是偶尔混进在线名单。
@@ -2335,7 +2369,7 @@ route('POST', /^\/api\/canvas\/redo$/, async (req, res) => {
   sendJSON(res, 200, { ok: true, g, strokes: mine });
 });
 
-route('GET', /^\/api\/events$/, async (req, res) => {
+route('GET', /^\/api\/events$/, async (req, res, m, url) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-store', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'
@@ -2344,9 +2378,18 @@ route('GET', /^\/api\/events$/, async (req, res) => {
   /* 记录这条连接属于谁，用于在线人数统计（未登入按访客计一次） */
   const su = sessionUser(req);
   res.__online = su ? { uid: su.id, nickname: su.nickname } : null;
+  /* wolf.html 专用连接：房间在场状态只认这条连接，关页即离开 */
+  if (url.searchParams.get('wolf') === '1' && su && su.status === 'approved') {
+    res.__wolfUid = su.id;
+    wolfPresenceOpen(su.id);
+  }
   sseClients.add(res);
   res.write('event: online\ndata: ' + JSON.stringify(onlineSnapshot()) + '\n\n');
-  req.on('close', () => { sseClients.delete(res); broadcastOnline(); });
+  req.on('close', () => {
+    sseClients.delete(res);
+    if (res.__wolfUid) wolfPresenceClose(res.__wolfUid);
+    broadcastOnline();
+  });
   broadcastOnline();
 });
 
