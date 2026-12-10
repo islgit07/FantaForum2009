@@ -42,6 +42,9 @@
   .voteLine { color: #9d968d; }
   .voteLine b { color: #d9d1c6; font-weight: 600; }
   .tally { margin-top: 6px; color: #e9c98a; }
+  .seat.speaking { border-color: rgba(233,201,138,.7); box-shadow: inset 0 0 0 1px rgba(233,201,138,.22); }
+  .voiceBtn.recording { background: #d67a6d; border-color: #d67a6d; color: #1a0f0c; font-weight: 700; }
+  .msg audio { display: block; margin-top: 7px; width: min(340px, 100%); height: 34px; }
   .stack { display: grid; gap: 12px; }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd7cc; }
   .log { max-height: 320px; overflow: auto; display: grid; gap: 6px; font-size: 13px; color: #9d968d; line-height: 1.6; }
@@ -165,7 +168,7 @@
   }
 
   function cloneCfg(c) {
-    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template, sheriff: !!c.sheriff, revealVotes: !!c.revealVotes };
+    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template, sheriff: !!c.sheriff };
   }
 
   function cfgSummary(c) {
@@ -173,7 +176,6 @@
       .map(function (k) { return (c.roles[k] > 1 ? c.roles[k] : '') + ROLE_NAMES[k]; });
     var text = c.seats + ' 人 · ' + parts.join(' / ');
     if (c.sheriff) text += ' · 竞选警长';
-    if (c.revealVotes) text += ' · 公开票型';
     return text;
   }
 
@@ -209,7 +211,7 @@
       b.onclick = function () {
         cfgDraft = {
           seats: t.seats, roles: Object.assign({}, t.roles), template: t.id,
-          sheriff: !!cfgDraft.sheriff, revealVotes: !!cfgDraft.revealVotes
+          sheriff: !!cfgDraft.sheriff
         };
         cfgDirty = true;
         renderConfigEditor(v);
@@ -240,8 +242,8 @@
       addField(ROLE_NAMES[k], k, k === 'Werewolf' ? v.config.maxWolves : (k === 'Villager' ? v.config.maxSeats : 1));
     });
     var flags = el('div', 'row'); flags.style.marginTop = '12px'; flags.style.gridColumn = '1 / -1';
-    ['sheriff', 'revealVotes'].forEach(function (key) {
-      var labelText = key === 'sheriff' ? '竞选警长' : '公开票型';
+    ['sheriff'].forEach(function (key) {
+      var labelText = '竞选警长（票型始终公开）';
       var label = el('label', 'check');
       var input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!cfgDraft[key];
       input.onchange = function () { cfgDraft[key] = input.checked; cfgDirty = true; updateCfgCheck(v); };
@@ -280,13 +282,90 @@
     return box;
   }
 
+  /* ---- 语音发言：MediaRecorder 录音 → 内存上传 → 发言时绑定 voiceId ---- */
+  var recorder = null, recStream = null, recTimer = null, recChunks = [], recBtn = null;
+  function resetRecBtn() {
+    if (!recBtn) return;
+    recBtn.classList.remove('recording');
+    recBtn.textContent = '语音发言';
+    recBtn = null;
+  }
+  function stopRecording() {
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    if (recorder && recorder.state === 'recording') recorder.stop();
+    if (recStream) { recStream.getTracks().forEach(function (t) { t.stop(); }); recStream = null; }
+  }
+  function startRecording(actionType) {
+    if (recorder && recorder.state === 'recording') { stopRecording(); return; }
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showError('语音发言请用 https://怪啖论坛.cn/wolf.html 打开（浏览器只允许安全地址使用麦克风）。');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recStream = stream;
+      var mime = '';
+      ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].some(function (m) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; return true; }
+        return false;
+      });
+      var mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recChunks = [];
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      mr.onstop = function () {
+        recorder = null; recStream = null;
+        if (recTimer) { clearInterval(recTimer); recTimer = null; }
+        var blob = new Blob(recChunks, { type: mr.mimeType || mime || 'audio/webm' });
+        var btn = recBtn; resetRecBtn();
+        if (blob.size < 512) { showError('录音太短，请重试。'); return; }
+        showError('正在发送语音…');
+        fetch('/api/wolf/voice', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (out) {
+            if (!out.ok) { showError(out.j.error || '语音上传失败。'); return; }
+            act({ type: actionType, voiceId: out.j.id });
+          }).catch(function () { showError('语音上传失败，请重试。'); });
+        if (btn && btn.parentNode) btn.blur();
+      };
+      mr.start(); recorder = mr;
+      recBtn = el('button', 'voiceBtn recording', '停止录音并发送（0s）');
+      recBtn.type = 'button'; recBtn.onclick = function () { stopRecording(); };
+      var startAt = Date.now();
+      recTimer = setInterval(function () {
+        var at = Math.floor((Date.now() - startAt) / 1000);
+        if (recBtn) recBtn.textContent = '停止录音并发送（' + at + 's）';
+        if (at >= 60) stopRecording();
+      }, 250);
+      /* 把新按钮换掉原来的「语音发言」按钮 */
+      var old = document.querySelector('#actions .voiceBtn:not(.recording)');
+      if (old && old.parentNode) old.parentNode.replaceChild(recBtn, old);
+    }).catch(function () { showError('无法使用麦克风：请检查权限，并用 https://怪啖论坛.cn/wolf.html 打开。'); });
+  }
+  function speechBox(actionType, placeholder) {
+    var row = el('div', 'row');
+    var input = document.createElement('input');
+    input.type = 'text'; input.maxLength = 500; input.placeholder = placeholder || '说点什么…';
+    var send = el('button', 'primary', '文字发言'); send.type = 'button';
+    send.onclick = function () {
+      var text = input.value.trim();
+      if (!text) { showError('请输入内容，或改用语音发言。'); return; }
+      act({ type: actionType, content: text });
+    };
+    var voice = el('button', 'voiceBtn', '语音发言'); voice.type = 'button';
+    voice.title = '需要用 https://怪啖论坛.cn/wolf.html 打开';
+    voice.onclick = function () { startRecording(actionType); };
+    row.appendChild(input); row.appendChild(send); row.appendChild(voice);
+    return row;
+  }
+
   function actionButton(label, type, extra, cls) {
     var b = el('button', 'primary ' + (cls || ''), label);
     b.type = 'button';
     b.onclick = function () {
       var payload = { type: type };
       Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
-      var noTarget = { witch: 1, speak: 1, start: 1, endSpeech: 1, restart: 1, sheriffSignup: 1, endSheriffSignup: 1, sheriffSpeak: 1, endSheriffSpeech: 1 };
+      var noTarget = { witch: 1, speak: 1, start: 1, endSpeech: 1, restart: 1, sheriffSignup: 1, endSheriffSignup: 1, sheriffSpeak: 1, endSheriffSpeech: 1, sheriffHandover: 1, speechOrder: 1 };
       if (payload.targetSeat === undefined && !noTarget[type]) {
         showError('请先选择目标。'); return;
       }
@@ -336,7 +415,8 @@
 
     var pc = $('players'); pc.textContent = '';
     v.players.forEach(function (p) {
-      var box = el('div', 'seat' + (p.alive ? '' : ' dead'));
+      var speaking = v.phase === 'DAY_SPEECH' && v.currentSpeaker === p.seat;
+      var box = el('div', 'seat' + (p.alive ? '' : ' dead') + (speaking ? ' speaking' : ''));
       var top = el('div', 'top');
       var name = el('span');
       name.appendChild(el('span', 'no', p.seat));
@@ -372,12 +452,7 @@
       var signed = v.sheriff && v.sheriff.candidates.length ? v.sheriff.candidates.map(function (p) { return p.seat + ' 号'; }).join('、') : '暂无';
       ac.appendChild(el('div', 'hint', '已报名：' + signed));
     } else if (v.phase === 'SHERIFF_SPEECH') {
-      if (v.can.sheriffSpeak) {
-        var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 500; inp.placeholder = '说点什么…';
-        var snd = el('button', 'primary', '发言'); snd.type = 'button';
-        snd.onclick = function () { act({ type: 'sheriffSpeak', content: inp.value }); };
-        ac.appendChild(inp); ac.appendChild(snd);
-      }
+      if (v.can.sheriffSpeak) ac.appendChild(speechBox('sheriffSpeak', '竞选发言…'));
       if (v.can.endSheriffSpeech) ac.appendChild(actionButton('结束竞选发言', 'endSheriffSpeech', {}));
     } else if (v.phase === 'SHERIFF_VOTE') {
       if (v.can.sheriffVote) {
@@ -407,12 +482,27 @@
     } else if (v.phase === 'NIGHT_SEER' && v.can.seer) {
       ac.appendChild(targetButtons(others));
       ac.appendChild(actionButton('查验', 'seer', { targetSeat: selected }));
+    } else if (v.phase === 'SHERIFF_HANDOVER') {
+      if (v.can.sheriffHandover) {
+        ac.appendChild(targetButtons(alive.filter(function (p) { return p.seat !== (v.sheriff.pendingTransfer || {}).fromSeat; })));
+        ac.appendChild(actionButton('移交警徽', 'sheriffHandover', { targetSeat: selected }));
+        ac.appendChild(actionButton('撕毁警徽', 'sheriffHandover', { destroy: true }, 'danger'));
+      } else ac.appendChild(el('div', 'hint', '等待前任警长决定警徽去向。'));
+    } else if (v.phase === 'SPEECH_ORDER') {
+      if (v.can.chooseSpeechOrder) {
+        ac.appendChild(el('div', 'hint', '你决定今天从哪一侧开始发言（警长最后一个发言）。'));
+        var ob = el('div', 'row');
+        var left = el('button', 'primary', '从警左开始'); left.type = 'button';
+        left.onclick = function () { act({ type: 'speechOrder', direction: 'left' }); };
+        var right = el('button', 'primary', '从警右开始'); right.type = 'button';
+        right.onclick = function () { act({ type: 'speechOrder', direction: 'right' }); };
+        ob.appendChild(left); ob.appendChild(right); ac.appendChild(ob);
+      } else ac.appendChild(el('div', 'hint', '等待警长决定今天的发言顺序。'));
     } else if (v.phase === 'DAY_SPEECH') {
-      if (v.can.speak) {
-        var input2 = document.createElement('input'); input2.type = 'text'; input2.maxLength = 500; input2.placeholder = '说点什么…';
-        var send = el('button', 'primary', '发言'); send.type = 'button';
-        send.onclick = function () { act({ type: 'speak', content: input2.value }); };
-        ac.appendChild(input2); ac.appendChild(send);
+      if (v.can.speak) ac.appendChild(speechBox('speak', '轮到你发言…'));
+      else if (v.currentSpeaker) ac.appendChild(el('div', 'hint', '当前发言：' + v.currentSpeaker + ' 号。'));
+      if (v.speechOrder && v.speechOrder.length) {
+        ac.appendChild(el('div', 'hint', '发言顺序：' + v.speechOrder.map(function (s) { return s + ' 号'; }).join(' → ')));
       }
       if (v.can.endSpeech) ac.appendChild(actionButton('结束发言，开始投票', 'endSpeech', {}));
     } else if (v.phase === 'DAY_VOTE' && v.can.vote) {
@@ -433,14 +523,27 @@
     if (v.private.wolfTeammates && v.private.wolfTeammates.length) pv.appendChild(el('div', 'private wolf', '狼人同伴：' + v.private.wolfTeammates.map(function (p) { return p.seat + ' 号 ' + p.name; }).join('、')));
     if (v.private.role === 'Witch') pv.appendChild(el('div', 'private', '解药：' + (v.private.witchHealAvailable ? '可用' : '已用') + ' · 毒药：' + (v.private.witchPoisonAvailable ? '可用' : '已用')));
 
-    var mc = $('messages'); mc.textContent = '';
-    if (!v.messages.length) mc.appendChild(el('div', 'hint', '还没有人发言。'));
-    v.messages.forEach(function (m) {
-      var n = el('div', 'msg');
-      n.appendChild(el('b', '', (m.kind === 'sheriff' ? '警上 · ' : '') + m.day + ' · ' + m.playerName));
-      n.appendChild(document.createTextNode(m.content)); mc.appendChild(n);
-    });
-    mc.scrollTop = mc.scrollHeight;
+    var mc = $('messages');
+    var msgsig = v.messages.map(function (m) { return m.id + (m.voiceId || ''); }).join(',');
+    if (mc.dataset.sig !== msgsig) {
+      mc.textContent = '';
+      if (!v.messages.length) mc.appendChild(el('div', 'hint', '还没有人发言。'));
+      v.messages.forEach(function (m) {
+        var n = el('div', 'msg');
+        n.appendChild(el('b', '', (m.kind === 'sheriff' ? '警上 · ' : '') + m.day + ' · ' + m.playerName));
+        if (m.content) n.appendChild(document.createTextNode(m.content));
+        if (m.voiceId) {
+          var audio = document.createElement('audio');
+          audio.controls = true; audio.preload = 'none';
+          audio.src = '/api/wolf/voice/' + encodeURIComponent(m.voiceId);
+          n.appendChild(audio);
+        }
+        if (!m.content && !m.voiceId) n.appendChild(document.createTextNode('（空发言）'));
+        mc.appendChild(n);
+      });
+      mc.dataset.sig = msgsig;
+      mc.scrollTop = mc.scrollHeight;
+    }
 
     renderVoteCard(v);
 
@@ -479,8 +582,10 @@
   function phaseName(p) {
     var m = {
       WAITING: '等待中', SHERIFF_SIGNUP: '警上 · 报名', SHERIFF_SPEECH: '警上 · 竞选发言',
-      SHERIFF_VOTE: '警上 · 竞选投票', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
-      NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
+      SHERIFF_VOTE: '警上 · 竞选投票', SHERIFF_HANDOVER: '警上 · 警徽移交',
+      NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
+      NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家',
+      SPEECH_ORDER: '白天 · 警长定序', DAY_SPEECH: '白天 · 发言',
       DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
     };
     return m[p] || p;

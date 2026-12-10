@@ -526,9 +526,10 @@ const WOLF_TEMPLATES = [
 const WOLF_DEFAULT_CONFIG = WOLF_TEMPLATES[1];
 const WOLF_PHASE_LABELS = {
   WAITING: '等待中', SHERIFF_SIGNUP: '警上 · 报名', SHERIFF_SPEECH: '警上 · 竞选发言',
-  SHERIFF_VOTE: '警上 · 竞选投票',
+  SHERIFF_VOTE: '警上 · 竞选投票', SHERIFF_HANDOVER: '警上 · 警徽移交',
   NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
-  NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
+  NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家',
+  SPEECH_ORDER: '白天 · 警长定序', DAY_SPEECH: '白天 · 发言',
   DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
 };
 /* 在场以 wolf.html 的 SSE 连接为准；关页才断开。短暂断线给 10 秒重连宽限。 */
@@ -541,14 +542,52 @@ const WOLF = {
   phase: 'WAITING', day: 0, hostId: null, players: [], messages: [], logs: [],
   config: {
     seats: WOLF_DEFAULT_CONFIG.seats, roles: Object.assign({}, WOLF_DEFAULT_CONFIG.roles),
-    template: WOLF_DEFAULT_CONFIG.id, sheriff: false, revealVotes: false
+    template: WOLF_DEFAULT_CONFIG.id, sheriff: false
   },
   nightActions: { wolfVotes: {} }, lastGuardTarget: null, votes: {}, hasSpokenToday: {},
-  usedHeal: false, usedPoison: false, pendingHunterSeat: null, afterHunter: null,
-  sheriff: { candidates: [], votes: {}, spoken: {}, holderSeat: null, transferable: false, voteLines: [], voteTally: null },
+  usedHeal: false, usedPoison: false, pendingHunterSeat: null, afterHunter: null, afterHandover: null,
+  sheriff: { candidates: [], votes: {}, spoken: {}, holderSeat: null, pendingTransfer: null, voteLines: [], voteTally: null },
+  speechOrder: null,
   voteLines: [], voteTally: null,
   deaths: [], winner: null
 };
+/* 语音发言：只放内存，不写任何数据文件。跟随房间生命周期，重置/重启即消失。 */
+const WOLF_VOICE_MAX = 900 * 1024;
+const WOLF_VOICE_TTL = 15 * 60 * 1000;
+const wolfVoices = new Map();
+const WOLF_VOICE_MIMES = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav', 'audio/x-wav']);
+function wolfVoicePut(u, mime, buf) {
+  const base = String(mime || '').split(';')[0].trim().toLowerCase();
+  WOLF_VOICE_MIMES.has(base) || throwVoice(400, '不支持的语音格式。');
+  if (!buf.length) throwVoice(400, '语音内容为空。');
+  if (buf.length > WOLF_VOICE_MAX) throwVoice(413, '语音太长，请控制在 60 秒内。');
+  const id = wolfId();
+  wolfVoices.set(id, { id, ownerId: u.id, mime: base, buf, createdAt: wolfNow(), used: false });
+  if (wolfVoices.size > 120) {
+    const oldest = Array.from(wolfVoices.values()).sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (oldest) wolfVoices.delete(oldest.id);
+  }
+  return id;
+}
+function throwVoice(code, msg) { throw httpError(code, msg); }
+function wolfVoiceGet(id) {
+  const v = wolfVoices.get(String(id || ''));
+  if (v && wolfNow() - v.createdAt > WOLF_VOICE_TTL) { wolfVoices.delete(v.id); return null; }
+  return v || null;
+}
+function wolfVoiceClear() { wolfVoices.clear(); }
+/* 语音只能由上传者本人用一次；没绑进发言的语音靠 TTL 自动清理 */
+function wolfUseVoice(u, b) {
+  if (!b || !b.voiceId) return null;
+  const v = wolfVoiceGet(b.voiceId);
+  wolfRequire(v && v.ownerId === u.id && !v.used, '语音不存在或已使用。');
+  v.used = true;
+  return v.id;
+}
+setInterval(() => {
+  const now = wolfNow();
+  for (const [id, v] of wolfVoices) if (now - v.createdAt > WOLF_VOICE_TTL) wolfVoices.delete(id);
+}, 60000).unref();
 function wolfNow() { return Date.now(); }
 function wolfShuffle(arr) {
   const a = arr.slice();
@@ -570,16 +609,17 @@ function wolfConfigSummary(cfg) {
     .map(function (k) { return (cfg.roles[k] > 1 ? cfg.roles[k] : '') + WOLF_ROLE_LABELS[k]; });
   var text = cfg.seats + ' 人 · ' + parts.join(' / ');
   if (cfg.sheriff) text += ' · 竞选警长';
-  if (cfg.revealVotes) text += ' · 公开票型';
   return text;
 }
 function wolfResetSheriff() {
-  WOLF.sheriff = { candidates: [], votes: {}, spoken: {}, holderSeat: null, transferable: false, voteLines: [], voteTally: null };
+  WOLF.sheriff = { candidates: [], votes: {}, spoken: {}, holderSeat: null, pendingTransfer: null, voteLines: [], voteTally: null };
 }
+/* 警长出局：警徽不立刻撕掉，交给死者决定移交还是撕毁 */
 function wolfClearBadgeIf(p) {
   if (p && WOLF.sheriff.holderSeat === p.seat) {
-    wolfLog(p.seat + ' 号警长出局，警徽失效。');
     WOLF.sheriff.holderSeat = null;
+    WOLF.sheriff.pendingTransfer = { fromSeat: p.seat, fromName: p.name };
+    wolfLog(p.seat + ' 号警长出局，可以选择移交警徽或撕毁警徽。');
   }
 }
 function wolfStartSheriffSignup() {
@@ -646,11 +686,11 @@ function wolfNormalizeConfig(raw) {
   wolfRequire(roles.Villager >= 1, '至少需要 1 名村民。');
   wolfRequire(seats - roles.Werewolf > roles.Werewolf, '好人必须多于狼人。');
   var sheriff = input.sheriff === undefined ? !!base.sheriff : !!input.sheriff;
-  var revealVotes = input.revealVotes === undefined ? !!base.revealVotes : !!input.revealVotes;
   var matched = WOLF_TEMPLATES.find(function (t) {
     return t.seats === seats && WOLF_ROLE_KEYS.every(function (key) { return t.roles[key] === roles[key]; });
   });
-  return { seats: seats, roles: roles, sheriff: sheriff, revealVotes: revealVotes, template: matched ? matched.id : 'custom' };
+  /* 票型固定公开，不再提供开关；旧客户端传来的 revealVotes 直接忽略 */
+  return { seats: seats, roles: roles, sheriff: sheriff, template: matched ? matched.id : 'custom' };
 }
 function wolfRolePool() {
   var pool = [];
@@ -696,8 +736,9 @@ function wolfResetRoom() {
   WOLF.nightActions = { wolfVotes: {} }; WOLF.lastGuardTarget = null; WOLF.votes = {};
   WOLF.voteLines = []; WOLF.voteTally = null;
   WOLF.hasSpokenToday = {}; WOLF.usedHeal = false; WOLF.usedPoison = false;
-  WOLF.pendingHunterSeat = null; WOLF.afterHunter = null; WOLF.deaths = []; WOLF.winner = null;
-  wolfResetSheriff();
+  WOLF.pendingHunterSeat = null; WOLF.afterHunter = null; WOLF.afterHandover = null;
+  WOLF.speechOrder = null; WOLF.deaths = []; WOLF.winner = null;
+  wolfResetSheriff(); wolfVoiceClear();
   WOLF.hostId = null;
 }
 function wolfJoin(u) {
@@ -737,7 +778,9 @@ function wolfView(uid) {
     sheriffSpeak: WOLF.phase === 'SHERIFF_SPEECH' && selfAlive && WOLF.sheriff.candidates.indexOf(uid) !== -1 && !WOLF.sheriff.spoken[uid],
     endSheriffSpeech: WOLF.phase === 'SHERIFF_SPEECH' && WOLF.hostId === uid,
     sheriffVote: WOLF.phase === 'SHERIFF_VOTE' && selfAlive && WOLF.sheriff.votes[uid] === undefined,
-    speak: WOLF.phase === 'DAY_SPEECH' && selfAlive && !WOLF.hasSpokenToday[uid],
+    sheriffHandover: !!(WOLF.phase === 'SHERIFF_HANDOVER' && self && WOLF.sheriff.pendingTransfer && self.seat === WOLF.sheriff.pendingTransfer.fromSeat),
+    chooseSpeechOrder: WOLF.phase === 'SPEECH_ORDER' && selfAlive && self.seat === WOLF.sheriff.holderSeat,
+    speak: WOLF.phase === 'DAY_SPEECH' && wolfCanSpeak(uid),
     endSpeech: WOLF.phase === 'DAY_SPEECH' && WOLF.hostId === uid,
     vote: WOLF.phase === 'DAY_VOTE' && selfAlive && WOLF.votes[uid] === undefined,
     hunterShoot: WOLF.phase === 'HUNTER_SHOOT' && self && self.seat === WOLF.pendingHunterSeat,
@@ -748,11 +791,13 @@ function wolfView(uid) {
   else if (WOLF.phase === 'SHERIFF_SIGNUP') hint = can.sheriffSignup ? '想竞选警长就报名；报名结束由房主确认。' : '报名警长中。';
   else if (WOLF.phase === 'SHERIFF_SPEECH') hint = can.sheriffSpeak ? '请进行竞选发言，每人一次。' : '竞选发言进行中。';
   else if (WOLF.phase === 'SHERIFF_VOTE') hint = can.sheriffVote ? '请投给一名报名者。' : '等待其他玩家投票。';
+  else if (WOLF.phase === 'SHERIFF_HANDOVER') hint = can.sheriffHandover ? '你已出局，仍可决定警徽移交给谁，或撕毁警徽。' : '等待前任警长决定警徽去向。';
   else if (WOLF.phase === 'NIGHT_GUARD') hint = can.guard ? '请选择今晚保护的人，不能连续两晚保护同一人。' : '守卫正在行动。';
   else if (WOLF.phase === 'NIGHT_WOLF') hint = can.wolf ? '狼人请统一选择击杀目标。' : '狼人正在行动。';
   else if (WOLF.phase === 'NIGHT_WITCH') hint = can.witch ? '女巫请决定是否救人或用毒。' : '女巫正在行动。';
   else if (WOLF.phase === 'NIGHT_SEER') hint = can.seer ? '预言家请查验一名玩家。' : '预言家正在行动。';
-  else if (WOLF.phase === 'DAY_SPEECH') hint = can.speak ? '请发言，每人每天一次。' : '等待其他人发言。';
+  else if (WOLF.phase === 'SPEECH_ORDER') hint = can.chooseSpeechOrder ? '由你决定今天从警左还是警右开始发言。' : '等待警长决定今天的发言顺序。';
+  else if (WOLF.phase === 'DAY_SPEECH') hint = can.speak ? '轮到你发言，每人每天一次。' : (wolfCurrentSpeaker() ? '当前发言：' + wolfLabel(wolfCurrentSpeaker()) + '。' : '等待其他人发言。');
   else if (WOLF.phase === 'DAY_VOTE') hint = can.vote ? '请选择放逐目标。' : '等待其他玩家投票。';
   else if (WOLF.phase === 'HUNTER_SHOOT') hint = can.hunterShoot ? '你是猎人，请开枪。' : '猎人正在开枪。';
   else if (WOLF.phase === 'GAME_END') hint = WOLF.winner === 'wolf' ? '狼人获胜。' : '好人阵营获胜。';
@@ -760,7 +805,7 @@ function wolfView(uid) {
     single: true, maxPlayers: WOLF.config.seats, phase: WOLF.phase, day: WOLF.day, hostId: WOLF.hostId,
     config: {
       seats: WOLF.config.seats, roles: Object.assign({}, WOLF.config.roles), template: WOLF.config.template,
-      sheriff: !!WOLF.config.sheriff, revealVotes: !!WOLF.config.revealVotes,
+      sheriff: !!WOLF.config.sheriff,
       minSeats: WOLF_SEATS_MIN, maxSeats: WOLF_SEATS_MAX, maxWolves: wolfMaxWolves(WOLF.config.seats),
       summary: wolfConfigSummary(WOLF.config)
     },
@@ -775,14 +820,17 @@ function wolfView(uid) {
     })),
     sheriff: {
       holderSeat: WOLF.sheriff.holderSeat,
+      pendingTransfer: WOLF.sheriff.pendingTransfer ? Object.assign({}, WOLF.sheriff.pendingTransfer) : null,
       candidates: WOLF.sheriff.candidates.map(function (id) { var p = wolfByUid(id); return p ? { seat: p.seat, name: p.name, id: p.id } : null; }).filter(Boolean),
-      voteLines: WOLF.config.revealVotes ? WOLF.sheriff.voteLines : [],
-      voteTally: WOLF.config.revealVotes ? WOLF.sheriff.voteTally : null
+      voteLines: WOLF.sheriff.voteLines,
+      voteTally: WOLF.sheriff.voteTally
     },
+    speechOrder: WOLF.speechOrder ? WOLF.speechOrder.slice() : null,
+    currentSpeaker: wolfCurrentSpeaker(),
     messages: WOLF.messages, logs: WOLF.logs,
-    votes: WOLF.config.revealVotes ? WOLF.votes : {},
-    voteLines: WOLF.config.revealVotes ? WOLF.voteLines : [],
-    voteTally: WOLF.config.revealVotes ? WOLF.voteTally : null,
+    votes: Object.assign({}, WOLF.votes),
+    voteLines: WOLF.voteLines,
+    voteTally: WOLF.voteTally,
     hasSpokenToday: WOLF.hasSpokenToday, deaths: WOLF.deaths, winner: WOLF.winner,
     private: {
       role: started && self ? self.role : null,
@@ -839,15 +887,43 @@ function wolfSettle(next) {
     wolfLog(wolfLabel(WOLF.pendingHunterSeat) + ' 是猎人，可以开枪。');
     return;
   }
+  wolfSettleAfterHunter(next);
+}
+/* 猎人开枪、警徽移交都处理完后再判定胜负与下一阶段 */
+function wolfSettleAfterHunter(next) {
   const winner = wolfCheckWinner();
   if (winner) { WOLF.winner = winner; wolfEndGame(); return; }
+  if (WOLF.sheriff.pendingTransfer) {
+    WOLF.phase = 'SHERIFF_HANDOVER'; WOLF.afterHandover = next;
+    wolfLog('等待前任警长决定警徽去向。');
+    return;
+  }
   if (next === 'NEXT_NIGHT') wolfEnterNight(true); else wolfBeginDaySpeech();
+}
+function wolfResolveHandover(targetSeat, destroy) {
+  const pending = WOLF.sheriff.pendingTransfer;
+  wolfRequire(pending, '现在没有待移交的警徽。');
+  const fromSeat = pending.fromSeat;
+  if (destroy) {
+    WOLF.sheriff.pendingTransfer = null;
+    wolfLog(fromSeat + ' 号撕毁警徽，本局不再设警长。');
+  } else {
+    const target = wolfBySeat(Number(targetSeat));
+    wolfRequire(target && target.alive && target.seat !== fromSeat, '警徽只能移交给场上其他玩家。');
+    WOLF.sheriff.holderSeat = target.seat;
+    WOLF.sheriff.pendingTransfer = null;
+    wolfLog(fromSeat + ' 号把警徽移交给 ' + target.seat + ' 号 ' + target.name + '，投票权重 1.5 票。');
+  }
+  const next = WOLF.afterHandover;
+  WOLF.afterHandover = null;
+  wolfSettleAfterHunter(next);
 }
 function wolfEnterNight(incrementDay) {
   if (incrementDay) WOLF.day += 1;
   WOLF.phase = 'NIGHT_GUARD';
   WOLF.nightActions = { wolfVotes: {} }; WOLF.votes = {}; WOLF.hasSpokenToday = {};
   WOLF.deaths = []; WOLF.pendingHunterSeat = null; WOLF.afterHunter = null;
+  WOLF.speechOrder = null; WOLF.afterHandover = null;
   wolfLog('第 ' + WOLF.day + ' 夜降临。');
   wolfSkipNight('NIGHT_GUARD');
 }
@@ -888,9 +964,46 @@ function wolfResolveNight() {
   else wolfLog('天亮了，出局：' + deaths.map(d => wolfLabel(d.seat)).join('、') + '。');
   wolfSettle('DAY_SPEECH');
 }
+function wolfCurrentSpeaker() {
+  if (!WOLF.speechOrder || !WOLF.speechOrder.length) return null;
+  for (const seat of WOLF.speechOrder) {
+    const p = wolfBySeat(seat);
+    if (p && p.alive && !WOLF.hasSpokenToday[p.id]) return seat;
+  }
+  return null;
+}
+function wolfCanSpeak(uid) {
+  const p = wolfByUid(uid);
+  if (!p || !p.alive || WOLF.hasSpokenToday[uid]) return false;
+  const cur = wolfCurrentSpeaker();
+  return cur === null || cur === p.seat;
+}
 function wolfBeginDaySpeech() {
-  WOLF.phase = 'DAY_SPEECH'; WOLF.hasSpokenToday = {}; WOLF.votes = {};
+  WOLF.hasSpokenToday = {}; WOLF.votes = {}; WOLF.speechOrder = null;
+  const holder = WOLF.sheriff.holderSeat ? wolfBySeat(WOLF.sheriff.holderSeat) : null;
+  if (holder && holder.alive && wolfAlive().length > 1) {
+    WOLF.phase = 'SPEECH_ORDER';
+    wolfLog('第 ' + WOLF.day + ' 天，请警长 ' + holder.seat + ' 号决定发言顺序。');
+    return;
+  }
+  WOLF.speechOrder = wolfAlive().map(p => p.seat).sort((a, b) => a - b);
+  WOLF.phase = 'DAY_SPEECH';
   wolfLog('第 ' + WOLF.day + ' 天，发言开始。每人发言一次。');
+}
+function wolfApplySpeechOrder(direction) {
+  wolfRequire(WOLF.phase === 'SPEECH_ORDER', '现在不是决定发言顺序的阶段。');
+  const holder = WOLF.sheriff.holderSeat ? wolfBySeat(WOLF.sheriff.holderSeat) : null;
+  wolfRequire(holder && holder.alive, '当前没有存活的警长。');
+  wolfRequire(direction === 'left' || direction === 'right', '请选择从警左或警右开始。');
+  const seats = wolfAlive().map(p => p.seat).sort((a, b) => a - b);
+  const at = seats.indexOf(holder.seat);
+  const order = [];
+  for (let i = 1; i <= seats.length; i++) {
+    order.push(direction === 'left' ? seats[(at + i) % seats.length] : seats[(at - i + seats.length) % seats.length]);
+  }
+  WOLF.speechOrder = order;
+  WOLF.phase = 'DAY_SPEECH';
+  wolfLog('发言顺序（' + (direction === 'left' ? '警左' : '警右') + '）：' + order.map(s => s + ' 号').join(' → '));
 }
 function wolfEndSpeech() {
   if (WOLF.phase !== 'DAY_SPEECH') throw httpError(400, '现在不是发言阶段。');
@@ -957,7 +1070,8 @@ function wolfAct(u, b) {
     WOLF.messages = []; WOLF.logs = ['游戏开始。所有人都是怪啖论坛账号。'];
     WOLF.winner = null; WOLF.lastGuardTarget = null; WOLF.usedHeal = false; WOLF.usedPoison = false;
     WOLF.votes = {}; WOLF.voteLines = []; WOLF.voteTally = null;
-    wolfResetSheriff();
+    WOLF.speechOrder = null; WOLF.afterHunter = null; WOLF.afterHandover = null;
+    wolfVoiceClear(); wolfResetSheriff();
     WOLF.day = 1;
     if (WOLF.config.sheriff) wolfStartSheriffSignup(); else wolfEnterNight(false);
     return;
@@ -998,8 +1112,9 @@ function wolfAct(u, b) {
     wolfRequire(WOLF.phase === 'SHERIFF_SPEECH' && p.alive && WOLF.sheriff.candidates.indexOf(u.id) !== -1, '现在不是你的竞选发言。');
     wolfRequire(!WOLF.sheriff.spoken[u.id], '你已经发过竞选发言了。');
     const content = String((b && b.content) || '').replace(/\r/g, '').trim().slice(0, 500);
-    wolfRequire(!!content, '发言不能为空。');
-    WOLF.messages.push({ id: wolfId(), playerId: u.id, playerName: p.name, content: content, day: WOLF.day, ts: wolfNow(), kind: 'sheriff' });
+    const voiceId = wolfUseVoice(u, b);
+    wolfRequire(!!content || !!voiceId, '发言不能为空。');
+    WOLF.messages.push({ id: wolfId(), playerId: u.id, playerName: p.name, content: content, voiceId: voiceId || undefined, day: WOLF.day, ts: wolfNow(), kind: 'sheriff' });
     WOLF.sheriff.spoken[u.id] = true;
     if (WOLF.sheriff.candidates.every(function (id) { return !!WOLF.sheriff.spoken[id]; })) wolfEndSheriffSpeech();
     return;
@@ -1014,6 +1129,16 @@ function wolfAct(u, b) {
     wolfRequire(WOLF.sheriff.candidates.some(function (id) { var c = wolfByUid(id); return c && c.seat === seat; }), '只能投给报名竞选的玩家。');
     WOLF.sheriff.votes[u.id] = seat;
     if (wolfAlive().every(function (x) { return WOLF.sheriff.votes[x.id] !== undefined; })) wolfResolveSheriffVote();
+    return;
+  }
+  if (type === 'sheriffHandover') {
+    wolfRequire(WOLF.phase === 'SHERIFF_HANDOVER' && WOLF.sheriff.pendingTransfer && p.seat === WOLF.sheriff.pendingTransfer.fromSeat, '现在不是你移交警徽。');
+    wolfResolveHandover(seat, b.destroy === true);
+    return;
+  }
+  if (type === 'speechOrder') {
+    wolfRequire(WOLF.phase === 'SPEECH_ORDER' && p.alive && p.seat === WOLF.sheriff.holderSeat, '只有警长可以决定发言顺序。');
+    wolfApplySpeechOrder(b.direction);
     return;
   }
 
@@ -1068,11 +1193,11 @@ function wolfAct(u, b) {
     wolfResolveNight(); return;
   }
   if (type === 'speak') {
-    wolfRequire(WOLF.phase === 'DAY_SPEECH' && p.alive, '现在不是发言阶段。');
-    wolfRequire(!WOLF.hasSpokenToday[u.id], '今天已经发过言了。');
+    wolfRequire(WOLF.phase === 'DAY_SPEECH' && wolfCanSpeak(u.id), '现在不是你的发言顺序。');
     const content = String((b && b.content) || '').replace(/\r/g, '').trim().slice(0, 500);
-    wolfRequire(!!content, '发言不能为空。');
-    WOLF.messages.push({ id: wolfId(), playerId: u.id, playerName: p.name, content, day: WOLF.day, ts: wolfNow() });
+    const voiceId = wolfUseVoice(u, b);
+    wolfRequire(!!content || !!voiceId, '发言不能为空。');
+    WOLF.messages.push({ id: wolfId(), playerId: u.id, playerName: p.name, content, voiceId: voiceId || undefined, day: WOLF.day, ts: wolfNow() });
     WOLF.hasSpokenToday[u.id] = true;
     if (wolfAlive().every(x => WOLF.hasSpokenToday[x.id])) wolfEndSpeech();
     return;
@@ -1096,9 +1221,8 @@ function wolfAct(u, b) {
     wolfClearBadgeIf(target);
     wolfLog(p.seat + ' 号开枪，' + target.seat + ' 号 ' + target.name + ' 出局。');
     WOLF.pendingHunterSeat = null;
-    const winner = wolfCheckWinner();
-    if (winner) { WOLF.winner = winner; wolfEndGame(); return; }
-    if (WOLF.afterHunter === 'NEXT_NIGHT') wolfEnterNight(true); else wolfBeginDaySpeech();
+    const next = WOLF.afterHunter; WOLF.afterHunter = null;
+    wolfSettleAfterHunter(next);
     return;
   }
   throw httpError(400, '未知操作。');
@@ -1486,6 +1610,28 @@ route('POST', /^\/api\/wolf\/danmu$/, async (req, res) => {
   if (!text) throw httpError(400, '弹幕不能为空。');
   wolfBroadcastDanmu(text);
   sendJSON(res, 200, { ok: true });
+});
+/* 语音发言：上传只进内存，读取需论坛登录态；不写日志、不写数据文件 */
+route('POST', /^\/api\/wolf\/voice$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能语音发言。');
+  const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const buf = await readBodyBuffer(req, WOLF_VOICE_MAX);
+  const id = wolfVoicePut(u, mime, buf);
+  sendJSON(res, 200, { ok: true, id: id });
+});
+route('GET', /^\/api\/wolf\/voice\/([a-zA-Z0-9]+)$/, async (req, res, m) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能收听。');
+  const v = wolfVoiceGet(m[1]);
+  if (!v) throw httpError(404, '语音已失效。');
+  res.writeHead(200, {
+    'Content-Type': v.mime, 'Content-Length': v.buf.length,
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(v.buf);
 });
 
 /* 二进制图片直传：前端先压缩，再以原始字节上传，XHR 能给出真实进度。
