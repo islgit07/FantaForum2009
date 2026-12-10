@@ -2,142 +2,383 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>狼人房 · 怪啖论坛</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --gold: #e9c98a;
+    --gold-soft: rgba(233, 201, 138, .28);
+    --ink: #0b0a10;
+    --panel: rgba(16, 14, 22, .82);
+    --line: rgba(255, 255, 255, .1);
+    --text: #ece7dd;
+    --mute: #9a938a;
+    --red: #d67a6d;
+    --blue: #7fb2d8;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; padding-bottom: 68px; background: #0d0c10; color: #e7e3da; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 48px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
-  h1 { margin: 0; font-size: 26px; letter-spacing: .16em; color: #e9c98a; font-weight: 600; }
-  .sub { margin-top: 8px; font-size: 13px; color: #8f8a86; }
-  .badge { border: 1px solid rgba(233,201,138,.25); background: rgba(233,201,138,.07); color: #e9c98a; border-radius: 999px; padding: 5px 12px; font-size: 12px; }
-  .card { border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
-  .grid { display: grid; gap: 16px; }
-  @media (min-width: 880px) { .main { grid-template-columns: minmax(0,1fr) 320px; align-items: start; } }
-  h2 { margin: 0 0 14px; font-size: 16px; color: #e9c98a; font-weight: 600; }
-  .players { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 10px; }
-  .seat { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px 14px; }
-  .seat.dead { opacity: .5; }
-  .seat .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-  .seat .no { color: #e9c98a; font-family: ui-monospace, monospace; margin-right: 6px; }
-  .seat .meta { margin-top: 6px; font-size: 12px; color: #8f8a86; }
-  .hint { color: #aaa39a; font-size: 13px; line-height: 1.7; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  button { border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); color: #ddd7cc; border-radius: 9px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
-  button:hover:not(:disabled) { border-color: rgba(233,201,138,.5); color: #f3dba7; }
-  button:disabled { cursor: not-allowed; opacity: .35; }
-  button.primary { background: #e9c98a; color: #17140f; border-color: #e9c98a; font-weight: 700; }
-  button.danger { background: #d67a6d; color: #1a0f0c; border-color: #d67a6d; font-weight: 700; }
-  button.on { border-color: #e9c98a; background: rgba(233,201,138,.14); color: #f3dba7; }
-  input[type=text], input[type=number] { width: 100%; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.3); color: #eee; border-radius: 9px; padding: 10px 12px; font: inherit; }
-  .cfgGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 10px; margin-top: 12px; }
-  .cfgField label { display: block; font-size: 12px; color: #8f8a86; margin-bottom: 6px; }
-  .cfgButtons { margin-top: 12px; }
-  .badge.sheriff { border-color: rgba(233,201,138,.65); background: rgba(233,201,138,.18); color: #f3dba7; }
-  .badge.running { border-color: rgba(160,190,220,.35); background: rgba(160,190,220,.1); color: #b8cfe4; }
-  .voteBox { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13px; line-height: 1.8; }
-  .voteBox h3 { margin: 0 0 6px; font-size: 13px; color: #e9c98a; font-weight: 600; }
-  .voteLine { color: #9d968d; }
-  .voteLine b { color: #d9d1c6; font-weight: 600; }
-  .tally { margin-top: 6px; color: #e9c98a; }
-  .seat.speaking { border-color: rgba(233,201,138,.7); box-shadow: inset 0 0 0 1px rgba(233,201,138,.22); }
-  .voiceBtn.recording { background: #d67a6d; border-color: #d67a6d; color: #1a0f0c; font-weight: 700; }
-  .msg audio { display: block; margin-top: 7px; width: min(340px, 100%); height: 34px; }
-  .stack { display: grid; gap: 12px; }
-  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd7cc; }
-  .log { max-height: 320px; overflow: auto; display: grid; gap: 6px; font-size: 13px; color: #9d968d; line-height: 1.6; }
-  .msg { border-radius: 9px; background: rgba(0,0,0,.22); padding: 8px 10px; font-size: 13px; }
-  .msg b { color: #e9c98a; font-weight: 600; margin-right: 8px; }
-  .role { font-size: 25px; font-weight: 700; color: #fff; margin: 8px 0 4px; }
-  .private { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 13px; line-height: 1.7; }
-  .private.wolf { border-color: rgba(214,122,109,.3); color: #e6a79c; }
-  .err { border: 1px solid rgba(214,122,109,.4); background: rgba(214,122,109,.1); color: #f0b3a8; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
-  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 15; }
-  .danmuItem { position: absolute; left: 100%; white-space: nowrap; font-size: 18px; font-weight: 700; color: #f6e7c6; text-shadow: 0 2px 6px #000, 0 0 2px #000; will-change: transform; }
-  .danmuBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(13,12,16,.94); border-top: 1px solid rgba(255,255,255,.09); padding: 10px 16px; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(120% 80% at 50% 0%, #2a2338 0%, rgba(20, 17, 28, 0) 60%),
+      radial-gradient(90% 60% at 50% 100%, #1a2233 0%, rgba(13, 12, 16, 0) 70%),
+      #0b0a10;
+    color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+  button { font: inherit; }
+
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 1080px; margin: 0 auto; position: relative; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px 8px;
+    background: linear-gradient(180deg, rgba(10, 9, 14, .92), rgba(10, 9, 14, .55));
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; flex-direction: column; min-width: 0; }
+  .brand b { font-size: 17px; letter-spacing: .18em; color: var(--gold); font-weight: 600; }
+  .brand span { font-size: 11px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dayBadge {
+    flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--gold-soft); background: rgba(233, 201, 138, .08); color: var(--gold);
+    font-size: 12px; white-space: nowrap;
+  }
+  .dayBadge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); opacity: .8; }
+  .iconBtn {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--line); background: rgba(0, 0, 0, .35); color: var(--gold);
+    display: grid; place-items: center; cursor: pointer; padding: 0;
+  }
+  .iconBtn:hover { border-color: var(--gold-soft); }
+  .iconBtn svg { width: 17px; height: 17px; }
+
+  /* ---------- 牌桌 ---------- */
+  .table {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: 104px minmax(0, 1fr) 104px;
+    gap: 8px; padding: 8px 8px 0;
+  }
+  .seats { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 6px 0 8px; scrollbar-width: none; }
+  .seats::-webkit-scrollbar { display: none; }
+
+  .seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: default; }
+  .seat .ring {
+    position: relative; width: 62px; height: 62px; border-radius: 50%;
+    padding: 3px;
+    background: conic-gradient(from 140deg, #6d5a3a, #f0d79e, #8a7146, #f0d79e, #6d5a3a);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .55);
+  }
+  .seat .ring > .face {
+    width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+    background: #17151d center / cover no-repeat;
+    display: grid; place-items: center; color: var(--mute); font-size: 20px; font-weight: 700;
+  }
+  .seat .ring > .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .seat .ring > .num {
+    position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+    min-width: 24px; height: 20px; padding: 0 6px; border-radius: 999px;
+    background: #1c1a24; border: 1px solid var(--gold-soft); color: var(--gold);
+    font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; z-index: 2;
+  }
+  .seat .name {
+    max-width: 96px; font-size: 11px; color: #cfc8bc; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 11px;
+  }
+  .seat .tags { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; min-height: 16px; }
+  .tag {
+    font-size: 10px; line-height: 14px; padding: 1px 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(0, 0, 0, .4); color: var(--mute); white-space: nowrap;
+  }
+  .tag.gold { border-color: var(--gold-soft); background: rgba(233, 201, 138, .16); color: var(--gold); }
+  .tag.blue { border-color: rgba(127, 178, 216, .4); background: rgba(127, 178, 216, .12); color: var(--blue); }
+  .tag.red { border-color: rgba(214, 122, 109, .4); background: rgba(214, 122, 109, .12); color: #e9a79c; }
+  .tag.me { border-color: rgba(255, 255, 255, .28); color: #fff; }
+
+  .seat.dead .ring { filter: grayscale(1) brightness(.6); }
+  .seat.dead .name { color: #77716a; text-decoration: line-through; }
+  .seat.off .ring { opacity: .45; }
+  .seat.pick { cursor: pointer; }
+  .seat.pick .ring { transition: transform .15s ease, box-shadow .15s ease; }
+  .seat.pick:hover .ring { transform: scale(1.05); }
+  .seat.selected .ring { background: conic-gradient(from 140deg, #a33b2f, #ff9b86, #a33b2f, #ff9b86, #a33b2f); box-shadow: 0 0 0 2px rgba(255, 120, 100, .55), 0 6px 18px rgba(0, 0, 0, .6); }
+  .seat.speaking .ring { animation: pulse 1.6s ease-in-out infinite; }
+  .seat.speaking .num { background: var(--gold); color: #17140f; border-color: #fff3d0; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(233, 201, 138, .55), 0 4px 14px rgba(0, 0, 0, .55); }
+    50% { box-shadow: 0 0 0 7px rgba(233, 201, 138, 0), 0 4px 14px rgba(0, 0, 0, .55); }
+  }
+  .seat .mic {
+    position: absolute; right: -2px; top: -2px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--gold); color: #17140f; display: none; place-items: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+  }
+  .seat.speaking .mic { display: grid; }
+  .seat .mic svg { width: 13px; height: 13px; }
+
+  /* ---------- 中央 ---------- */
+  .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 8px; }
+  .tabs {
+    flex: 0 0 auto; display: flex; gap: 6px; align-items: center;
+    overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto;
+    border: 1px solid var(--line); background: rgba(0, 0, 0, .32); color: var(--mute);
+    border-radius: 999px; padding: 5px 13px; font-size: 12px; cursor: pointer;
+  }
+  .tab.on { border-color: var(--gold-soft); background: rgba(233, 201, 138, .14); color: var(--gold); }
+  .tab .cnt { margin-left: 5px; font-size: 11px; opacity: .8; }
+  .pane { flex: 1 1 auto; min-height: 0; display: none; flex-direction: column; }
+  .pane.on { display: flex; }
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
+
+  .chat { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 10px; }
+  .bubble { display: flex; gap: 8px; align-items: flex-start; }
+  .bubble .no {
+    flex: 0 0 auto; min-width: 30px; height: 24px; padding: 0 7px; margin-top: 2px;
+    border-radius: 7px; background: #23202d; border: 1px solid var(--gold-soft); color: var(--gold);
+    font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+  }
+  .bubble .body {
+    min-width: 0; flex: 1 1 auto;
+    border: 1px solid var(--line); border-left: 3px solid var(--gold-soft);
+    background: var(--panel); border-radius: 4px 12px 12px 12px; padding: 8px 11px;
+    font-size: 13px; line-height: 1.65; word-break: break-word;
+  }
+  .bubble.sheriff .body { border-left-color: rgba(127, 178, 216, .6); }
+  .bubble.mine .body { border-left-color: rgba(233, 201, 138, .9); background: rgba(40, 33, 24, .86); }
+  .bubble .who { display: block; font-size: 11px; color: var(--mute); margin-bottom: 3px; }
+  .bubble .who b { color: #d9d1c6; font-weight: 600; }
+  .bubble .meta { display: block; margin-top: 5px; font-size: 11px; color: #7d766d; }
+  .bubble audio { display: block; margin-top: 6px; width: min(300px, 100%); height: 32px; }
+  .sysline { text-align: center; font-size: 12px; color: #8f887f; padding: 2px 0; }
+  .sysline b { color: var(--gold); font-weight: 600; }
+
+  .info { display: grid; gap: 10px; padding: 4px 2px 10px; }
+  .box { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 12px 13px; }
+  .box h3 { margin: 0 0 8px; font-size: 13px; color: var(--gold); font-weight: 600; letter-spacing: .06em; }
+  .box p { margin: 0; font-size: 13px; line-height: 1.75; color: #c9c2b6; }
+  .box .line { font-size: 13px; line-height: 1.8; color: #9d968d; }
+  .box .line b { color: #ded6ca; font-weight: 600; }
+  .roleBig { font-size: 24px; font-weight: 700; color: #fff; letter-spacing: .1em; }
+  .priv { border: 1px solid var(--line); background: rgba(0, 0, 0, .28); border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.7; color: #cfc8bc; }
+  .priv.wolf { border-color: rgba(214, 122, 109, .35); color: #e6a79c; }
+  .tally { margin-top: 8px; color: var(--gold); font-size: 13px; line-height: 1.7; }
+
+  /* ---------- 发言台 ---------- */
+  .stage {
+    flex: 0 0 auto; position: relative; height: 30vh; min-height: 150px; max-height: 300px;
+    border: 1px solid var(--line); border-radius: 14px 14px 0 0; overflow: hidden;
+    background:
+      radial-gradient(80% 90% at 50% 100%, rgba(233, 201, 138, .14), rgba(0, 0, 0, 0) 70%),
+      linear-gradient(180deg, rgba(12, 11, 17, .2), rgba(12, 11, 17, .85));
+  }
+  .stage .empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: #6f6962; text-align: center; padding: 0 18px; }
+  .stage .portraitWrap { position: absolute; inset: 0; display: none; }
+  .stage.live .portraitWrap { display: block; }
+  .stage.live .empty { display: none; }
+  .stage .portraitWrap img {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+    height: 100%; max-width: 100%; object-fit: contain; object-position: bottom center;
+    filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .7));
+  }
+  .stage .fallback {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    width: 118px; height: 118px; border-radius: 50%; overflow: hidden;
+    border: 3px solid var(--gold-soft); background: #17151d center / cover no-repeat;
+    display: none; place-items: center; color: var(--mute); font-size: 34px; font-weight: 700;
+  }
+  .stage.noPortrait .fallback { display: grid; }
+  .stage.noPortrait .portraitWrap img { display: none; }
+  .maskWrap { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 100%; max-width: 100%; }
+  .maskWrap img { position: static !important; transform: none !important; height: 100%; max-width: 100%; object-fit: contain; object-position: bottom center; }
+  .maskBlock { position: absolute; background: #000; cursor: pointer; }
+  .stage .seatBadge {
+    position: absolute; right: 12px; top: 10px; width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #3a4c78, #1a2238);
+    border: 2px solid var(--gold); color: #fff; font-size: 19px; font-weight: 700;
+    display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0, 0, 0, .6);
+  }
+  .stage .nameplate {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+    max-width: 80%; padding: 4px 14px; border-radius: 999px;
+    background: rgba(8, 7, 11, .82); border: 1px solid var(--gold-soft);
+    font-size: 12px; color: #e7dfd2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .stage .speakBar {
+    position: absolute; left: 10px; top: 10px; max-width: calc(100% - 70px);
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(8, 7, 11, .78); border: 1px solid var(--line);
+    font-size: 13px; color: #f1e6cc;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .stage .speakBar b { color: var(--gold); font-weight: 700; }
+  .stage .speakBar .sec { color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  /* ---------- 操作条 ---------- */
+  .actionbar {
+    flex: 0 0 auto; padding: 8px 10px;
+    background: rgba(9, 8, 12, .86); border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .hint { font-size: 12px; color: #a8a196; line-height: 1.55; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .btn {
+    border: 1px solid var(--line); background: rgba(0, 0, 0, .32); color: #ddd7cc;
+    border-radius: 9px; padding: 7px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--gold-soft); color: #f3dba7; }
+  .btn:disabled { cursor: not-allowed; opacity: .35; }
+  .btn.primary { background: var(--gold); color: #17140f; border-color: var(--gold); font-weight: 700; }
+  .btn.danger { background: var(--red); color: #1a0f0c; border-color: var(--red); font-weight: 700; }
+  .btn.on { border-color: var(--gold); background: rgba(233, 201, 138, .16); color: #f3dba7; }
+  .btn.small { padding: 5px 9px; font-size: 12px; }
+  .btn.recording { background: var(--red); border-color: var(--red); color: #1a0f0c; font-weight: 700; }
+  .field {
+    flex: 1 1 160px; min-width: 0; border: 1px solid var(--line); background: rgba(0, 0, 0, .35);
+    color: #eee; border-radius: 9px; padding: 8px 11px; font: inherit; font-size: 13px;
+  }
+  .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #ddd7cc; }
+
+  /* ---------- 弹幕 ---------- */
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  .danmuItem {
+    position: absolute; left: 100%; white-space: nowrap; font-size: 18px; font-weight: 700;
+    color: #f6e7c6; text-shadow: 0 2px 6px #000, 0 0 2px #000; will-change: transform;
+  }
+  .danmuBar {
+    flex: 0 0 auto; display: flex; gap: 8px; align-items: center;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(9, 8, 12, .94); border-top: 1px solid var(--line);
+  }
   .danmuBar[hidden] { display: none; }
-  .danmuBar .inner { max-width: 1120px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
-  .danmuBar input { flex: 1; }
-  .danmuBar button { flex: 0 0 auto; }
-  a { color: #e9c98a; }
+
+  /* ---------- 弹层 ---------- */
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(4, 4, 7, .72); display: grid; place-items: center; padding: 16px; }
+  .modal[hidden] { display: none; }
+  .sheet {
+    width: min(520px, 100%); max-height: 86vh; overflow: auto;
+    border: 1px solid var(--gold-soft); background: #14121b; border-radius: 16px; padding: 16px 16px 18px;
+  }
+  .sheet h2 { margin: 0 0 4px; font-size: 16px; color: var(--gold); font-weight: 600; }
+  .sheet .sub { font-size: 12px; color: var(--mute); margin-bottom: 12px; line-height: 1.6; }
+  .cfgGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 9px; margin-top: 10px; }
+  .cfgField label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 5px; }
+  .cfgField input {
+    width: 100%; border: 1px solid var(--line); background: rgba(0, 0, 0, .35); color: #eee;
+    border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13px;
+  }
+  .err {
+    flex: 0 0 auto; margin: 8px 10px 0; border: 1px solid rgba(214, 122, 109, .4);
+    background: rgba(214, 122, 109, .12); color: #f0b3a8; border-radius: 10px; padding: 8px 11px; font-size: 12px;
+  }
+  .err[hidden] { display: none; }
+  .lobby { flex: 1 1 auto; display: grid; place-items: center; padding: 24px; text-align: center; }
+  .lobby[hidden] { display: none; }
+  .lobby .box { max-width: 420px; }
+  a { color: var(--gold); }
+
+  @media (max-width: 720px) {
+    .table { grid-template-columns: 76px minmax(0, 1fr) 76px; gap: 6px; padding: 6px 6px 0; }
+    .seat .ring { width: 54px; height: 54px; }
+    .seat .name { max-width: 72px; }
+    .brand b { font-size: 15px; }
+    .stage { height: 24vh; min-height: 120px; }
+    .tab { padding: 5px 10px; }
+  }
+  @media (max-height: 620px) {
+    .stage { height: 22vh; min-height: 110px; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>狼人房</h1>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <b>狼人房</b>
+      <span id="roomMeta">唯一房间 · 怪啖论坛账号直接入座</span>
     </div>
-    <div class="badge" id="conn">连接中…</div>
+    <div class="dayBadge"><span class="dot"></span><span id="phase">等待中</span></div>
+    <button class="iconBtn" id="cfgOpen" type="button" title="房间配置" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </header>
 
   <div class="err" id="err" hidden></div>
 
-  <section id="lobby" class="card" hidden>
-    <h2>需要先登入论坛</h2>
-    <p class="hint">这个房间使用论坛现有账号，不需要另外注册或输入名字。<br><a href="/">回到怪啖论坛登入</a></p>
+  <section class="lobby" id="lobby" hidden>
+    <div class="box">
+      <h3>需要先登入论坛</h3>
+      <p>这个房间使用论坛现有账号，不需要另外注册或输入名字。<br><a href="/">回到怪啖论坛登入</a></p>
+    </div>
   </section>
 
-  <div class="grid main" id="game" hidden>
-    <div>
-      <section class="card" id="cfgCard" hidden>
-        <h2>房间配置 <span class="badge" id="cfgMode"></span></h2>
-        <div id="cfgEditor" hidden>
-          <div class="hint">选一套平衡模板，或自己改人数和职业数量。只在等待阶段可以修改。</div>
-          <div class="row" id="cfgTemplates" style="margin-top:10px"></div>
-          <div class="cfgGrid" id="cfgFields"></div>
-          <div class="hint" id="cfgCheck" style="margin-top:12px"></div>
-          <div class="row cfgButtons">
-            <button class="primary" type="button" id="cfgSave">保存配置</button>
-            <button type="button" id="cfgCancel">取消修改</button>
-          </div>
-        </div>
-        <div id="cfgReadonly" class="hint" hidden></div>
-      </section>
+  <div class="table" id="game" hidden>
+    <aside class="seats" id="seatsLeft"></aside>
 
-      <section class="card">
-        <h2>场上玩家 <span class="badge" id="phase">等待中</span></h2>
-        <div class="players" id="players"></div>
-      </section>
+    <main class="center">
+      <div class="tabs" id="tabs">
+        <button class="tab on" type="button" data-pane="chat">聊天信息<span class="cnt" id="chatCnt"></span></button>
+        <button class="tab" type="button" data-pane="room">房间信息</button>
+        <button class="tab" type="button" data-pane="vote">票型</button>
+        <button class="tab" type="button" data-pane="me">我的身份</button>
+      </div>
 
-      <section class="card">
-        <h2>操作</h2>
-        <div class="stack" id="actions"></div>
-      </section>
+      <div class="pane on" id="pane-chat"><div class="scroll"><div class="chat" id="messages"></div></div></div>
+      <div class="pane" id="pane-room"><div class="scroll"><div class="info" id="roomInfo"></div></div></div>
+      <div class="pane" id="pane-vote"><div class="scroll"><div class="info" id="voteBox"></div></div></div>
+      <div class="pane" id="pane-me"><div class="scroll"><div class="info" id="meBox"></div></div></div>
 
-      <section class="card" id="voteCard" hidden>
-        <h2>票型</h2>
-        <div id="voteBox"></div>
-      </section>
+      <div class="stage" id="stage">
+        <div class="empty" id="stageEmpty">等待发言</div>
+        <div class="portraitWrap" id="portraitWrap"></div>
+        <div class="fallback" id="stageFallback"></div>
+        <div class="speakBar" id="speakBar" hidden></div>
+        <div class="seatBadge" id="stageSeat" hidden></div>
+        <div class="nameplate" id="stageName" hidden></div>
+      </div>
+    </main>
 
-      <section class="card">
-        <h2>发言记录</h2>
-        <div class="log" id="messages"></div>
-      </section>
-    </div>
+    <aside class="seats" id="seatsRight"></aside>
+  </div>
 
-    <aside>
-      <section class="card">
-        <h2>你的身份</h2>
-        <div class="role" id="myrole">未发牌</div>
-        <div class="hint" id="myalign">等待开始</div>
-        <div id="private"></div>
-      </section>
-      <section class="card">
-        <h2>播报</h2>
-        <div class="log" id="logs"></div>
-      </section>
-    </aside>
+  <div class="actionbar" id="actionbar" hidden>
+    <div class="hint" id="hint"></div>
+    <div class="stack" id="actions" style="display:grid;gap:7px"></div>
+  </div>
+
+  <div class="danmuBar" id="danmuBar" hidden>
+    <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕吧~">
+    <button class="btn" type="button" id="danmuSend">发送</button>
   </div>
 </div>
 
 <div id="danmuLayer" aria-hidden="true"></div>
-<div class="danmuBar" id="danmuBar" hidden>
-  <div class="inner">
-    <input type="text" id="danmuText" maxlength="60" placeholder="发条弹幕吧~">
-    <button type="button" id="danmuSend">发送</button>
+
+<div class="modal" id="cfgModal" hidden>
+  <div class="sheet">
+    <h2>房间配置</h2>
+    <div class="sub" id="cfgSub">选一套平衡模板，或自己改人数和职业数量。只在等待阶段可以修改。</div>
+    <div id="cfgEditor" hidden>
+      <div class="row" id="cfgTemplates"></div>
+      <div class="cfgGrid" id="cfgFields"></div>
+      <div class="hint" id="cfgCheck" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" type="button" id="cfgSave">保存配置</button>
+        <button class="btn" type="button" id="cfgClose">关闭</button>
+      </div>
+    </div>
+    <div id="cfgReadonly" class="hint" hidden></div>
+    <div class="row" style="margin-top:12px" id="cfgReadonlyClose">
+      <button class="btn" type="button" id="cfgClose2">关闭</button>
+    </div>
   </div>
 </div>
 
@@ -151,6 +392,7 @@
   var poisonSeat = null;
   var cfgDraft = null;
   var cfgDirty = false;
+  var activePane = 'chat';
   var ROLE_ORDER = ['Werewolf', 'Seer', 'Witch', 'Guard', 'Hunter', 'Villager'];
   var ROLE_NAMES = { Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Guard: '守卫', Hunter: '猎人', Villager: '村民' };
 
@@ -167,6 +409,22 @@
     return n;
   }
 
+  function svgIcon(path) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', path);
+    s.appendChild(p);
+    return s;
+  }
+  var MIC_PATH = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3';
+
+  /* ---------- 配置 ---------- */
   function cloneCfg(c) {
     return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template, sheriff: !!c.sheriff };
   }
@@ -205,7 +463,7 @@
   function renderConfigEditor(v) {
     var box = $('cfgTemplates'); box.textContent = '';
     v.templates.forEach(function (t) {
-      var b = el('button', cfgDraft.template === t.id ? 'on' : '', t.name);
+      var b = el('button', 'btn small ' + (cfgDraft.template === t.id ? 'on' : ''), t.name);
       b.type = 'button';
       b.title = cfgSummary(t);
       b.onclick = function () {
@@ -241,27 +499,27 @@
     ROLE_ORDER.forEach(function (k) {
       addField(ROLE_NAMES[k], k, k === 'Werewolf' ? v.config.maxWolves : (k === 'Villager' ? v.config.maxSeats : 1));
     });
-    var flags = el('div', 'row'); flags.style.marginTop = '12px'; flags.style.gridColumn = '1 / -1';
-    ['sheriff'].forEach(function (key) {
-      var labelText = '竞选警长（票型始终公开）';
-      var label = el('label', 'check');
-      var input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!cfgDraft[key];
-      input.onchange = function () { cfgDraft[key] = input.checked; cfgDirty = true; updateCfgCheck(v); };
-      label.appendChild(input); label.appendChild(document.createTextNode(labelText));
-      flags.appendChild(label);
-    });
+    var flags = el('div', 'row'); flags.style.marginTop = '10px'; flags.style.gridColumn = '1 / -1';
+    var label = el('label', 'check');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!cfgDraft.sheriff;
+    cb.onchange = function () { cfgDraft.sheriff = cb.checked; cfgDirty = true; updateCfgCheck(v); };
+    label.appendChild(cb); label.appendChild(document.createTextNode('竞选警长（票型始终公开）'));
+    flags.appendChild(label);
     fields.appendChild(flags);
     updateCfgCheck(v);
   }
 
   function renderConfig(v) {
-    var card = $('cfgCard');
-    if (v.phase !== 'WAITING') { card.hidden = true; return; }
-    card.hidden = false;
+    var open = $('cfgOpen');
+    if (v.phase !== 'WAITING') { open.hidden = true; $('cfgModal').hidden = true; return; }
+    open.hidden = false;
     var editable = !!v.can.configure;
     $('cfgEditor').hidden = !editable;
     $('cfgReadonly').hidden = editable;
-    $('cfgMode').textContent = editable ? '房主可修改' : '房主配置';
+    $('cfgReadonlyClose').hidden = editable;
+    $('cfgSub').textContent = editable
+      ? '选一套平衡模板，或自己改人数和职业数量。只在等待阶段可以修改。'
+      : '当前由房主配置。';
     if (editable) {
       if (!cfgDraft || !cfgDirty) { cfgDraft = cloneCfg(v.config); cfgDirty = false; }
       renderConfigEditor(v);
@@ -270,19 +528,42 @@
     }
   }
 
+  /* ---------- 目标选择 ---------- */
+  /* 返回当前阶段自己可以点选的座位列表；点座位头像等同点按钮 */
+  function pickInfo(v) {
+    var alive = v.players.filter(function (p) { return p.alive; });
+    var others = alive.filter(function (p) { return p.id !== v.selfId; });
+    var c = v.can || {};
+    if (v.phase === 'SHERIFF_VOTE' && c.sheriffVote) {
+      return { list: (v.sheriff && v.sheriff.candidates) || [], key: 'selected' };
+    }
+    if (v.phase === 'NIGHT_GUARD' && c.guard) return { list: alive, key: 'selected' };
+    if (v.phase === 'NIGHT_WOLF' && c.wolf) return { list: others, key: 'selected' };
+    if (v.phase === 'NIGHT_WITCH' && c.witch) return { list: others, key: 'poison' };
+    if (v.phase === 'NIGHT_SEER' && c.seer) return { list: others, key: 'selected' };
+    if (v.phase === 'SHERIFF_HANDOVER' && c.sheriffHandover) {
+      var from = (v.sheriff.pendingTransfer || {}).fromSeat;
+      return { list: alive.filter(function (p) { return p.seat !== from; }), key: 'selected' };
+    }
+    if (v.phase === 'DAY_VOTE' && c.vote) return { list: alive, key: 'selected' };
+    if (v.phase === 'HUNTER_SHOOT' && c.hunterShoot) return { list: others, key: 'selected' };
+    return null;
+  }
+
   function targetButtons(list, onPick, isOn) {
     var box = el('div', 'row');
     list.forEach(function (p) {
       var active = isOn ? isOn(p) : (selected === p.seat);
-      var b = el('button', active ? 'on' : '', p.seat + ' 号 ' + p.name);
+      var b = el('button', 'btn small ' + (active ? 'on' : ''), p.seat + ' 号');
       b.type = 'button';
+      b.title = p.name;
       b.onclick = onPick ? onPick(p) : function () { selected = p.seat; render(view); };
       box.appendChild(b);
     });
     return box;
   }
 
-  /* ---- 语音发言：MediaRecorder 录音 → 内存上传 → 发言时绑定 voiceId ---- */
+  /* ---------- 语音发言 ---------- */
   var recorder = null, recStream = null, recTimer = null, recChunks = [], recBtn = null;
   function resetRecBtn() {
     if (!recBtn) return;
@@ -329,7 +610,7 @@
         if (btn && btn.parentNode) btn.blur();
       };
       mr.start(); recorder = mr;
-      recBtn = el('button', 'voiceBtn recording', '停止录音并发送（0s）');
+      recBtn = el('button', 'btn recording', '停止录音并发送（0s）');
       recBtn.type = 'button'; recBtn.onclick = function () { stopRecording(); };
       var startAt = Date.now();
       recTimer = setInterval(function () {
@@ -337,22 +618,25 @@
         if (recBtn) recBtn.textContent = '停止录音并发送（' + at + 's）';
         if (at >= 60) stopRecording();
       }, 250);
-      /* 把新按钮换掉原来的「语音发言」按钮 */
-      var old = document.querySelector('#actions .voiceBtn:not(.recording)');
+      var old = document.querySelector('#actions .btn.voiceBtn:not(.recording)');
       if (old && old.parentNode) old.parentNode.replaceChild(recBtn, old);
     }).catch(function () { showError('无法使用麦克风：请检查权限，并用 https://怪啖论坛.cn/wolf.html 打开。'); });
   }
   function speechBox(actionType, placeholder) {
     var row = el('div', 'row');
     var input = document.createElement('input');
+    input.className = 'field';
     input.type = 'text'; input.maxLength = 500; input.placeholder = placeholder || '说点什么…';
-    var send = el('button', 'primary', '文字发言'); send.type = 'button';
+    var send = el('button', 'btn primary', '文字发言'); send.type = 'button';
     send.onclick = function () {
       var text = input.value.trim();
       if (!text) { showError('请输入内容，或改用语音发言。'); return; }
       act({ type: actionType, content: text });
     };
-    var voice = el('button', 'voiceBtn', '语音发言'); voice.type = 'button';
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); send.click(); }
+    });
+    var voice = el('button', 'btn voiceBtn', '语音发言'); voice.type = 'button';
     voice.title = '需要用 https://怪啖论坛.cn/wolf.html 打开';
     voice.onclick = function () { startRecording(actionType); };
     row.appendChild(input); row.appendChild(send); row.appendChild(voice);
@@ -360,7 +644,7 @@
   }
 
   function actionButton(label, type, extra, cls) {
-    var b = el('button', 'primary ' + (cls || ''), label);
+    var b = el('button', 'btn primary ' + (cls || ''), label);
     b.type = 'button';
     b.onclick = function () {
       var payload = { type: type };
@@ -396,77 +680,194 @@
       })
       .then(function (out) {
         if (out.unauthorized) {
-          $('lobby').hidden = false; $('game').hidden = true; $('danmuBar').hidden = true;
+          $('lobby').hidden = false; $('game').hidden = true;
+          $('danmuBar').hidden = true; $('actionbar').hidden = true; $('cfgOpen').hidden = true;
           $('danmuLayer').textContent = '';
           return;
         }
         if (!out.ok) { showError(out.j.error || '加载失败'); return; }
-        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
+        $('lobby').hidden = true; $('game').hidden = false;
+        $('danmuBar').hidden = false; $('actionbar').hidden = false;
         render(out.j);
       }).catch(function () { showError('无法连接论坛服务。'); });
   }
 
-  function render(v) {
-    if (!v) return;
-    view = v;
-    renderConfig(v);
-    $('phase').textContent = (v.private.role ? '第 ' + v.day + ' 天 · ' : '') + (phaseName(v.phase));
-    $('conn').textContent = '唯一房间 · ' + v.players.length + '/' + (v.config ? v.config.seats : v.maxPlayers) + ' 人';
+  /* ---------- 座位 ---------- */
+  function speakerSeat(v) {
+    if (v.phase === 'DAY_SPEECH') return v.currentSpeaker || null;
+    if (v.phase === 'SHERIFF_SPEECH') return v.currentSheriffSpeaker || null;
+    return null;
+  }
 
-    var pc = $('players'); pc.textContent = '';
-    v.players.forEach(function (p) {
-      var speaking = v.phase === 'DAY_SPEECH' && v.currentSpeaker === p.seat;
-      var box = el('div', 'seat' + (p.alive ? '' : ' dead') + (speaking ? ' speaking' : ''));
-      var top = el('div', 'top');
-      var name = el('span');
-      name.appendChild(el('span', 'no', p.seat));
-      name.appendChild(document.createTextNode(p.name + (p.id === v.selfId ? '（你）' : '')));
-      top.appendChild(name);
-      var tags = el('span');
-      if (p.isSheriff) tags.appendChild(el('span', 'badge sheriff', '警长'));
-      else if (p.sheriffRunning) tags.appendChild(el('span', 'badge running', '竞选'));
-      tags.appendChild(document.createTextNode((p.isHost ? '房主 · ' : '') + (p.alive ? '存活' : '出局')));
-      top.appendChild(tags);
-      box.appendChild(top);
-      box.appendChild(el('div', 'meta', p.revealedRole ? '身份：' + roleName(p.revealedRole) : (p.connected ? '身份未公开' : '连接中断')));
-      pc.appendChild(box);
+  function seatNode(p, v, pick) {
+    var speaking = speakerSeat(v) === p.seat;
+    var pickable = !!(pick && pick.list.some(function (x) { return x.seat === p.seat; }));
+    var isSel = pick && pick.key === 'poison' ? poisonSeat === p.seat : selected === p.seat;
+    var box = el('div', 'seat' + (p.alive ? '' : ' dead') + (p.connected ? '' : ' off') +
+      (speaking ? ' speaking' : '') + (pickable ? ' pick' : '') + (isSel ? ' selected' : ''));
+
+    var ring = el('div', 'ring');
+    var face = el('div', 'face');
+    if (p.avatar) {
+      var img = document.createElement('img');
+      img.src = p.avatar; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      face.appendChild(img);
+    } else {
+      face.textContent = String(p.name || '?').slice(0, 1);
+    }
+    ring.appendChild(face);
+    ring.appendChild(el('div', 'num', String(p.seat)));
+    if (speaking) {
+      var mic = el('span', 'mic');
+      mic.appendChild(svgIcon(MIC_PATH));
+      ring.appendChild(mic);
+    }
+    box.appendChild(ring);
+    box.appendChild(el('div', 'name', p.name + (p.id === v.selfId ? '（你）' : '')));
+
+    var tags = el('div', 'tags');
+    if (p.isSheriff) tags.appendChild(el('span', 'tag gold', '警长'));
+    if (p.sheriffRunning) tags.appendChild(el('span', 'tag blue', '竞选'));
+    if (p.revealedRole) tags.appendChild(el('span', 'tag red', roleName(p.revealedRole)));
+    else if (!p.alive) tags.appendChild(el('span', 'tag', '出局'));
+    if (p.isHost) tags.appendChild(el('span', 'tag', '房主'));
+    if (!p.connected) tags.appendChild(el('span', 'tag', '断线'));
+    box.appendChild(tags);
+
+    if (pickable) {
+      box.onclick = function () {
+        if (pick.key === 'poison') poisonSeat = p.seat; else selected = p.seat;
+        render(view);
+      };
+    }
+    return box;
+  }
+
+  function renderSeats(v) {
+    var pick = pickInfo(v);
+    var left = $('seatsLeft'), right = $('seatsRight');
+    left.textContent = ''; right.textContent = '';
+    var half = Math.ceil(v.players.length / 2);
+    v.players.forEach(function (p, i) {
+      (i < half ? left : right).appendChild(seatNode(p, v, pick));
     });
     if (v.players.length >= (v.config ? v.config.seats : v.maxPlayers) && !v.private.role) {
-      pc.appendChild(el('div', 'meta', '牌桌已满，你正在旁观。'));
+      var note = el('div', 'hint', '牌桌已满，你正在旁观。');
+      note.style.textAlign = 'center';
+      right.appendChild(note);
+    }
+  }
+
+  /* ---------- 发言台 ---------- */
+  var stageKey = '';
+  function renderStage(v) {
+    var seat = speakerSeat(v);
+    var stage = $('stage');
+    var bar = $('speakBar'), badge = $('stageSeat'), plate = $('stageName');
+    if (!seat) {
+      stage.classList.remove('live');
+      stageKey = '';
+      bar.hidden = true; badge.hidden = true; plate.hidden = true;
+      $('stageEmpty').textContent = v.phase === 'WAITING' ? '等待开局' : '等待发言';
+      return;
+    }
+    var p = v.players.filter(function (x) { return x.seat === seat; })[0];
+    if (!p) { stage.classList.remove('live'); stageKey = ''; return; }
+    stage.classList.add('live');
+
+    var key = p.id + '|' + (p.portrait || '') + '|' + (p.avatar || '') + '|' + JSON.stringify(p.portraitMasks || []);
+    if (key !== stageKey) {
+      stageKey = key;
+      var wrap = $('portraitWrap'); wrap.textContent = '';
+      stage.classList.toggle('noPortrait', !p.portrait);
+      if (p.portrait) {
+        var img = document.createElement('img');
+        img.src = p.portrait; img.alt = p.name + ' 的个人形象'; img.decoding = 'async';
+        var masks = p.portraitMasks || [];
+        if (masks.length) {
+          var mw = el('div', 'maskWrap');
+          mw.appendChild(img);
+          masks.forEach(function (r) {
+            if (![r.x, r.y, r.w, r.h].every(Number.isFinite)) return;
+            var b = el('div', 'maskBlock');
+            b.title = '点击揭开';
+            b.style.left = (r.x * 100) + '%';
+            b.style.top = (r.y * 100) + '%';
+            b.style.width = (r.w * 100) + '%';
+            b.style.height = (r.h * 100) + '%';
+            b.onclick = function (e) { e.stopPropagation(); b.remove(); };
+            mw.appendChild(b);
+          });
+          wrap.appendChild(mw);
+        } else {
+          wrap.appendChild(img);
+        }
+      }
+      var fb = $('stageFallback');
+      fb.textContent = '';
+      if (p.avatar) {
+        fb.style.backgroundImage = 'url("' + p.avatar.replace(/"/g, '') + '")';
+      } else {
+        fb.style.backgroundImage = '';
+        fb.textContent = String(p.name || '?').slice(0, 1);
+      }
     }
 
+    badge.hidden = false; badge.textContent = String(p.seat);
+    plate.hidden = false; plate.textContent = p.name;
+    bar.hidden = false;
+    var label = v.phase === 'SHERIFF_SPEECH' ? '警上发言' : '发言';
+    bar.textContent = '';
+    bar.appendChild(document.createTextNode('【' + p.seat + ' 号】' + label + ' '));
+    var sec = el('span', 'sec', '0');
+    sec.id = 'speakSec';
+    bar.appendChild(sec);
+    bar.appendChild(document.createTextNode(' 秒'));
+    tickSpeech();
+  }
+
+  function tickSpeech() {
+    var node = $('speakSec');
+    if (!node || !view || !view.speechStartAt) return;
+    var s = Math.max(0, Math.floor((Date.now() - view.speechStartAt) / 1000));
+    node.textContent = String(s);
+  }
+  setInterval(tickSpeech, 1000);
+
+  /* ---------- 操作 ---------- */
+  function renderActions(v) {
     var ac = $('actions'); ac.textContent = '';
-    var hint = el('div', 'hint', v.hint || ''); ac.appendChild(hint);
+    $('hint').textContent = v.hint || '';
     var alive = v.players.filter(function (p) { return p.alive; });
     var others = alive.filter(function (p) { return p.id !== v.selfId; });
+    var c = v.can || {};
 
     if (v.phase === 'WAITING') {
-      if (v.can.start) ac.appendChild(actionButton('开始游戏', 'start', {}));
+      if (c.start) ac.appendChild(actionButton('开始游戏', 'start', {}));
       else ac.appendChild(el('div', 'hint', '等待论坛账号进入。'));
     } else if (v.phase === 'SHERIFF_SIGNUP') {
-      if (v.can.sheriffSignup) {
+      if (c.sheriffSignup) {
         var running = v.players.some(function (p) { return p.id === v.selfId && p.sheriffRunning; });
         ac.appendChild(actionButton(running ? '退出竞选' : '报名竞选警长', 'sheriffSignup', {}));
       }
-      if (v.can.endSheriffSignup) ac.appendChild(actionButton('报名结束', 'endSheriffSignup', {}));
+      if (c.endSheriffSignup) ac.appendChild(actionButton('报名结束', 'endSheriffSignup', {}));
       var signed = v.sheriff && v.sheriff.candidates.length ? v.sheriff.candidates.map(function (p) { return p.seat + ' 号'; }).join('、') : '暂无';
       ac.appendChild(el('div', 'hint', '已报名：' + signed));
     } else if (v.phase === 'SHERIFF_SPEECH') {
-      if (v.can.sheriffSpeak) ac.appendChild(speechBox('sheriffSpeak', '竞选发言…'));
-      if (v.can.endSheriffSpeech) ac.appendChild(actionButton('结束竞选发言', 'endSheriffSpeech', {}));
+      if (c.sheriffSpeak) ac.appendChild(speechBox('sheriffSpeak', '竞选发言…'));
+      if (c.endSheriffSpeech) ac.appendChild(actionButton('结束竞选发言', 'endSheriffSpeech', {}));
     } else if (v.phase === 'SHERIFF_VOTE') {
-      if (v.can.sheriffVote) {
-        var cands = (v.sheriff && v.sheriff.candidates) || [];
-        ac.appendChild(targetButtons(cands));
+      if (c.sheriffVote) {
+        ac.appendChild(targetButtons((v.sheriff && v.sheriff.candidates) || []));
         ac.appendChild(actionButton('确认投票', 'sheriffVote', { targetSeat: selected }, 'danger'));
       } else ac.appendChild(el('div', 'hint', '等待其他玩家投票。'));
-    } else if (v.phase === 'NIGHT_GUARD' && v.can.guard) {
+    } else if (v.phase === 'NIGHT_GUARD' && c.guard) {
       ac.appendChild(targetButtons(alive));
       ac.appendChild(actionButton('确认守护', 'guard', { targetSeat: selected }));
-    } else if (v.phase === 'NIGHT_WOLF' && v.can.wolf) {
+    } else if (v.phase === 'NIGHT_WOLF' && c.wolf) {
       ac.appendChild(targetButtons(others));
       ac.appendChild(actionButton('确认击杀', 'wolf', { targetSeat: selected }));
-    } else if (v.phase === 'NIGHT_WITCH' && v.can.witch) {
+    } else if (v.phase === 'NIGHT_WITCH' && c.witch) {
       ac.appendChild(el('div', 'hint', '今晚被刀：' + (v.private.witchVictim ? v.private.witchVictim + ' 号' : '无人')));
       var cb = el('label', 'check');
       var input = document.createElement('input'); input.type = 'checkbox';
@@ -479,92 +880,115 @@
         return function () { poisonSeat = p.seat; render(view); };
       }, function (p) { return poisonSeat === p.seat; }));
       ac.appendChild(actionButton('确认行动', 'witch', { save: saveChoice, poisonSeat: poisonSeat || undefined }));
-    } else if (v.phase === 'NIGHT_SEER' && v.can.seer) {
+    } else if (v.phase === 'NIGHT_SEER' && c.seer) {
       ac.appendChild(targetButtons(others));
       ac.appendChild(actionButton('查验', 'seer', { targetSeat: selected }));
     } else if (v.phase === 'SHERIFF_HANDOVER') {
-      if (v.can.sheriffHandover) {
+      if (c.sheriffHandover) {
         ac.appendChild(targetButtons(alive.filter(function (p) { return p.seat !== (v.sheriff.pendingTransfer || {}).fromSeat; })));
         ac.appendChild(actionButton('移交警徽', 'sheriffHandover', { targetSeat: selected }));
         ac.appendChild(actionButton('撕毁警徽', 'sheriffHandover', { destroy: true }, 'danger'));
       } else ac.appendChild(el('div', 'hint', '等待前任警长决定警徽去向。'));
     } else if (v.phase === 'SPEECH_ORDER') {
-      if (v.can.chooseSpeechOrder) {
+      if (c.chooseSpeechOrder) {
         ac.appendChild(el('div', 'hint', '你决定今天从哪一侧开始发言（警长最后一个发言）。'));
         var ob = el('div', 'row');
-        var left = el('button', 'primary', '从警左开始'); left.type = 'button';
+        var left = el('button', 'btn primary', '从警左开始'); left.type = 'button';
         left.onclick = function () { act({ type: 'speechOrder', direction: 'left' }); };
-        var right = el('button', 'primary', '从警右开始'); right.type = 'button';
+        var right = el('button', 'btn primary', '从警右开始'); right.type = 'button';
         right.onclick = function () { act({ type: 'speechOrder', direction: 'right' }); };
         ob.appendChild(left); ob.appendChild(right); ac.appendChild(ob);
       } else ac.appendChild(el('div', 'hint', '等待警长决定今天的发言顺序。'));
     } else if (v.phase === 'DAY_SPEECH') {
-      if (v.can.speak) ac.appendChild(speechBox('speak', '轮到你发言…'));
-      else if (v.currentSpeaker) ac.appendChild(el('div', 'hint', '当前发言：' + v.currentSpeaker + ' 号。'));
+      if (c.speak) ac.appendChild(speechBox('speak', '轮到你发言…'));
       if (v.speechOrder && v.speechOrder.length) {
         ac.appendChild(el('div', 'hint', '发言顺序：' + v.speechOrder.map(function (s) { return s + ' 号'; }).join(' → ')));
       }
-      if (v.can.endSpeech) ac.appendChild(actionButton('结束发言，开始投票', 'endSpeech', {}));
-    } else if (v.phase === 'DAY_VOTE' && v.can.vote) {
+      if (c.endSpeech) ac.appendChild(actionButton('结束发言，开始投票', 'endSpeech', {}));
+    } else if (v.phase === 'DAY_VOTE' && c.vote) {
       ac.appendChild(targetButtons(alive));
       ac.appendChild(actionButton('确认投票', 'vote', { targetSeat: selected }, 'danger'));
-    } else if (v.phase === 'HUNTER_SHOOT' && v.can.hunterShoot) {
+    } else if (v.phase === 'HUNTER_SHOOT' && c.hunterShoot) {
       ac.appendChild(targetButtons(others));
       ac.appendChild(actionButton('开枪', 'hunterShoot', { targetSeat: selected }, 'danger'));
-    } else if (v.phase === 'GAME_END' && v.can.restart) {
+    } else if (v.phase === 'GAME_END' && c.restart) {
       ac.appendChild(actionButton('重置房间', 'restart', {}));
     }
-
-    $('myrole').textContent = v.private.role ? roleName(v.private.role) : '未发牌';
-    var amSheriff = v.sheriff && v.players.some(function (p) { return p.id === v.selfId && p.isSheriff; });
-    $('myalign').textContent = (v.private.alignment === 'wolf' ? '狼人阵营' : (v.private.alignment === 'village' ? '好人阵营' : '等待开始')) + (amSheriff ? ' · 警长' : '');
-    var pv = $('private'); pv.textContent = '';
-    if (v.private.seerResult) pv.appendChild(el('div', 'private', '查验：' + v.private.seerResult.targetSeat + ' 号是' + (v.private.seerResult.isWolf ? '狼人' : '好人') + '。'));
-    if (v.private.wolfTeammates && v.private.wolfTeammates.length) pv.appendChild(el('div', 'private wolf', '狼人同伴：' + v.private.wolfTeammates.map(function (p) { return p.seat + ' 号 ' + p.name; }).join('、')));
-    if (v.private.role === 'Witch') pv.appendChild(el('div', 'private', '解药：' + (v.private.witchHealAvailable ? '可用' : '已用') + ' · 毒药：' + (v.private.witchPoisonAvailable ? '可用' : '已用')));
-
-    var mc = $('messages');
-    var msgsig = v.messages.map(function (m) { return m.id + (m.voiceId || ''); }).join(',');
-    if (mc.dataset.sig !== msgsig) {
-      mc.textContent = '';
-      if (!v.messages.length) mc.appendChild(el('div', 'hint', '还没有人发言。'));
-      v.messages.forEach(function (m) {
-        var n = el('div', 'msg');
-        n.appendChild(el('b', '', (m.kind === 'sheriff' ? '警上 · ' : '') + m.day + ' · ' + m.playerName));
-        if (m.content) n.appendChild(document.createTextNode(m.content));
-        if (m.voiceId) {
-          var audio = document.createElement('audio');
-          audio.controls = true; audio.preload = 'none';
-          audio.src = '/api/wolf/voice/' + encodeURIComponent(m.voiceId);
-          n.appendChild(audio);
-        }
-        if (!m.content && !m.voiceId) n.appendChild(document.createTextNode('（空发言）'));
-        mc.appendChild(n);
-      });
-      mc.dataset.sig = msgsig;
-      mc.scrollTop = mc.scrollHeight;
-    }
-
-    renderVoteCard(v);
-
-    var lc = $('logs'); lc.textContent = '';
-    v.logs.forEach(function (line) { lc.appendChild(el('div', '', line)); });
-    lc.scrollTop = lc.scrollHeight;
   }
 
-  function renderVoteCard(v) {
-    var card = $('voteCard');
-    var box = $('voteBox');
-    box.textContent = '';
+  /* ---------- 聊天 ---------- */
+  function renderMessages(v) {
+    var mc = $('messages');
+    var msgsig = v.messages.map(function (m) { return m.id + (m.voiceId || ''); }).join(',');
+    $('chatCnt').textContent = v.messages.length ? String(v.messages.length) : '';
+    if (mc.dataset.sig === msgsig) return;
+    mc.textContent = '';
+    if (!v.messages.length) mc.appendChild(el('div', 'sysline', '还没有人发言。'));
+    v.messages.forEach(function (m) {
+      var mine = m.playerId === v.selfId;
+      var row = el('div', 'bubble' + (m.kind === 'sheriff' ? ' sheriff' : '') + (mine ? ' mine' : ''));
+      row.appendChild(el('div', 'no', String(m.seat || '?')));
+      var body = el('div', 'body');
+      var who = el('span', 'who');
+      who.appendChild(el('b', '', m.playerName));
+      who.appendChild(document.createTextNode(' · 第 ' + m.day + ' 天' + (m.kind === 'sheriff' ? ' · 警上' : '')));
+      body.appendChild(who);
+      if (m.content) body.appendChild(document.createTextNode(m.content));
+      if (m.voiceId) {
+        var audio = document.createElement('audio');
+        audio.controls = true; audio.preload = 'none';
+        audio.src = '/api/wolf/voice/' + encodeURIComponent(m.voiceId);
+        body.appendChild(audio);
+      }
+      if (!m.content && !m.voiceId) body.appendChild(document.createTextNode('（空发言）'));
+      var meta = (m.kind === 'sheriff' ? '警上发言结束' : '发言结束');
+      if (typeof m.seconds === 'number') meta += '，用时 ' + m.seconds + ' 秒';
+      body.appendChild(el('span', 'meta', meta));
+      row.appendChild(body);
+      mc.appendChild(row);
+    });
+    mc.dataset.sig = msgsig;
+    var scroller = mc.parentNode;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  /* ---------- 房间信息 / 票型 / 我的身份 ---------- */
+  function renderRoomInfo(v) {
+    var box = $('roomInfo'); box.textContent = '';
+    var cfg = el('div', 'box');
+    cfg.appendChild(el('h3', '', '房间配置'));
+    cfg.appendChild(el('p', '', (v.config && v.config.summary) || cfgSummary(v.config)));
+    box.appendChild(cfg);
+
+    var pl = el('div', 'box');
+    pl.appendChild(el('h3', '', '场上玩家'));
+    v.players.forEach(function (p) {
+      var line = el('div', 'line');
+      line.appendChild(el('b', '', p.seat + ' 号 ' + p.name));
+      line.appendChild(document.createTextNode(' · ' + (p.revealedRole ? roleName(p.revealedRole) : (p.alive ? '身份未公开' : '出局')) + (p.isSheriff ? ' · 警长' : '') + (p.isHost ? ' · 房主' : '')));
+      pl.appendChild(line);
+    });
+    box.appendChild(pl);
+
+    var lg = el('div', 'box');
+    lg.appendChild(el('h3', '', '播报'));
+    v.logs.forEach(function (line) { lg.appendChild(el('div', 'line', line)); });
+    box.appendChild(lg);
+  }
+
+  function renderVote(v) {
+    var box = $('voteBox'); box.textContent = '';
     var sheriffCard = v.sheriff && v.sheriff.voteLines && v.sheriff.voteLines.length;
     var dayCard = v.voteLines && v.voteLines.length;
-    if (!sheriffCard && !dayCard) { card.hidden = true; return; }
-    card.hidden = false;
+    if (!sheriffCard && !dayCard) {
+      box.appendChild(el('div', 'box', '还没有票型。'));
+      return;
+    }
     function draw(title, lines, tally) {
-      var b = el('div', 'voteBox');
+      var b = el('div', 'box');
       b.appendChild(el('h3', '', title));
       lines.forEach(function (line) {
-        var row = el('div', 'voteLine');
+        var row = el('div', 'line');
         row.appendChild(el('b', '', line.voterSeat + ' 号 ' + line.voterName));
         row.appendChild(document.createTextNode(' → ' + line.targetSeat + ' 号' + (line.weight === 1.5 ? '（警长 1.5 票）' : '')));
         b.appendChild(row);
@@ -577,6 +1001,29 @@
     }
     if (sheriffCard) draw('警长投票', v.sheriff.voteLines, v.sheriff.voteTally);
     if (dayCard) draw('放逐投票', v.voteLines, v.voteTally);
+  }
+
+  function renderMe(v) {
+    var box = $('meBox'); box.textContent = '';
+    var b = el('div', 'box');
+    b.appendChild(el('h3', '', '你的身份'));
+    b.appendChild(el('div', 'roleBig', v.private.role ? roleName(v.private.role) : '未发牌'));
+    var amSheriff = v.sheriff && v.players.some(function (p) { return p.id === v.selfId && p.isSheriff; });
+    b.appendChild(el('p', '', (v.private.alignment === 'wolf' ? '狼人阵营' : (v.private.alignment === 'village' ? '好人阵营' : '等待开始')) + (amSheriff ? ' · 警长' : '')));
+    box.appendChild(b);
+
+    var priv = el('div', 'box');
+    priv.appendChild(el('h3', '', '只有你能看到的信息'));
+    var any = false;
+    if (v.private.seerResult) { priv.appendChild(el('div', 'priv', '查验：' + v.private.seerResult.targetSeat + ' 号是' + (v.private.seerResult.isWolf ? '狼人' : '好人') + '。')); any = true; }
+    if (v.private.wolfTeammates && v.private.wolfTeammates.length) {
+      priv.appendChild(el('div', 'priv wolf', '狼人同伴：' + v.private.wolfTeammates.map(function (p) { return p.seat + ' 号 ' + p.name; }).join('、'))); any = true;
+    }
+    if (v.private.role === 'Witch') {
+      priv.appendChild(el('div', 'priv', '解药：' + (v.private.witchHealAvailable ? '可用' : '已用') + ' · 毒药：' + (v.private.witchPoisonAvailable ? '可用' : '已用'))); any = true;
+    }
+    if (!any) priv.appendChild(el('div', 'priv', '暂时没有。'));
+    box.appendChild(priv);
   }
 
   function phaseName(p) {
@@ -595,6 +1042,31 @@
     return m[r] || r;
   }
 
+  function render(v) {
+    if (!v) return;
+    view = v;
+    renderConfig(v);
+    $('phase').textContent = (v.private.role ? '第 ' + v.day + ' 天 · ' : '') + phaseName(v.phase);
+    $('roomMeta').textContent = '唯一房间 · ' + v.players.length + '/' + (v.config ? v.config.seats : v.maxPlayers) + ' 人 · ' + ((v.config && v.config.summary) || '');
+    renderSeats(v);
+    renderStage(v);
+    renderActions(v);
+    renderMessages(v);
+    renderRoomInfo(v);
+    renderVote(v);
+    renderMe(v);
+  }
+
+  /* ---------- 页签 ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (t) {
+    t.onclick = function () {
+      activePane = t.dataset.pane;
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (x) { x.classList.toggle('on', x === t); });
+      Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'pane-' + activePane); });
+    };
+  });
+
+  /* ---------- 弹幕 ---------- */
   var danmuLane = 0;
   function spawnDanmu(text) {
     var n = el('div', 'danmuItem', text);
@@ -626,12 +1098,12 @@
       }).catch(function () { showError('弹幕发送失败，请重试。'); });
   }
 
+  $('cfgOpen').onclick = function () { $('cfgModal').hidden = false; };
+  $('cfgClose').onclick = function () { $('cfgModal').hidden = true; };
+  $('cfgClose2').onclick = function () { $('cfgModal').hidden = true; };
+  $('cfgModal').addEventListener('click', function (e) { if (e.target === $('cfgModal')) $('cfgModal').hidden = true; });
   $('cfgSave').onclick = function () {
     if (view && cfgDraft) act({ type: 'config', config: cfgDraft });
-  };
-  $('cfgCancel').onclick = function () {
-    cfgDirty = false;
-    if (view) { cfgDraft = cloneCfg(view.config); render(view); }
   };
   $('danmuSend').onclick = sendDanmu;
   $('danmuText').addEventListener('keydown', function (e) {
