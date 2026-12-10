@@ -77,7 +77,8 @@
     + '  background:radial-gradient(circle,var(--mx-v1) 0 3px,var(--mx-v2) 3px 8px,var(--mx-v3) 8px 10px,var(--mx-v4) 10px);}'
     + '.mx-chip.on .mx-vinyl{animation:mxspin 2.2s linear infinite;}'
     + '@keyframes mxspin{to{transform:rotate(360deg);}}'
-    + '.mx-pop{position:fixed;left:0;top:0;z-index:37;width:min(330px,calc(100vw - 24px));overflow:hidden;color:var(--mx-text2);'
+    + '.mx-pop{position:fixed;left:0;top:0;z-index:37;width:min(330px,calc(100vw - 24px));max-height:calc(100vh - 16px);'
+    + '  display:flex;flex-direction:column;overflow:hidden;color:var(--mx-text2);'
     + '  border:var(--mx-bw) solid var(--mx-line);border-radius:var(--mx-r2);background:var(--mx-pop);'
     + '  box-shadow:var(--mx-popshadow);backdrop-filter:blur(6px);}'
     + '.mx-pop::after{content:\'\';position:absolute;inset:5px;border:1.2px dashed var(--mx-inner);border-radius:inherit;pointer-events:none;}'
@@ -108,7 +109,9 @@
     + '.mx-ctl .mx-loop.on{color:var(--mx-accent2);border-color:var(--mx-accent);}'
     + '.mx-vol{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:10px;color:var(--mx-mute2);}'
     + '.mx-vol input{width:58px;accent-color:var(--mx-accent);}'
-    + '.mx-list{max-height:190px;overflow-y:auto;border-top:1px solid var(--mx-line3);scrollbar-width:thin;scrollbar-color:var(--mx-scroll) transparent;}'
+    + '.mx-head,.mx-now,.mx-progress,.mx-ctl{flex:0 0 auto;}'
+    + '.mx-list{flex:1 1 auto;min-height:56px;max-height:190px;overflow-y:auto;border-top:1px solid var(--mx-line3);'
+    + '  scrollbar-width:thin;scrollbar-color:var(--mx-scroll) transparent;}'
     + '.mx-t{display:flex;align-items:center;gap:8px;padding:7px 11px;border-bottom:1px solid var(--mx-line4);font-size:12px;cursor:pointer;}'
     + '.mx-t:last-child{border-bottom:0;}'
     + '.mx-t:hover,.mx-t.on{background:var(--mx-on);}'
@@ -227,20 +230,35 @@
     if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) applyPos(saved.x, saved.y);
   } catch (_) {}
 
-  /* 弹层跟着圆形按钮走：默认在上方，放不下就翻到下方，并保证不出屏 */
-  function placePop() {
+  /* 弹层跟着圆形按钮走：默认在上方，放不下就翻到下方；两边都放不下就压缩列表高度，
+     始终不盖住按钮、不出屏。clear=true 时先放开上次压缩的高度（窗口变大时用）。 */
+  function placePop(clear) {
     if (pop.hidden) return;
+    if (clear) pop.style.maxHeight = '';
     var r = chip.getBoundingClientRect();
-    var w = pop.offsetWidth, h = pop.offsetHeight;
     var m = 8, gap = 10;
-    var top = r.top - gap - h;
-    if (top < m) {
-      var below = r.bottom + gap;
-      top = (below + h <= window.innerHeight - m) ? below : Math.max(m, window.innerHeight - m - h);
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var above = r.top - gap - m;
+    var below = window.innerHeight - r.bottom - gap - m;
+    var top;
+    if (h <= above) {
+      top = r.top - gap - h;
+    } else if (h <= below) {
+      top = r.bottom + gap;
+    } else if (above >= below) {
+      pop.style.maxHeight = Math.max(120, above) + 'px';
+      top = r.top - gap - pop.offsetHeight;
+    } else {
+      pop.style.maxHeight = Math.max(120, below) + 'px';
+      top = r.bottom + gap;
     }
     var left = clamp(r.left + r.width / 2 - w / 2, m, Math.max(m, window.innerWidth - w - m));
     pop.style.left = Math.round(left) + 'px';
-    pop.style.top = Math.round(top) + 'px';
+    pop.style.top = Math.round(Math.max(m, top)) + 'px';
+  }
+  /* 曲库是异步读回来的，列表一长弹层就变高：尺寸一变立刻重新摆位 */
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(function () { placePop(false); }).observe(pop); } catch (_) {}
   }
 
   chip.addEventListener('pointerdown', function (e) {
@@ -277,7 +295,7 @@
   window.addEventListener('resize', function () {
     syncBottom();
     if (custom) { var r = root.getBoundingClientRect(); applyPos(r.left, r.top); }
-    placePop();
+    placePop(true);
   });
 
   function esc(s) {
@@ -288,6 +306,7 @@
   function renderList() {
     if (!list.length) {
       listEl.innerHTML = '<div class="mx-empty">货架空着，去曲库上架唱片吧</div>';
+      placePop(false);
       return;
     }
     listEl.innerHTML = list.map(function (t, i) {
@@ -300,6 +319,7 @@
     Array.prototype.forEach.call(listEl.querySelectorAll('.mx-t'), function (n) {
       n.onclick = function () { play(Number(n.dataset.i)); };
     });
+    placePop(false);
   }
   function load() {
     if (loaded) return;
@@ -344,7 +364,7 @@
   chip.addEventListener('click', function (e) {
     if (suppress) { suppress = false; e.preventDefault(); return; }  /* 刚拖完，不算点击 */
     pop.hidden = !pop.hidden;
-    if (!pop.hidden) { load(); placePop(); }
+    if (!pop.hidden) { load(); placePop(true); }
   });
   $('mxClose').onclick = function () { pop.hidden = true; };
   /* 列表重绘会把被点节点移出 DOM，冒泡到 document 时 root.contains 会误判为外部点击 */
