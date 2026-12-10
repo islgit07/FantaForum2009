@@ -1497,6 +1497,392 @@ function soupAct(u, b) {
 }
 setInterval(function () { if (soupRefresh()) soupBroadcast(); }, 5000).unref();
 
+/* ---------- 谁是卧底：论坛唯一房间（工具12） ----------
+ * 主持人不占席位、只发词与开局；身份/词只按账号私发，弹幕独立事件、不写库。
+ * 4 人 3 平民 + 1 卧底；5 人可选白板；6–8 人 2 卧底；9–12 人 3 卧底。
+ */
+const SPY_CAP_MIN = 4;
+const SPY_CAP_MAX = 12;
+const SPY_GRACE_MS = 10000;
+const SPY_SEEN_MS = 10000;
+const spyWatchers = new Set();
+const spyPresence = new Map();
+const spyPresenceGoneAt = new Map();
+const SPY = {
+  hostId: null,
+  capacity: 6, blank: false,
+  civilianWord: '', spyWord: '',
+  phase: 'waiting', round: 0,
+  members: [], seats: [], descriptions: [], votes: {}, tieNotice: '', result: null,
+  logs: [], seq: 0
+};
+function spyId() { return crypto.randomBytes(6).toString('hex'); }
+function spyRequire(cond, msg) { if (!cond) throw httpError(400, msg); }
+function spyName(u) { return String((u && (u.nickname || u.playerName)) || '玩家').slice(0, 24); }
+function spyNow() { return Date.now(); }
+function spyLog(line) { SPY.logs.push(line); if (SPY.logs.length > 140) SPY.logs.shift(); }
+function spySpyCount(cap) { return cap <= 5 ? 1 : (cap <= 8 ? 2 : 3); }
+function spyBlankAllowed(cap) { return cap === 5; }
+function spyNormalizeWord(s) {
+  return String(s == null ? '' : s).replace(/[\s\u3000]/g, '').toLowerCase();
+}
+function spyOnline(m, now) {
+  if ((spyPresence.get(m.id) || 0) > 0) return true;
+  const goneAt = spyPresenceGoneAt.get(m.id);
+  if (goneAt && now - goneAt < SPY_GRACE_MS) return true;
+  return now - (m.lastSeen || 0) < SPY_SEEN_MS;
+}
+function spyRefresh() {
+  const now = spyNow();
+  const keep = SPY.members.filter(function (m) {
+    if (spyOnline(m, now)) return true;
+    if (SPY.phase === 'describe' || SPY.phase === 'vote') {
+      const s = SPY.seats.find(function (x) { return x.id === m.id; });
+      if (s && s.alive) {
+        s.alive = false; s.outRound = SPY.round; s.left = true;
+        spyLog(s.name + ' 离开房间，按出局处理。');
+      }
+    }
+    return false;
+  });
+  let changed = keep.length !== SPY.members.length;
+  if (changed) SPY.members = keep;
+  if (SPY.hostId && !SPY.members.some(function (m) { return m.id === SPY.hostId; })
+      && SPY.phase !== 'describe' && SPY.phase !== 'vote') {
+    SPY.hostId = null; changed = true;
+  }
+  if (changed && (SPY.phase === 'describe' || SPY.phase === 'vote')) {
+    if (!spyCheckEnd()) spyAdvanceIfReady();
+  }
+  return changed;
+}
+function spyActiveMembers() {
+  return SPY.members.filter(function (m) { return spyOnline(m, spyNow()); });
+}
+function spyPlayerPool() {
+  return spyActiveMembers().filter(function (m) { return m.id !== SPY.hostId; });
+}
+function spySeatOf(uid) {
+  return SPY.seats.find(function (s) { return s.id === uid; }) || null;
+}
+function spyRole(uid) {
+  if (!uid) return 'guest';
+  if (SPY.hostId === uid) return 'host';
+  const s = spySeatOf(uid);
+  if (s) return 'player';
+  const idx = spyPlayerPool().findIndex(function (m) { return m.id === uid; });
+  if (idx === -1) return 'guest';
+  return (SPY.phase === 'waiting' || SPY.phase === 'over') && idx < SPY.capacity ? 'player' : 'spectator';
+}
+function spyAliveSeats() { return SPY.seats.filter(function (s) { return s.alive; }); }
+function spyCheckEnd() {
+  if (SPY.phase === 'over') return true;
+  if (SPY.phase === 'waiting') return false;
+  const alive = spyAliveSeats();
+  const spies = alive.filter(function (s) { return s.role === 'spy'; }).length;
+  if (spies === 0) {
+    SPY.phase = 'over';
+    SPY.result = { winner: 'civilian', reason: '卧底全部出局，平民获胜。' };
+    spyLog('卧底全部出局，平民获胜。');
+    return true;
+  }
+  if (spies >= alive.length - spies) {
+    SPY.phase = 'over';
+    SPY.result = { winner: 'spy', reason: '卧底人数不少于平民，卧底获胜。' };
+    spyLog('卧底人数不少于平民，卧底获胜。');
+    return true;
+  }
+  return false;
+}
+function spyAdvanceIfReady() {
+  if (SPY.phase === 'describe'
+      && spyAliveSeats().length > 0
+      && spyAliveSeats().every(function (s) { return s.describedRound === SPY.round; })) {
+    SPY.phase = 'vote'; SPY.votes = {}; SPY.tieNotice = '';
+    spyLog('所有人都描述完了，开始投票。');
+  }
+  if (SPY.phase === 'vote'
+      && spyAliveSeats().length > 0
+      && spyAliveSeats().every(function (s) { return Object.prototype.hasOwnProperty.call(SPY.votes, s.id); })) {
+    spyResolveVote();
+  }
+}
+function spyNextRound() {
+  SPY.round += 1;
+  SPY.phase = 'describe';
+  SPY.votes = {}; SPY.tieNotice = '';
+  SPY.seats.forEach(function (s) { s.describedRound = 0; s.guessed = !!s.guessed; });
+  spyLog('第 ' + SPY.round + ' 轮描述开始。');
+}
+function spyStartGame() {
+  const pool = spyPlayerPool();
+  spyRequire(pool.length >= SPY.capacity, '需要 ' + SPY.capacity + ' 名玩家坐满才能开局，现在只有 ' + pool.length + ' 人。');
+  spyRequire(!!SPY.civilianWord && !!SPY.spyWord, '请先让主持人填写平民词和卧底词。');
+  spyRequire(spyNormalizeWord(SPY.civilianWord) !== spyNormalizeWord(SPY.spyWord), '平民词和卧底词不能一样。');
+  const order = pool.slice(0, SPY.capacity).map(function (m, i) {
+    return { id: m.id, name: m.name, avatar: m.avatar || null, seat: i + 1 };
+  });
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = order[i]; order[i] = order[j]; order[j] = t;
+  }
+  const spyCount = spySpyCount(SPY.capacity);
+  const roles = [];
+  for (let i = 0; i < spyCount; i++) roles.push('spy');
+  if (SPY.blank && spyBlankAllowed(SPY.capacity)) roles.push('blank');
+  while (roles.length < SPY.capacity) roles.push('civilian');
+  for (let i = roles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = roles[i]; roles[i] = roles[j]; roles[j] = t;
+  }
+  SPY.seats = order.map(function (s, i) {
+    const role = roles[i];
+    return {
+      id: s.id, name: s.name, avatar: s.avatar || null, seat: s.seat,
+      role: role, word: role === 'civilian' ? SPY.civilianWord : (role === 'spy' ? SPY.spyWord : ''),
+      alive: true, outRound: 0, left: false, describedRound: 0, guessed: false
+    };
+  });
+  SPY.descriptions = []; SPY.votes = {}; SPY.round = 1;
+  SPY.phase = 'describe'; SPY.tieNotice = ''; SPY.result = null;
+  spyLog('第 1 轮描述开始。主持人已发词。');
+}
+function spyView(uid) {
+  spyRefresh();
+  const active = spyActiveMembers();
+  const pool = active.filter(function (m) { return m.id !== SPY.hostId; });
+  const inGame = SPY.seats.length > 0 && (SPY.phase === 'describe' || SPY.phase === 'vote' || SPY.phase === 'over');
+  const seats = inGame ? SPY.seats.map(function (s) {
+    return {
+      id: s.id, name: s.name, avatar: s.avatar || null, seat: s.seat,
+      alive: s.alive, outRound: s.outRound,
+      me: s.id === uid,
+      described: s.describedRound === SPY.round,
+      voted: Object.prototype.hasOwnProperty.call(SPY.votes, s.id),
+      role: (uid === SPY.hostId || SPY.phase === 'over') ? s.role : null
+    };
+  }) : pool.slice(0, SPY.capacity).map(function (m, i) {
+    return {
+      id: m.id, name: m.name, avatar: m.avatar || null, seat: i + 1,
+      alive: true, outRound: 0, me: m.id === uid,
+      described: false, voted: false, role: null
+    };
+  });
+  const spectators = inGame
+    ? pool.filter(function (m) { return !spySeatOf(m.id); }).map(function (m) {
+        return { id: m.id, name: m.name, avatar: m.avatar || null, me: m.id === uid };
+      })
+    : pool.slice(SPY.capacity).map(function (m) {
+        return { id: m.id, name: m.name, avatar: m.avatar || null, me: m.id === uid };
+      });
+  const hostMember = SPY.hostId ? active.find(function (m) { return m.id === SPY.hostId; }) : null;
+  const host = hostMember ? { id: hostMember.id, name: hostMember.name, avatar: hostMember.avatar || null } : null;
+  const role = spyRole(uid);
+  const mine = spySeatOf(uid);
+  const alive = spyAliveSeats();
+  const spiesAlive = alive.filter(function (s) { return s.role === 'spy'; }).length;
+  const votes = Object.keys(SPY.votes).map(function (voterId) {
+    const v = SPY.seats.find(function (s) { return s.id === voterId; });
+    const t = SPY.seats.find(function (s) { return s.id === SPY.votes[voterId]; });
+    return {
+      voterId: voterId, voterName: v ? v.name : '玩家',
+      targetId: SPY.votes[voterId], targetName: t ? t.name : '玩家'
+    };
+  });
+  return {
+    selfId: uid || null,
+    viewerRole: role,
+    host: host,
+    capacity: SPY.capacity,
+    blank: SPY.blank && spyBlankAllowed(SPY.capacity),
+    spyCount: spySpyCount(SPY.capacity),
+    templateLabel: SPY.capacity + ' 人 · ' + (SPY.capacity - spySpyCount(SPY.capacity) - (SPY.blank && spyBlankAllowed(SPY.capacity) ? 1 : 0))
+      + ' 平民 + ' + spySpyCount(SPY.capacity) + ' 卧底'
+      + (SPY.blank && spyBlankAllowed(SPY.capacity) ? ' + 1 白板' : ''),
+    phase: SPY.phase, round: SPY.round, tieNotice: SPY.tieNotice,
+    result: SPY.result,
+    words: role === 'host'
+      ? { civilian: SPY.civilianWord, spy: SPY.spyWord }
+      : { civilian: '', spy: '' },
+    me: mine ? {
+      seat: mine.seat, role: mine.role, word: mine.word, alive: mine.alive,
+      described: mine.describedRound === SPY.round,
+      voted: Object.prototype.hasOwnProperty.call(SPY.votes, mine.id),
+      guessed: mine.guessed,
+      canGuess: mine.alive && mine.role === 'spy' && !mine.guessed
+        && (SPY.phase === 'describe' || SPY.phase === 'vote')
+    } : null,
+    counts: { alive: alive.length, seats: SPY.seats.length, spiesAlive: spiesAlive },
+    seats: seats,
+    spectators: spectators,
+    descriptions: SPY.descriptions.slice(-160),
+    votes: votes,
+    logs: SPY.logs.slice(-40)
+  };
+}
+function spyBroadcast() {
+  spyRefresh();
+  for (const uid of spyWatchers) broadcastTo(uid, 'spy', spyView(uid));
+}
+function spyBroadcastDanmu(payload) {
+  for (const uid of spyWatchers) broadcastTo(uid, 'spy_danmu', payload);
+}
+function spyPresenceOpen(uid) {
+  spyPresence.set(uid, (spyPresence.get(uid) || 0) + 1);
+  spyPresenceGoneAt.delete(uid);
+  spyBroadcast();
+}
+function spyPresenceClose(uid) {
+  const left = (spyPresence.get(uid) || 0) - 1;
+  if (left > 0) spyPresence.set(uid, left);
+  else { spyPresence.delete(uid); spyPresenceGoneAt.set(uid, Date.now()); }
+  spyBroadcast();
+}
+function spyJoin(u) {
+  spyWatchers.add(u.id);
+  spyRefresh();
+  let m = SPY.members.find(function (x) { return x.id === u.id; });
+  if (!m) {
+    m = { id: u.id, name: spyName(u), avatar: u.avatar || null, joinedAt: spyNow(), lastSeen: spyNow() };
+    SPY.members.push(m);
+    spyLog(m.name + ' 进入谁是卧底房间。');
+  } else {
+    m.name = spyName(u); m.avatar = u.avatar || null; m.lastSeen = spyNow();
+  }
+  spyBroadcast();
+  return spyView(u.id);
+}
+function spyResolveVote() {
+  const tally = {};
+  let max = 0;
+  SPY.seats.forEach(function (s) { if (s.alive) tally[s.id] = 0; });
+  Object.keys(SPY.votes).forEach(function (voterId) {
+    const target = SPY.votes[voterId];
+    if (Object.prototype.hasOwnProperty.call(tally, target)) tally[target] += 1;
+  });
+  Object.keys(tally).forEach(function (id) { if (tally[id] > max) max = tally[id]; });
+  const leaders = Object.keys(tally).filter(function (id) { return tally[id] === max; });
+  if (leaders.length > 1) {
+    SPY.votes = {};
+    SPY.tieNotice = '最高票出现平局，没有人出局，请重新投票。';
+    spyLog('投票平局，本轮重新投票。');
+    return;
+  }
+  SPY.tieNotice = '';
+  const out = SPY.seats.find(function (s) { return s.id === leaders[0]; });
+  if (out) {
+    out.alive = false; out.outRound = SPY.round;
+    spyLog(out.name + ' 被投出局，身份是「' + (out.role === 'spy' ? '卧底' : (out.role === 'blank' ? '白板' : '平民')) + '」。');
+  }
+  if (spyCheckEnd()) return;
+  spyNextRound();
+}
+function spyAct(u, b) {
+  spyRefresh();
+  const type = String((b && b.type) || '');
+  SPY.seq += 1;
+  if (type === 'claimHost') {
+    spyRequire(!SPY.hostId || SPY.hostId === u.id, '已经有主持人了，等对方释放主持席。');
+    SPY.hostId = u.id;
+    spyLog(spyName(u) + ' 成为主持人。');
+    return;
+  }
+  if (type === 'releaseHost') {
+    spyRequire(SPY.hostId === u.id, '只有主持人可以释放主持席。');
+    SPY.hostId = null;
+    spyLog(spyName(u) + ' 释放了主持席。');
+    return;
+  }
+  if (type === 'config') {
+    spyRequire(SPY.hostId === u.id, '只有主持人可以修改设置。');
+    spyRequire(SPY.phase === 'waiting' || SPY.phase === 'over', '本局结束后才能修改设置。');
+    const cap = Number(b.capacity);
+    spyRequire(Number.isInteger(cap) && cap >= SPY_CAP_MIN && cap <= SPY_CAP_MAX, '玩家人数需在 4 到 12 之间。');
+    const blank = !!b.blank;
+    spyRequire(!blank || spyBlankAllowed(cap), '只有 5 人局可以加白板。');
+    const cw = text(b.civilianWord, 30, '平民词');
+    const sw = text(b.spyWord, 30, '卧底词');
+    spyRequire(!!cw && !!sw, '平民词和卧底词都要填。');
+    spyRequire(spyNormalizeWord(cw) !== spyNormalizeWord(sw), '两个词不能一样。');
+    SPY.capacity = cap; SPY.blank = blank;
+    SPY.civilianWord = cw; SPY.spyWord = sw;
+    spyLog('主持人更新了设置：' + cap + ' 人' + (blank ? '（含白板）' : '') + '。');
+    return;
+  }
+  if (type === 'start') {
+    spyRequire(SPY.hostId === u.id, '只有主持人可以开局。');
+    spyRequire(SPY.phase === 'waiting' || SPY.phase === 'over', '本局还没结束。');
+    spyStartGame();
+    return;
+  }
+  if (type === 'reset') {
+    spyRequire(SPY.hostId === u.id, '只有主持人可以重开。');
+    SPY.phase = 'waiting'; SPY.round = 0;
+    SPY.seats = []; SPY.descriptions = []; SPY.votes = {};
+    SPY.tieNotice = ''; SPY.result = null;
+    spyLog('主持人重置了房间，可以重新入座。');
+    return;
+  }
+  const me = SPY.members.find(function (x) { return x.id === u.id; });
+  spyRequire(!!me, '请先进入房间。');
+  me.lastSeen = spyNow();
+  const seat = spySeatOf(u.id);
+  if (type === 'describe') {
+    spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以描述。');
+    spyRequire(SPY.phase === 'describe', '现在不是描述阶段。');
+    spyRequire(seat.describedRound !== SPY.round, '这一轮你已经描述过了。');
+    const desc = text(b.text, 200, '描述');
+    spyRequire(!!desc, '描述不能为空。');
+    seat.describedRound = SPY.round;
+    SPY.descriptions.push({
+      id: spyId(), round: SPY.round, byId: u.id, byName: seat.name,
+      avatar: seat.avatar || null, text: desc, at: spyNow()
+    });
+    if (SPY.descriptions.length > 300) SPY.descriptions.shift();
+    spyLog(seat.name + ' 完成第 ' + SPY.round + ' 轮描述。');
+    if (spyAliveSeats().every(function (s) { return s.describedRound === SPY.round; })) {
+      SPY.phase = 'vote'; SPY.votes = {}; SPY.tieNotice = '';
+      spyLog('所有人都描述完了，开始投票。');
+    }
+    return;
+  }
+  if (type === 'vote') {
+    spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以投票。');
+    spyRequire(SPY.phase === 'vote', '现在不是投票阶段，请等描述结束。');
+    spyRequire(!Object.prototype.hasOwnProperty.call(SPY.votes, u.id), '你已经投过票了。');
+    const targetId = String(b.targetId || '');
+    spyRequire(!!targetId && targetId !== u.id, '不能投给自己，请选择其他玩家。');
+    const target = SPY.seats.find(function (s) { return s.id === targetId; });
+    spyRequire(!!target && target.alive, '这位玩家已经出局了。');
+    SPY.votes[u.id] = targetId;
+    spyLog(seat.name + ' 投给了 ' + target.name + '。');
+    if (spyAliveSeats().every(function (s) { return Object.prototype.hasOwnProperty.call(SPY.votes, s.id); })) {
+      spyResolveVote();
+    }
+    return;
+  }
+  if (type === 'guess') {
+    spyRequire(!!seat && seat.alive && seat.role === 'spy', '只有存活的卧底可以猜词。');
+    spyRequire(!seat.guessed, '你已经猜过一次了。');
+    spyRequire(SPY.phase === 'describe' || SPY.phase === 'vote', '本局已经结束，不能猜词。');
+    const guess = text(b.text, 30, '猜词');
+    spyRequire(!!guess, '猜词不能为空。');
+    seat.guessed = true;
+    if (spyNormalizeWord(guess) === spyNormalizeWord(SPY.civilianWord)) {
+      SPY.phase = 'over';
+      SPY.result = { winner: 'spy', reason: seat.name + ' 猜中平民词，卧底直接获胜。' };
+      spyLog(seat.name + ' 猜中平民词，卧底直接获胜。');
+    } else {
+      SPY.phase = 'over';
+      SPY.result = { winner: 'civilian', reason: seat.name + ' 猜词错误，卧底直接失败。' };
+      spyLog(seat.name + ' 猜词错误，卧底直接失败。');
+    }
+    return;
+  }
+  throw httpError(400, '未知操作。');
+}
+setInterval(function () { if (spyRefresh()) spyBroadcast(); }, 5000).unref();
+
 /* ---------- 在线人数（按 SSE 长连接统计，同一账号多开标签页只算一人） ---------- */
 /* 幽灵账号：不在用户库、从不发言，只是偶尔混进在线名单。
    用时间窗做稳定判定，避免 SSE 每次广播时闪烁出现/消失。 */
@@ -1942,6 +2328,42 @@ route('POST', /^\/api\/soup\/danmu$/, async (req, res) => {
   const text = String((b && b.text) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
   if (!text) throw httpError(400, '弹幕不能为空。');
   soupBroadcastDanmu({ kind: 'text', text: text });
+  sendJSON(res, 200, { ok: true });
+});
+
+/* 谁是卧底（工具12）：唯一房间，主持人不参战，论坛账号入座 */
+route('GET', /^\/api\/spy\/state$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能进入房间。');
+  sendJSON(res, 200, spyJoin(u));
+});
+route('POST', /^\/api\/spy\/act$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能参与。');
+  const b = await readJSON(req);
+  spyAct(u, b);
+  spyBroadcast();
+  sendJSON(res, 200, spyView(u.id));
+});
+/* 谁是卧底弹幕：与狼人房 / 海龟汤同一套，不留存 */
+route('POST', /^\/api\/spy\/danmu$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能发送弹幕。');
+  const b = await readJSON(req);
+  if (b && b.emojiId != null && b.emojiId !== '') {
+    const id = Number(b.emojiId);
+    const em = (DB.emojis || []).find(x => x.id === id);
+    if (!em) throw httpError(400, '表情不存在。');
+    spyBroadcastDanmu({ kind: 'emoji', emoji: { id: em.id, name: String(em.name || '表情'), url: String(em.file || em.url || '') } });
+    sendJSON(res, 200, { ok: true });
+    return;
+  }
+  const text = String((b && b.text) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+  if (!text) throw httpError(400, '弹幕不能为空。');
+  spyBroadcastDanmu({ kind: 'text', text: text });
   sendJSON(res, 200, { ok: true });
 });
 
@@ -2989,12 +3411,18 @@ route('GET', /^\/api\/events$/, async (req, res, m, url) => {
     res.__soupUid = su.id;
     soupPresenceOpen(su.id);
   }
+  /* spy.html 专用连接：谁是卧底在场只认这条连接，关页即离开 */
+  if (url.searchParams.get('spy') === '1' && su && su.status === 'approved') {
+    res.__spyUid = su.id;
+    spyPresenceOpen(su.id);
+  }
   sseClients.add(res);
   res.write('event: online\ndata: ' + JSON.stringify(onlineSnapshot()) + '\n\n');
   req.on('close', () => {
     sseClients.delete(res);
     if (res.__wolfUid) wolfPresenceClose(res.__wolfUid);
     if (res.__soupUid) soupPresenceClose(res.__soupUid);
+    if (res.__spyUid) spyPresenceClose(res.__spyUid);
     broadcastOnline();
   });
   broadcastOnline();
