@@ -35,6 +35,13 @@
   .cfgGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 10px; margin-top: 12px; }
   .cfgField label { display: block; font-size: 12px; color: #8f8a86; margin-bottom: 6px; }
   .cfgButtons { margin-top: 12px; }
+  .badge.sheriff { border-color: rgba(233,201,138,.65); background: rgba(233,201,138,.18); color: #f3dba7; }
+  .badge.running { border-color: rgba(160,190,220,.35); background: rgba(160,190,220,.1); color: #b8cfe4; }
+  .voteBox { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13px; line-height: 1.8; }
+  .voteBox h3 { margin: 0 0 6px; font-size: 13px; color: #e9c98a; font-weight: 600; }
+  .voteLine { color: #9d968d; }
+  .voteLine b { color: #d9d1c6; font-weight: 600; }
+  .tally { margin-top: 6px; color: #e9c98a; }
   .stack { display: grid; gap: 12px; }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd7cc; }
   .log { max-height: 320px; overflow: auto; display: grid; gap: 6px; font-size: 13px; color: #9d968d; line-height: 1.6; }
@@ -97,6 +104,11 @@
         <div class="stack" id="actions"></div>
       </section>
 
+      <section class="card" id="voteCard" hidden>
+        <h2>票型</h2>
+        <div id="voteBox"></div>
+      </section>
+
       <section class="card">
         <h2>发言记录</h2>
         <div class="log" id="messages"></div>
@@ -121,7 +133,7 @@
 <div id="danmuLayer" aria-hidden="true"></div>
 <div class="danmuBar" id="danmuBar" hidden>
   <div class="inner">
-    <input type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，刷新后就没了…">
+    <input type="text" id="danmuText" maxlength="60" placeholder="发条弹幕吧~">
     <button type="button" id="danmuSend">发送</button>
   </div>
 </div>
@@ -153,13 +165,16 @@
   }
 
   function cloneCfg(c) {
-    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template };
+    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template, sheriff: !!c.sheriff, revealVotes: !!c.revealVotes };
   }
 
   function cfgSummary(c) {
     var parts = ROLE_ORDER.filter(function (k) { return c.roles[k] > 0; })
       .map(function (k) { return (c.roles[k] > 1 ? c.roles[k] : '') + ROLE_NAMES[k]; });
-    return c.seats + ' 人 · ' + parts.join(' / ');
+    var text = c.seats + ' 人 · ' + parts.join(' / ');
+    if (c.sheriff) text += ' · 竞选警长';
+    if (c.revealVotes) text += ' · 公开票型';
+    return text;
   }
 
   function cfgProblem(c, v) {
@@ -192,7 +207,10 @@
       b.type = 'button';
       b.title = cfgSummary(t);
       b.onclick = function () {
-        cfgDraft = { seats: t.seats, roles: Object.assign({}, t.roles), template: t.id };
+        cfgDraft = {
+          seats: t.seats, roles: Object.assign({}, t.roles), template: t.id,
+          sheriff: !!cfgDraft.sheriff, revealVotes: !!cfgDraft.revealVotes
+        };
         cfgDirty = true;
         renderConfigEditor(v);
       };
@@ -221,6 +239,16 @@
     ROLE_ORDER.forEach(function (k) {
       addField(ROLE_NAMES[k], k, k === 'Werewolf' ? v.config.maxWolves : (k === 'Villager' ? v.config.maxSeats : 1));
     });
+    var flags = el('div', 'row'); flags.style.marginTop = '12px'; flags.style.gridColumn = '1 / -1';
+    ['sheriff', 'revealVotes'].forEach(function (key) {
+      var labelText = key === 'sheriff' ? '竞选警长' : '公开票型';
+      var label = el('label', 'check');
+      var input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!cfgDraft[key];
+      input.onchange = function () { cfgDraft[key] = input.checked; cfgDirty = true; updateCfgCheck(v); };
+      label.appendChild(input); label.appendChild(document.createTextNode(labelText));
+      flags.appendChild(label);
+    });
+    fields.appendChild(flags);
     updateCfgCheck(v);
   }
 
@@ -258,7 +286,8 @@
     b.onclick = function () {
       var payload = { type: type };
       Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
-      if (payload.targetSeat === undefined && type !== 'witch' && type !== 'speak' && type !== 'start' && type !== 'endSpeech' && type !== 'restart') {
+      var noTarget = { witch: 1, speak: 1, start: 1, endSpeech: 1, restart: 1, sheriffSignup: 1, endSheriffSignup: 1, sheriffSpeak: 1, endSheriffSpeech: 1 };
+      if (payload.targetSeat === undefined && !noTarget[type]) {
         showError('请先选择目标。'); return;
       }
       act(payload);
@@ -313,7 +342,11 @@
       name.appendChild(el('span', 'no', p.seat));
       name.appendChild(document.createTextNode(p.name + (p.id === v.selfId ? '（你）' : '')));
       top.appendChild(name);
-      top.appendChild(el('span', '', (p.isHost ? '房主 · ' : '') + (p.alive ? '存活' : '出局')));
+      var tags = el('span');
+      if (p.isSheriff) tags.appendChild(el('span', 'badge sheriff', '警长'));
+      else if (p.sheriffRunning) tags.appendChild(el('span', 'badge running', '竞选'));
+      tags.appendChild(document.createTextNode((p.isHost ? '房主 · ' : '') + (p.alive ? '存活' : '出局')));
+      top.appendChild(tags);
       box.appendChild(top);
       box.appendChild(el('div', 'meta', p.revealedRole ? '身份：' + roleName(p.revealedRole) : (p.connected ? '身份未公开' : '连接中断')));
       pc.appendChild(box);
@@ -330,6 +363,28 @@
     if (v.phase === 'WAITING') {
       if (v.can.start) ac.appendChild(actionButton('开始游戏', 'start', {}));
       else ac.appendChild(el('div', 'hint', '等待论坛账号进入。'));
+    } else if (v.phase === 'SHERIFF_SIGNUP') {
+      if (v.can.sheriffSignup) {
+        var running = v.players.some(function (p) { return p.id === v.selfId && p.sheriffRunning; });
+        ac.appendChild(actionButton(running ? '退出竞选' : '报名竞选警长', 'sheriffSignup', {}));
+      }
+      if (v.can.endSheriffSignup) ac.appendChild(actionButton('报名结束', 'endSheriffSignup', {}));
+      var signed = v.sheriff && v.sheriff.candidates.length ? v.sheriff.candidates.map(function (p) { return p.seat + ' 号'; }).join('、') : '暂无';
+      ac.appendChild(el('div', 'hint', '已报名：' + signed));
+    } else if (v.phase === 'SHERIFF_SPEECH') {
+      if (v.can.sheriffSpeak) {
+        var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 500; inp.placeholder = '说点什么…';
+        var snd = el('button', 'primary', '发言'); snd.type = 'button';
+        snd.onclick = function () { act({ type: 'sheriffSpeak', content: inp.value }); };
+        ac.appendChild(inp); ac.appendChild(snd);
+      }
+      if (v.can.endSheriffSpeech) ac.appendChild(actionButton('结束竞选发言', 'endSheriffSpeech', {}));
+    } else if (v.phase === 'SHERIFF_VOTE') {
+      if (v.can.sheriffVote) {
+        var cands = (v.sheriff && v.sheriff.candidates) || [];
+        ac.appendChild(targetButtons(cands));
+        ac.appendChild(actionButton('确认投票', 'sheriffVote', { targetSeat: selected }, 'danger'));
+      } else ac.appendChild(el('div', 'hint', '等待其他玩家投票。'));
     } else if (v.phase === 'NIGHT_GUARD' && v.can.guard) {
       ac.appendChild(targetButtons(alive));
       ac.appendChild(actionButton('确认守护', 'guard', { targetSeat: selected }));
@@ -371,7 +426,8 @@
     }
 
     $('myrole').textContent = v.private.role ? roleName(v.private.role) : '未发牌';
-    $('myalign').textContent = v.private.alignment === 'wolf' ? '狼人阵营' : (v.private.alignment === 'village' ? '好人阵营' : '等待开始');
+    var amSheriff = v.sheriff && v.players.some(function (p) { return p.id === v.selfId && p.isSheriff; });
+    $('myalign').textContent = (v.private.alignment === 'wolf' ? '狼人阵营' : (v.private.alignment === 'village' ? '好人阵营' : '等待开始')) + (amSheriff ? ' · 警长' : '');
     var pv = $('private'); pv.textContent = '';
     if (v.private.seerResult) pv.appendChild(el('div', 'private', '查验：' + v.private.seerResult.targetSeat + ' 号是' + (v.private.seerResult.isWolf ? '狼人' : '好人') + '。'));
     if (v.private.wolfTeammates && v.private.wolfTeammates.length) pv.appendChild(el('div', 'private wolf', '狼人同伴：' + v.private.wolfTeammates.map(function (p) { return p.seat + ' 号 ' + p.name; }).join('、')));
@@ -380,18 +436,50 @@
     var mc = $('messages'); mc.textContent = '';
     if (!v.messages.length) mc.appendChild(el('div', 'hint', '还没有人发言。'));
     v.messages.forEach(function (m) {
-      var n = el('div', 'msg'); n.appendChild(el('b', '', m.day + ' · ' + m.playerName)); n.appendChild(document.createTextNode(m.content)); mc.appendChild(n);
+      var n = el('div', 'msg');
+      n.appendChild(el('b', '', (m.kind === 'sheriff' ? '警上 · ' : '') + m.day + ' · ' + m.playerName));
+      n.appendChild(document.createTextNode(m.content)); mc.appendChild(n);
     });
     mc.scrollTop = mc.scrollHeight;
+
+    renderVoteCard(v);
 
     var lc = $('logs'); lc.textContent = '';
     v.logs.forEach(function (line) { lc.appendChild(el('div', '', line)); });
     lc.scrollTop = lc.scrollHeight;
   }
 
+  function renderVoteCard(v) {
+    var card = $('voteCard');
+    var box = $('voteBox');
+    box.textContent = '';
+    var sheriffCard = v.sheriff && v.sheriff.voteLines && v.sheriff.voteLines.length;
+    var dayCard = v.voteLines && v.voteLines.length;
+    if (!sheriffCard && !dayCard) { card.hidden = true; return; }
+    card.hidden = false;
+    function draw(title, lines, tally) {
+      var b = el('div', 'voteBox');
+      b.appendChild(el('h3', '', title));
+      lines.forEach(function (line) {
+        var row = el('div', 'voteLine');
+        row.appendChild(el('b', '', line.voterSeat + ' 号 ' + line.voterName));
+        row.appendChild(document.createTextNode(' → ' + line.targetSeat + ' 号' + (line.weight === 1.5 ? '（警长 1.5 票）' : '')));
+        b.appendChild(row);
+      });
+      if (tally && tally.length) {
+        b.appendChild(el('div', 'tally', '计票：' + tally.slice().sort(function (a, c) { return c.votes - a.votes; })
+          .map(function (t) { return t.seat + ' 号 ' + t.votes + ' 票'; }).join('、')));
+      }
+      box.appendChild(b);
+    }
+    if (sheriffCard) draw('警长投票', v.sheriff.voteLines, v.sheriff.voteTally);
+    if (dayCard) draw('放逐投票', v.voteLines, v.voteTally);
+  }
+
   function phaseName(p) {
     var m = {
-      WAITING: '等待中', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
+      WAITING: '等待中', SHERIFF_SIGNUP: '警上 · 报名', SHERIFF_SPEECH: '警上 · 竞选发言',
+      SHERIFF_VOTE: '警上 · 竞选投票', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
       NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
       DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
     };
