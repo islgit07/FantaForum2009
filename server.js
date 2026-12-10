@@ -1499,21 +1499,28 @@ setInterval(function () { if (soupRefresh()) soupBroadcast(); }, 5000).unref();
 
 /* ---------- 谁是卧底：论坛唯一房间（工具12） ----------
  * 主持人不占席位、只发词与开局；身份/词只按账号私发，弹幕独立事件、不写库。
- * 4 人 3 平民 + 1 卧底；5 人可选白板；6–8 人 2 卧底；9–12 人 3 卧底。
+ * 描述版：4 人 3 平民 + 1 卧底；5 人可选白板；6–8 人 2 卧底；9–12 人 3 卧底。
+ * 问答版：固定 5 人（4 平民 + 1 空白卧底），裁判提示限 5 条，玩家 @ 互相提问，
+ *        随时发起指认投票：指认卧底=平民胜，指认错=卧底胜；卧底猜中平民词则翻盘。
  */
 const SPY_CAP_MIN = 4;
-const SPY_CAP_MAX = 12;
+const SPY_CAP_MAX = 20;
 const SPY_GRACE_MS = 10000;
 const SPY_SEEN_MS = 10000;
+const SPY_QA_CAP = 5;
+const SPY_QA_HINT_MAX = 5;
 const spyWatchers = new Set();
 const spyPresence = new Map();
 const spyPresenceGoneAt = new Map();
 const SPY = {
   hostId: null,
-  capacity: 6, blank: false,
+  mode: 'describe',
+  capacity: 6, blank: false, blankCount: 0,
   civilianWord: '', spyWord: '',
+  hints: [], questions: [],
   phase: 'waiting', round: 0,
   members: [], seats: [], descriptions: [], votes: {}, tieNotice: '', result: null,
+  voteProposer: null, voteTarget: null,
   logs: [], seq: 0
 };
 function spyId() { return crypto.randomBytes(6).toString('hex'); }
@@ -1521,8 +1528,10 @@ function spyRequire(cond, msg) { if (!cond) throw httpError(400, msg); }
 function spyName(u) { return String((u && (u.nickname || u.playerName)) || '玩家').slice(0, 24); }
 function spyNow() { return Date.now(); }
 function spyLog(line) { SPY.logs.push(line); if (SPY.logs.length > 140) SPY.logs.shift(); }
-function spySpyCount(cap) { return cap <= 5 ? 1 : (cap <= 8 ? 2 : 3); }
-function spyBlankAllowed(cap) { return cap === 5; }
+function spyIsQA() { return SPY.mode === 'qa'; }
+function spySpyCount(cap) { return cap <= 5 ? 1 : (cap <= 8 ? 2 : (cap <= 12 ? 3 : 4)); }
+function spyBlankAllowed(cap) { return !spyIsQA(); }
+function spyPlaying() { return SPY.phase === 'describe' || SPY.phase === 'vote' || SPY.phase === 'qa'; }
 function spyNormalizeWord(s) {
   return String(s == null ? '' : s).replace(/[\s\u3000]/g, '').toLowerCase();
 }
@@ -1536,7 +1545,7 @@ function spyRefresh() {
   const now = spyNow();
   const keep = SPY.members.filter(function (m) {
     if (spyOnline(m, now)) return true;
-    if (SPY.phase === 'describe' || SPY.phase === 'vote') {
+    if (spyPlaying()) {
       const s = SPY.seats.find(function (x) { return x.id === m.id; });
       if (s && s.alive) {
         s.alive = false; s.outRound = SPY.round; s.left = true;
@@ -1548,11 +1557,11 @@ function spyRefresh() {
   let changed = keep.length !== SPY.members.length;
   if (changed) SPY.members = keep;
   if (SPY.hostId && !SPY.members.some(function (m) { return m.id === SPY.hostId; })
-      && SPY.phase !== 'describe' && SPY.phase !== 'vote') {
+      && !spyPlaying()) {
     SPY.hostId = null; changed = true;
   }
-  if (changed && (SPY.phase === 'describe' || SPY.phase === 'vote')) {
-    if (!spyCheckEnd()) spyAdvanceIfReady();
+  if (changed && spyPlaying()) {
+    if (!spyCheckEnd() && !spyIsQA()) spyAdvanceIfReady();
   }
   return changed;
 }
@@ -1615,10 +1624,16 @@ function spyNextRound() {
   spyLog('第 ' + SPY.round + ' 轮描述开始。');
 }
 function spyStartGame() {
+  const qa = spyIsQA();
+  const need = qa ? SPY_QA_CAP : SPY.capacity;
   const pool = spyPlayerPool();
-  spyRequire(pool.length >= SPY.capacity, '需要 ' + SPY.capacity + ' 名玩家坐满才能开局，现在只有 ' + pool.length + ' 人。');
-  spyRequire(!!SPY.civilianWord && !!SPY.spyWord, '请先让主持人填写平民词和卧底词。');
-  spyRequire(spyNormalizeWord(SPY.civilianWord) !== spyNormalizeWord(SPY.spyWord), '平民词和卧底词不能一样。');
+  spyRequire(pool.length >= need, '需要 ' + need + ' 名玩家坐满才能开局，现在只有 ' + pool.length + ' 人。');
+  spyRequire(!!SPY.civilianWord, '请先让主持人填写平民词。');
+  if (!qa) {
+    spyRequire(!!SPY.spyWord, '请先让主持人填写卧底词。');
+    spyRequire(spyNormalizeWord(SPY.civilianWord) !== spyNormalizeWord(SPY.spyWord), '平民词和卧底词不能一样。');
+  }
+  if (qa) SPY.capacity = SPY_QA_CAP;
   const order = pool.slice(0, SPY.capacity).map(function (m, i) {
     return { id: m.id, name: m.name, avatar: m.avatar || null, seat: i + 1 };
   });
@@ -1626,32 +1641,46 @@ function spyStartGame() {
     const j = Math.floor(Math.random() * (i + 1));
     const t = order[i]; order[i] = order[j]; order[j] = t;
   }
-  const spyCount = spySpyCount(SPY.capacity);
-  const roles = [];
-  for (let i = 0; i < spyCount; i++) roles.push('spy');
-  if (SPY.blank && spyBlankAllowed(SPY.capacity)) roles.push('blank');
-  while (roles.length < SPY.capacity) roles.push('civilian');
+  let roles;
+  if (qa) {
+    roles = ['spy', 'civilian', 'civilian', 'civilian', 'civilian'];
+  } else {
+    const spyCount = spySpyCount(SPY.capacity);
+    const blankN = Math.min(SPY.blankCount, Math.max(0, SPY.capacity - spyCount));
+    roles = [];
+    for (let i = 0; i < spyCount; i++) roles.push('spy');
+    for (let i = 0; i < blankN; i++) roles.push('blank');
+    while (roles.length < SPY.capacity) roles.push('civilian');
+  }
   for (let i = roles.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     const t = roles[i]; roles[i] = roles[j]; roles[j] = t;
   }
   SPY.seats = order.map(function (s, i) {
     const role = roles[i];
+    const word = role === 'civilian' ? SPY.civilianWord : (!qa && role === 'spy' ? SPY.spyWord : '');
     return {
       id: s.id, name: s.name, avatar: s.avatar || null, seat: s.seat,
-      role: role, word: role === 'civilian' ? SPY.civilianWord : (role === 'spy' ? SPY.spyWord : ''),
-      alive: true, outRound: 0, left: false, describedRound: 0, guessed: false
+      role: role, word: word, alive: true, outRound: 0, left: false,
+      describedRound: 0, guessed: false
     };
   });
-  SPY.descriptions = []; SPY.votes = {}; SPY.round = 1;
-  SPY.phase = 'describe'; SPY.tieNotice = ''; SPY.result = null;
-  spyLog('第 1 轮描述开始。主持人已发词。');
+  SPY.descriptions = []; SPY.questions = []; SPY.votes = {};
+  SPY.round = 1;
+  SPY.phase = qa ? 'qa' : 'describe';
+  SPY.tieNotice = ''; SPY.result = null;
+  SPY.voteProposer = null; SPY.voteTarget = null;
+  spyLog(qa ? '问答局开始，裁判提示已公开，玩家可以 @ 提问、随时发起指认。' : '第 1 轮描述开始。主持人已发词。');
+}
+function spyViewName(id) {
+  const s = SPY.seats.find(function (x) { return x.id === id; });
+  return s ? s.name : null;
 }
 function spyView(uid) {
   spyRefresh();
   const active = spyActiveMembers();
   const pool = active.filter(function (m) { return m.id !== SPY.hostId; });
-  const inGame = SPY.seats.length > 0 && (SPY.phase === 'describe' || SPY.phase === 'vote' || SPY.phase === 'over');
+  const inGame = SPY.seats.length > 0 && (SPY.phase === 'describe' || SPY.phase === 'vote' || SPY.phase === 'qa' || SPY.phase === 'over');
   const seats = inGame ? SPY.seats.map(function (s) {
     return {
       id: s.id, name: s.name, avatar: s.avatar || null, seat: s.seat,
@@ -1689,28 +1718,38 @@ function spyView(uid) {
       targetId: SPY.votes[voterId], targetName: t ? t.name : '玩家'
     };
   });
+  const qa = spyIsQA();
   return {
     selfId: uid || null,
     viewerRole: role,
+    mode: SPY.mode,
     host: host,
     capacity: SPY.capacity,
     blank: SPY.blank && spyBlankAllowed(SPY.capacity),
-    spyCount: spySpyCount(SPY.capacity),
-    templateLabel: SPY.capacity + ' 人 · ' + (SPY.capacity - spySpyCount(SPY.capacity) - (SPY.blank && spyBlankAllowed(SPY.capacity) ? 1 : 0))
-      + ' 平民 + ' + spySpyCount(SPY.capacity) + ' 卧底'
-      + (SPY.blank && spyBlankAllowed(SPY.capacity) ? ' + 1 白板' : ''),
+    blankCount: SPY.blankCount,
+    spyCount: qa ? 1 : spySpyCount(SPY.capacity),
+    templateLabel: qa
+      ? '5 人 · 4 平民 + 1 卧底（空白）'
+      : (SPY.capacity + ' 人 · ' + (SPY.capacity - spySpyCount(SPY.capacity) - SPY.blankCount)
+        + ' 平民 + ' + spySpyCount(SPY.capacity) + ' 卧底'
+        + (SPY.blankCount ? ' + ' + SPY.blankCount + ' 白板' : '')),
     phase: SPY.phase, round: SPY.round, tieNotice: SPY.tieNotice,
     result: SPY.result,
     words: role === 'host'
       ? { civilian: SPY.civilianWord, spy: SPY.spyWord }
       : { civilian: '', spy: '' },
+    hints: SPY.hints.slice(),
+    hintMax: SPY_QA_HINT_MAX,
+    questions: SPY.questions.slice(-160),
+    voteProposer: SPY.voteProposer ? spyViewName(SPY.voteProposer) : null,
+    voteTarget: SPY.voteTarget ? spyViewName(SPY.voteTarget) : null,
     me: mine ? {
       seat: mine.seat, role: mine.role, word: mine.word, alive: mine.alive,
       described: mine.describedRound === SPY.round,
       voted: Object.prototype.hasOwnProperty.call(SPY.votes, mine.id),
       guessed: mine.guessed,
       canGuess: mine.alive && mine.role === 'spy' && !mine.guessed
-        && (SPY.phase === 'describe' || SPY.phase === 'vote')
+        && (qa ? SPY.phase === 'qa' : (SPY.phase === 'describe' || SPY.phase === 'vote'))
     } : null,
     counts: { alive: alive.length, seats: SPY.seats.length, spiesAlive: spiesAlive },
     seats: seats,
@@ -1796,17 +1835,38 @@ function spyAct(u, b) {
   if (type === 'config') {
     spyRequire(SPY.hostId === u.id, '只有主持人可以修改设置。');
     spyRequire(SPY.phase === 'waiting' || SPY.phase === 'over', '本局结束后才能修改设置。');
-    const cap = Number(b.capacity);
-    spyRequire(Number.isInteger(cap) && cap >= SPY_CAP_MIN && cap <= SPY_CAP_MAX, '玩家人数需在 4 到 12 之间。');
-    const blank = !!b.blank;
-    spyRequire(!blank || spyBlankAllowed(cap), '只有 5 人局可以加白板。');
+    const mode = b.mode === 'qa' ? 'qa' : 'describe';
     const cw = text(b.civilianWord, 30, '平民词');
-    const sw = text(b.spyWord, 30, '卧底词');
-    spyRequire(!!cw && !!sw, '平民词和卧底词都要填。');
-    spyRequire(spyNormalizeWord(cw) !== spyNormalizeWord(sw), '两个词不能一样。');
-    SPY.capacity = cap; SPY.blank = blank;
-    SPY.civilianWord = cw; SPY.spyWord = sw;
-    spyLog('主持人更新了设置：' + cap + ' 人' + (blank ? '（含白板）' : '') + '。');
+    spyRequire(!!cw, '平民词要填。');
+    if (mode === 'qa') {
+      SPY.mode = 'qa';
+      SPY.capacity = SPY_QA_CAP;
+      SPY.blank = false; SPY.blankCount = 0;
+      SPY.civilianWord = cw;
+      SPY.spyWord = '';
+      const rawHints = Array.isArray(b.hints) ? b.hints : [];
+      const hints = [];
+      for (let i = 0; i < rawHints.length && hints.length < SPY_QA_HINT_MAX; i++) {
+        const t = text(rawHints[i], 60, '提示');
+        if (t) hints.push({ id: spyId(), text: t, at: spyNow() });
+      }
+      SPY.hints = hints;
+      spyLog('主持人设置了问答局：平民词「' + cw + '」，提示 ' + hints.length + ' 条。');
+    } else {
+      const cap = Number(b.capacity);
+      spyRequire(Number.isInteger(cap) && cap >= SPY_CAP_MIN && cap <= SPY_CAP_MAX, '玩家人数需在 ' + SPY_CAP_MIN + ' 到 ' + SPY_CAP_MAX + ' 之间。');
+      const sw = text(b.spyWord, 30, '卧底词');
+      spyRequire(!!sw, '卧底词要填。');
+      spyRequire(spyNormalizeWord(cw) !== spyNormalizeWord(sw), '两个词不能一样。');
+      let blankN = Math.floor(Number(b.blankCount));
+      if (!Number.isFinite(blankN) || blankN < 0) blankN = 0;
+      blankN = Math.min(blankN, cap - spySpyCount(cap));
+      SPY.mode = 'describe';
+      SPY.capacity = cap; SPY.blankCount = blankN; SPY.blank = blankN > 0;
+      SPY.civilianWord = cw; SPY.spyWord = sw;
+      SPY.hints = [];
+      spyLog('主持人更新了设置：' + cap + ' 人' + (blankN ? '（含 ' + blankN + ' 白板）' : '') + '。');
+    }
     return;
   }
   if (type === 'start') {
@@ -1818,16 +1878,75 @@ function spyAct(u, b) {
   if (type === 'reset') {
     spyRequire(SPY.hostId === u.id, '只有主持人可以重开。');
     SPY.phase = 'waiting'; SPY.round = 0;
-    SPY.seats = []; SPY.descriptions = []; SPY.votes = {};
+    SPY.seats = []; SPY.descriptions = []; SPY.questions = []; SPY.votes = {};
     SPY.tieNotice = ''; SPY.result = null;
+    SPY.voteProposer = null; SPY.voteTarget = null;
     spyLog('主持人重置了房间，可以重新入座。');
+    return;
+  }
+  if (type === 'hint') {
+    spyRequire(spyIsQA(), '只有问答局能发提示。');
+    spyRequire(SPY.hostId === u.id, '只有主持人（裁判）能发提示。');
+    spyRequire(SPY.phase === 'waiting' || SPY.phase === 'qa', '现在不能发提示。');
+    spyRequire(SPY.hints.length < SPY_QA_HINT_MAX, '提示最多 ' + SPY_QA_HINT_MAX + ' 条。');
+    const t = text(b.text, 60, '提示');
+    spyRequire(!!t, '提示不能为空。');
+    SPY.hints.push({ id: spyId(), text: t, at: spyNow() });
+    spyLog('裁判给出提示：' + t);
+    return;
+  }
+  if (type === 'removeHint') {
+    spyRequire(spyIsQA() && SPY.hostId === u.id, '只有主持人能删提示。');
+    spyRequire(SPY.phase === 'waiting' || SPY.phase === 'qa', '现在不能删提示。');
+    SPY.hints = SPY.hints.filter(function (h) { return String(h.id) !== String(b.id); });
+    spyLog('裁判删除了一条提示。');
     return;
   }
   const me = SPY.members.find(function (x) { return x.id === u.id; });
   spyRequire(!!me, '请先进入房间。');
   me.lastSeen = spyNow();
   const seat = spySeatOf(u.id);
+  if (type === 'ask') {
+    spyRequire(spyIsQA(), '当前模式不能提问。');
+    spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以提问。');
+    spyRequire(SPY.phase === 'qa', '现在不是提问阶段。');
+    const t = text(b.text, 200, '提问');
+    spyRequire(!!t, '内容不能为空。');
+    let toId = String(b.toId || '');
+    let toName = '';
+    if (toId) {
+      const target = SPY.seats.find(function (s) { return s.id === toId; });
+      spyRequire(!!target, '被 @ 的玩家不存在。');
+      toName = target.name;
+    }
+    SPY.questions.push({
+      id: spyId(), byId: u.id, byName: seat.name, avatar: seat.avatar || null,
+      toId: toId, toName: toName, text: t, at: spyNow()
+    });
+    if (SPY.questions.length > 300) SPY.questions.shift();
+    spyLog(seat.name + (toName ? (' @' + toName) : '') + '：' + t.slice(0, 30));
+    return;
+  }
+  if (type === 'callVote') {
+    spyRequire(spyIsQA(), '当前模式不能发起指认。');
+    spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以发起指认。');
+    spyRequire(SPY.phase === 'qa', '现在不能发起指认。');
+    const targetId = String(b.targetId || '');
+    spyRequire(!!targetId && targetId !== u.id, '不能指认自己，请选择其他玩家。');
+    const target = SPY.seats.find(function (s) { return s.id === targetId; });
+    spyRequire(!!target && target.alive, '这位玩家已经出局了。');
+    SPY.voteProposer = u.id; SPY.voteTarget = targetId;
+    SPY.phase = 'over'; SPY.tieNotice = '';
+    if (target.role === 'spy') {
+      SPY.result = { winner: 'civilian', reason: seat.name + ' 指认正确，' + target.name + ' 是卧底，平民获胜。' };
+    } else {
+      SPY.result = { winner: 'spy', reason: seat.name + ' 指认错误，' + target.name + ' 不是卧底，卧底直接获胜。' };
+    }
+    spyLog(SPY.result.reason);
+    return;
+  }
   if (type === 'describe') {
+    spyRequire(!spyIsQA(), '问答局不用描述。');
     spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以描述。');
     spyRequire(SPY.phase === 'describe', '现在不是描述阶段。');
     spyRequire(seat.describedRound !== SPY.round, '这一轮你已经描述过了。');
@@ -1847,6 +1966,7 @@ function spyAct(u, b) {
     return;
   }
   if (type === 'vote') {
+    spyRequire(!spyIsQA(), '问答局请用指认投票。');
     spyRequire(!!seat && seat.alive, '只有还在场上的玩家可以投票。');
     spyRequire(SPY.phase === 'vote', '现在不是投票阶段，请等描述结束。');
     spyRequire(!Object.prototype.hasOwnProperty.call(SPY.votes, u.id), '你已经投过票了。');
@@ -1862,20 +1982,21 @@ function spyAct(u, b) {
     return;
   }
   if (type === 'guess') {
+    const qa = spyIsQA();
     spyRequire(!!seat && seat.alive && seat.role === 'spy', '只有存活的卧底可以猜词。');
     spyRequire(!seat.guessed, '你已经猜过一次了。');
-    spyRequire(SPY.phase === 'describe' || SPY.phase === 'vote', '本局已经结束，不能猜词。');
+    spyRequire(qa ? SPY.phase === 'qa' : (SPY.phase === 'describe' || SPY.phase === 'vote'), '本局已经结束，不能猜词。');
     const guess = text(b.text, 30, '猜词');
     spyRequire(!!guess, '猜词不能为空。');
     seat.guessed = true;
     if (spyNormalizeWord(guess) === spyNormalizeWord(SPY.civilianWord)) {
       SPY.phase = 'over';
-      SPY.result = { winner: 'spy', reason: seat.name + ' 猜中平民词，卧底直接获胜。' };
-      spyLog(seat.name + ' 猜中平民词，卧底直接获胜。');
+      SPY.result = { winner: 'spy', reason: seat.name + (qa ? ' 抢先说出平民词，卧底翻盘获胜。' : ' 猜中平民词，卧底直接获胜。') };
+      spyLog(SPY.result.reason);
     } else {
       SPY.phase = 'over';
       SPY.result = { winner: 'civilian', reason: seat.name + ' 猜词错误，卧底直接失败。' };
-      spyLog(seat.name + ' 猜词错误，卧底直接失败。');
+      spyLog(SPY.result.reason);
     }
     return;
   }
