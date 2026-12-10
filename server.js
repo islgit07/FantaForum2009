@@ -866,8 +866,8 @@ function wolfBroadcast() {
   }
 }
 /* 弹幕只走实时 SSE，不写日志、不写数据文件、不进房间状态 */
-function wolfBroadcastDanmu(text) {
-  for (const uid of wolfWatchers) broadcastTo(uid, 'wolf_danmu', { text: text });
+function wolfBroadcastDanmu(payload) {
+  for (const uid of wolfWatchers) broadcastTo(uid, 'wolf_danmu', payload);
 }
 function wolfPresenceOpen(uid) {
   wolfPresence.set(uid, (wolfPresence.get(uid) || 0) + 1);
@@ -1639,9 +1639,18 @@ route('POST', /^\/api\/wolf\/danmu$/, async (req, res) => {
   if (!u) throw httpError(401, '请先登入怪啖论坛。');
   if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能发送弹幕。');
   const b = await readJSON(req);
+  /* 表情弹幕：只按 id 从全站表情表里取只读快照并广播，禁止前端自带 URL / 改名 / 新建分组 */
+  if (b && b.emojiId != null && b.emojiId !== '') {
+    const id = Number(b.emojiId);
+    const em = (DB.emojis || []).find(x => x.id === id);
+    if (!em) throw httpError(400, '表情不存在。');
+    wolfBroadcastDanmu({ kind: 'emoji', emoji: { id: em.id, name: String(em.name || '表情'), url: String(em.file || em.url || '') } });
+    sendJSON(res, 200, { ok: true });
+    return;
+  }
   const text = String((b && b.text) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
   if (!text) throw httpError(400, '弹幕不能为空。');
-  wolfBroadcastDanmu(text);
+  wolfBroadcastDanmu({ kind: 'text', text: text });
   sendJSON(res, 200, { ok: true });
 });
 /* 语音发言：上传只进内存，读取需论坛登录态；不写日志、不写数据文件 */
