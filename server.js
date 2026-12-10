@@ -511,9 +511,19 @@ function broadcastTo(userId, event, data) {
  * 不新增端口、不依赖 ws：状态更新走论坛现有 SSE，动作走 /api/wolf/act。
  * 所有身份与目标只在服务端保存，按账号下发自己的视图。
  */
-const WOLF_MAX = 8;
-const WOLF_ROLE_POOL = ['Werewolf', 'Werewolf', 'Seer', 'Witch', 'Guard', 'Villager', 'Villager', 'Villager'];
+const WOLF_SEATS_MIN = 6;
+const WOLF_SEATS_MAX = 12;
+const WOLF_ROLE_KEYS = ['Werewolf', 'Seer', 'Witch', 'Guard', 'Hunter', 'Villager'];
 const WOLF_ROLE_LABELS = { Villager: '村民', Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Hunter: '猎人', Guard: '守卫' };
+/* 平衡模板：狼人约为席位 1/4～1/3，神职各不超过一张，好人始终多于狼人 */
+const WOLF_TEMPLATES = [
+  { id: 'six', name: '6 人 · 入门', seats: 6, roles: { Werewolf: 2, Seer: 1, Witch: 1, Guard: 0, Hunter: 0, Villager: 2 } },
+  { id: 'eight', name: '8 人 · 标准', seats: 8, roles: { Werewolf: 2, Seer: 1, Witch: 1, Guard: 1, Hunter: 0, Villager: 3 } },
+  { id: 'nine', name: '9 人 · 猎人', seats: 9, roles: { Werewolf: 2, Seer: 1, Witch: 1, Guard: 1, Hunter: 1, Villager: 3 } },
+  { id: 'ten', name: '10 人 · 三狼', seats: 10, roles: { Werewolf: 3, Seer: 1, Witch: 1, Guard: 1, Hunter: 1, Villager: 3 } },
+  { id: 'twelve', name: '12 人 · 三狼', seats: 12, roles: { Werewolf: 3, Seer: 1, Witch: 1, Guard: 1, Hunter: 1, Villager: 5 } }
+];
+const WOLF_DEFAULT_CONFIG = WOLF_TEMPLATES[1];
 const WOLF_PHASE_LABELS = {
   WAITING: '等待中', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
   NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
@@ -523,6 +533,7 @@ const WOLF_ALIVE_MS = 30000;
 const wolfWatchers = new Set();
 const WOLF = {
   phase: 'WAITING', day: 0, hostId: null, players: [], messages: [], logs: [],
+  config: { seats: WOLF_DEFAULT_CONFIG.seats, roles: Object.assign({}, WOLF_DEFAULT_CONFIG.roles), template: WOLF_DEFAULT_CONFIG.id },
   nightActions: { wolfVotes: {} }, lastGuardTarget: null, votes: {}, hasSpokenToday: {},
   usedHeal: false, usedPoison: false, pendingHunterSeat: null, afterHunter: null,
   deaths: [], winner: null
@@ -542,6 +553,44 @@ function wolfWolves() { return wolfAlive().filter(p => p.alignment === 'wolf'); 
 function wolfAliveRole(role) { return wolfAlive().find(p => p.role === role) || null; }
 function wolfLabel(seat) { const p = wolfBySeat(seat); return p ? p.seat + ' 号 ' + p.name : '无人'; }
 function wolfLog(text) { WOLF.logs.push(text); if (WOLF.logs.length > 200) WOLF.logs.splice(0, WOLF.logs.length - 200); }
+function wolfMaxWolves(seats) { return Math.min(4, Math.max(1, Math.floor(seats / 3))); }
+function wolfConfigSummary(cfg) {
+  var parts = WOLF_ROLE_KEYS.filter(function (k) { return cfg.roles[k] > 0; })
+    .map(function (k) { return (cfg.roles[k] > 1 ? cfg.roles[k] : '') + WOLF_ROLE_LABELS[k]; });
+  return cfg.seats + ' 人 · ' + parts.join(' / ');
+}
+function wolfNormalizeConfig(raw) {
+  var input = raw && typeof raw === 'object' ? raw : {};
+  var base = WOLF.config;
+  var seats = Number(input.seats !== undefined ? input.seats : base.seats);
+  wolfRequire(Number.isInteger(seats) && seats >= WOLF_SEATS_MIN && seats <= WOLF_SEATS_MAX, '人数需在 6 到 12 之间。');
+  var roles = {};
+  WOLF_ROLE_KEYS.forEach(function (key) {
+    var value = Number(input.roles && input.roles[key] !== undefined ? input.roles[key] : base.roles[key]);
+    wolfRequire(Number.isInteger(value) && value >= 0 && value <= WOLF_SEATS_MAX, '职业数量不合法。');
+    roles[key] = value;
+  });
+  var total = WOLF_ROLE_KEYS.reduce(function (sum, key) { return sum + roles[key]; }, 0);
+  wolfRequire(total === seats, '职业数量合计必须等于人数。');
+  var maxWolves = wolfMaxWolves(seats);
+  wolfRequire(roles.Werewolf >= 1 && roles.Werewolf <= maxWolves, '狼人数量需在 1 到 ' + maxWolves + ' 之间。');
+  ['Seer', 'Witch', 'Guard', 'Hunter'].forEach(function (key) {
+    wolfRequire(roles[key] <= 1, WOLF_ROLE_LABELS[key] + '最多一张。');
+  });
+  wolfRequire(roles.Villager >= 1, '至少需要 1 名村民。');
+  wolfRequire(seats - roles.Werewolf > roles.Werewolf, '好人必须多于狼人。');
+  var matched = WOLF_TEMPLATES.find(function (t) {
+    return t.seats === seats && WOLF_ROLE_KEYS.every(function (key) { return t.roles[key] === roles[key]; });
+  });
+  return { seats: seats, roles: roles, template: matched ? matched.id : 'custom' };
+}
+function wolfRolePool() {
+  var pool = [];
+  WOLF_ROLE_KEYS.forEach(function (key) {
+    for (var i = 0; i < WOLF.config.roles[key]; i++) pool.push(key);
+  });
+  return wolfShuffle(pool);
+}
 function wolfRefresh() {
   const now = wolfNow();
   for (const p of WOLF.players) p.connected = now - (p.lastSeen || 0) < WOLF_ALIVE_MS;
@@ -571,7 +620,7 @@ function wolfJoin(u) {
   wolfWatchers.add(u.id);
   wolfRefresh();
   let p = wolfByUid(u.id);
-  if (WOLF.phase === 'WAITING' && !p && WOLF.players.length < WOLF_MAX) {
+  if (WOLF.phase === 'WAITING' && !p && WOLF.players.length < WOLF.config.seats) {
     p = {
       id: u.id, name: wolfName(u), seat: WOLF.players.length + 1, alive: true,
       role: 'Villager', alignment: 'village', connected: true, lastSeen: wolfNow(),
@@ -593,7 +642,8 @@ function wolfView(uid) {
   const started = WOLF.phase !== 'WAITING';
   const selfAlive = !!(self && self.alive);
   const can = {
-    start: WOLF.phase === 'WAITING' && WOLF.hostId === uid && WOLF.players.length === WOLF_MAX && WOLF.players.every(p => p.connected),
+    start: WOLF.phase === 'WAITING' && WOLF.hostId === uid && WOLF.players.length === WOLF.config.seats && WOLF.players.every(p => p.connected),
+    configure: WOLF.phase === 'WAITING' && WOLF.hostId === uid,
     guard: WOLF.phase === 'NIGHT_GUARD' && selfAlive && self.role === 'Guard',
     wolf: WOLF.phase === 'NIGHT_WOLF' && selfAlive && self.alignment === 'wolf' && WOLF.nightActions.wolfVotes[uid] === undefined,
     witch: WOLF.phase === 'NIGHT_WITCH' && selfAlive && self.role === 'Witch',
@@ -605,7 +655,7 @@ function wolfView(uid) {
     restart: WOLF.phase === 'GAME_END' && WOLF.hostId === uid
   };
   let hint = '等待其他人。';
-  if (WOLF.phase === 'WAITING') hint = can.start ? '人齐了，房主可以开始。' : '等待论坛账号进入，最多 ' + WOLF_MAX + ' 人。';
+  if (WOLF.phase === 'WAITING') hint = can.start ? '人齐了，房主可以开始。' : '等待论坛账号进入，本局 ' + WOLF.config.seats + ' 人。';
   else if (WOLF.phase === 'NIGHT_GUARD') hint = can.guard ? '请选择今晚保护的人，不能连续两晚保护同一人。' : '守卫正在行动。';
   else if (WOLF.phase === 'NIGHT_WOLF') hint = can.wolf ? '狼人请统一选择击杀目标。' : '狼人正在行动。';
   else if (WOLF.phase === 'NIGHT_WITCH') hint = can.witch ? '女巫请决定是否救人或用毒。' : '女巫正在行动。';
@@ -615,7 +665,13 @@ function wolfView(uid) {
   else if (WOLF.phase === 'HUNTER_SHOOT') hint = can.hunterShoot ? '你是猎人，请开枪。' : '猎人正在开枪。';
   else if (WOLF.phase === 'GAME_END') hint = WOLF.winner === 'wolf' ? '狼人获胜。' : '好人阵营获胜。';
   return {
-    single: true, maxPlayers: WOLF_MAX, phase: WOLF.phase, day: WOLF.day, hostId: WOLF.hostId,
+    single: true, maxPlayers: WOLF.config.seats, phase: WOLF.phase, day: WOLF.day, hostId: WOLF.hostId,
+    config: {
+      seats: WOLF.config.seats, roles: Object.assign({}, WOLF.config.roles), template: WOLF.config.template,
+      minSeats: WOLF_SEATS_MIN, maxSeats: WOLF_SEATS_MAX, maxWolves: wolfMaxWolves(WOLF.config.seats),
+      summary: wolfConfigSummary(WOLF.config)
+    },
+    templates: WOLF_TEMPLATES.map(t => ({ id: t.id, name: t.name, seats: t.seats, roles: Object.assign({}, t.roles) })),
     selfId: uid, selfName: self ? self.name : null,
     players: WOLF.players.map(p => ({
       id: p.id, name: p.name, seat: p.seat, alive: p.alive, connected: p.connected,
@@ -741,13 +797,27 @@ function wolfAct(u, b) {
   wolfRefresh();
   const p = wolfByUid(u.id);
   const type = String((b && b.type) || '');
+  if (type === 'config') {
+    wolfRequire(p && WOLF.hostId === u.id, '只有房主可以修改配置。');
+    wolfRequire(WOLF.phase === 'WAITING', '开局后不能修改配置，请重置房间后再改。');
+    const cfg = wolfNormalizeConfig(b.config);
+    WOLF.config = cfg;
+    if (WOLF.players.length > cfg.seats) {
+      const gone = WOLF.players.slice(cfg.seats);
+      WOLF.players = WOLF.players.slice(0, cfg.seats);
+      wolfLog(gone.map(x => x.name).join('、') + ' 因席位缩减离开牌桌。');
+    }
+    if (!wolfByUid(WOLF.hostId)) WOLF.hostId = WOLF.players.length ? WOLF.players[0].id : null;
+    wolfLog('房间配置改为 ' + wolfConfigSummary(cfg) + '。');
+    return;
+  }
   if (type === 'start') {
     wolfRequire(p, '你不在这个房间里。');
     wolfRequire(WOLF.hostId === u.id, '只有房主可以开始。');
     wolfRequire(WOLF.phase === 'WAITING', '游戏已经开始。');
-    wolfRequire(WOLF.players.length === WOLF_MAX, '需要 ' + WOLF_MAX + ' 名玩家。');
+    wolfRequire(WOLF.players.length === WOLF.config.seats, '需要 ' + WOLF.config.seats + ' 名玩家。');
     wolfRequire(WOLF.players.every(x => x.connected), '还有玩家未连接。');
-    const roles = wolfShuffle(WOLF_ROLE_POOL);
+    const roles = wolfRolePool();
     WOLF.players.forEach((x, i) => { x.role = roles[i]; x.alignment = roles[i] === 'Werewolf' ? 'wolf' : 'village'; x.alive = true; });
     WOLF.messages = []; WOLF.logs = ['游戏开始。所有人都是怪啖论坛账号。'];
     WOLF.winner = null; WOLF.lastGuardTarget = null; WOLF.usedHeal = false; WOLF.usedPoison = false;

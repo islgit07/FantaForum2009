@@ -31,7 +31,10 @@
   button.primary { background: #e9c98a; color: #17140f; border-color: #e9c98a; font-weight: 700; }
   button.danger { background: #d67a6d; color: #1a0f0c; border-color: #d67a6d; font-weight: 700; }
   button.on { border-color: #e9c98a; background: rgba(233,201,138,.14); color: #f3dba7; }
-  input[type=text] { width: 100%; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.3); color: #eee; border-radius: 9px; padding: 10px 12px; font: inherit; }
+  input[type=text], input[type=number] { width: 100%; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.3); color: #eee; border-radius: 9px; padding: 10px 12px; font: inherit; }
+  .cfgGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 10px; margin-top: 12px; }
+  .cfgField label { display: block; font-size: 12px; color: #8f8a86; margin-bottom: 6px; }
+  .cfgButtons { margin-top: 12px; }
   .stack { display: grid; gap: 12px; }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd7cc; }
   .log { max-height: 320px; overflow: auto; display: grid; gap: 6px; font-size: 13px; color: #9d968d; line-height: 1.6; }
@@ -49,7 +52,7 @@
   <header>
     <div>
       <h1>狼人房</h1>
-      <div class="sub">怪啖论坛账号直接入座 · 只有一个房间 · 没有 AI 玩家</div>
+      <div class="sub">怪啖论坛账号直接入座 · 只有一个房间 · 房主可配人数与职业 · 没有 AI 玩家</div>
     </div>
     <div class="badge" id="conn">连接中…</div>
   </header>
@@ -63,6 +66,21 @@
 
   <div class="grid main" id="game" hidden>
     <div>
+      <section class="card" id="cfgCard" hidden>
+        <h2>房间配置 <span class="badge" id="cfgMode"></span></h2>
+        <div id="cfgEditor" hidden>
+          <div class="hint">选一套平衡模板，或自己改人数和职业数量。只在等待阶段可以修改。</div>
+          <div class="row" id="cfgTemplates" style="margin-top:10px"></div>
+          <div class="cfgGrid" id="cfgFields"></div>
+          <div class="hint" id="cfgCheck" style="margin-top:12px"></div>
+          <div class="row cfgButtons">
+            <button class="primary" type="button" id="cfgSave">保存配置</button>
+            <button type="button" id="cfgCancel">取消修改</button>
+          </div>
+        </div>
+        <div id="cfgReadonly" class="hint" hidden></div>
+      </section>
+
       <section class="card">
         <h2>场上玩家 <span class="badge" id="phase">等待中</span></h2>
         <div class="players" id="players"></div>
@@ -102,6 +120,10 @@
   var selected = null;
   var saveChoice = false;
   var poisonSeat = null;
+  var cfgDraft = null;
+  var cfgDirty = false;
+  var ROLE_ORDER = ['Werewolf', 'Seer', 'Witch', 'Guard', 'Hunter', 'Villager'];
+  var ROLE_NAMES = { Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Guard: '守卫', Hunter: '猎人', Villager: '村民' };
 
   function showError(msg) {
     var el = $('err');
@@ -114,6 +136,94 @@
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+
+  function cloneCfg(c) {
+    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template };
+  }
+
+  function cfgSummary(c) {
+    var parts = ROLE_ORDER.filter(function (k) { return c.roles[k] > 0; })
+      .map(function (k) { return (c.roles[k] > 1 ? c.roles[k] : '') + ROLE_NAMES[k]; });
+    return c.seats + ' 人 · ' + parts.join(' / ');
+  }
+
+  function cfgProblem(c, v) {
+    if (!Number.isInteger(c.seats) || c.seats < v.config.minSeats || c.seats > v.config.maxSeats) {
+      return '人数需在 ' + v.config.minSeats + ' 到 ' + v.config.maxSeats + ' 之间。';
+    }
+    var sum = ROLE_ORDER.reduce(function (n, k) { return n + (Number(c.roles[k]) || 0); }, 0);
+    if (sum !== c.seats) return '职业数量合计为 ' + sum + '，需等于人数 ' + c.seats + '。';
+    var maxWolves = Math.min(4, Math.max(1, Math.floor(c.seats / 3)));
+    if (c.roles.Werewolf < 1 || c.roles.Werewolf > maxWolves) {
+      return '狼人数量需在 1 到 ' + maxWolves + ' 之间。';
+    }
+    var specials = ['Seer', 'Witch', 'Guard', 'Hunter'].filter(function (k) { return c.roles[k] > 1; });
+    if (specials.length) return specials.map(function (k) { return ROLE_NAMES[k]; }).join('、') + '最多一张。';
+    if (c.roles.Villager < 1) return '至少需要 1 名村民。';
+    if (c.seats - c.roles.Werewolf <= c.roles.Werewolf) return '好人必须多于狼人。';
+    return '';
+  }
+
+  function updateCfgCheck(v) {
+    var problem = cfgProblem(cfgDraft, v);
+    $('cfgCheck').textContent = problem || '合计 ' + cfgDraft.seats + ' 人，配置可用。';
+    $('cfgSave').disabled = !!problem;
+  }
+
+  function renderConfigEditor(v) {
+    var box = $('cfgTemplates'); box.textContent = '';
+    v.templates.forEach(function (t) {
+      var b = el('button', cfgDraft.template === t.id ? 'on' : '', t.name);
+      b.type = 'button';
+      b.title = cfgSummary(t);
+      b.onclick = function () {
+        cfgDraft = { seats: t.seats, roles: Object.assign({}, t.roles), template: t.id };
+        cfgDirty = true;
+        renderConfigEditor(v);
+      };
+      box.appendChild(b);
+    });
+    var fields = $('cfgFields'); fields.textContent = '';
+    function addField(labelText, key, max) {
+      var wrap = el('div', 'cfgField');
+      wrap.appendChild(el('label', '', labelText));
+      var input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0'; input.max = String(max); input.step = '1';
+      input.value = key === '__seats__' ? cfgDraft.seats : cfgDraft.roles[key];
+      input.oninput = function () {
+        var n = Number(input.value);
+        if (key === '__seats__') cfgDraft.seats = n;
+        else cfgDraft.roles[key] = n;
+        cfgDraft.template = 'custom';
+        cfgDirty = true;
+        updateCfgCheck(v);
+      };
+      wrap.appendChild(input);
+      fields.appendChild(wrap);
+    }
+    addField('人数（' + v.config.minSeats + '–' + v.config.maxSeats + '）', '__seats__', v.config.maxSeats);
+    ROLE_ORDER.forEach(function (k) {
+      addField(ROLE_NAMES[k], k, k === 'Werewolf' ? v.config.maxWolves : (k === 'Villager' ? v.config.maxSeats : 1));
+    });
+    updateCfgCheck(v);
+  }
+
+  function renderConfig(v) {
+    var card = $('cfgCard');
+    if (v.phase !== 'WAITING') { card.hidden = true; return; }
+    card.hidden = false;
+    var editable = !!v.can.configure;
+    $('cfgEditor').hidden = !editable;
+    $('cfgReadonly').hidden = editable;
+    $('cfgMode').textContent = editable ? '房主可修改' : '房主配置';
+    if (editable) {
+      if (!cfgDraft || !cfgDirty) { cfgDraft = cloneCfg(v.config); cfgDirty = false; }
+      renderConfigEditor(v);
+    } else {
+      $('cfgReadonly').textContent = '当前配置：' + (v.config.summary || cfgSummary(v.config)) + '。';
+    }
   }
 
   function targetButtons(list, onPick, isOn) {
@@ -151,7 +261,7 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (out) {
         if (!out.ok) { showError(out.j.error || '操作失败'); return; }
-        showError(''); selected = null; saveChoice = false; poisonSeat = null;
+        showError(''); selected = null; saveChoice = false; poisonSeat = null; cfgDirty = false;
         render(out.j);
       }).catch(function () { showError('网络错误，请重试。'); });
   }
@@ -173,8 +283,9 @@
   function render(v) {
     if (!v) return;
     view = v;
+    renderConfig(v);
     $('phase').textContent = (v.private.role ? '第 ' + v.day + ' 天 · ' : '') + (phaseName(v.phase));
-    $('conn').textContent = '唯一房间 · ' + v.players.length + '/' + v.maxPlayers + ' 人';
+    $('conn').textContent = '唯一房间 · ' + v.players.length + '/' + (v.config ? v.config.seats : v.maxPlayers) + ' 人';
 
     var pc = $('players'); pc.textContent = '';
     v.players.forEach(function (p) {
@@ -189,7 +300,7 @@
       box.appendChild(el('div', 'meta', p.revealedRole ? '身份：' + roleName(p.revealedRole) : (p.connected ? '身份未公开' : '连接中断')));
       pc.appendChild(box);
     });
-    if (v.players.length >= v.maxPlayers && !v.private.role) {
+    if (v.players.length >= (v.config ? v.config.seats : v.maxPlayers) && !v.private.role) {
       pc.appendChild(el('div', 'meta', '牌桌已满，你正在旁观。'));
     }
 
@@ -272,6 +383,14 @@
     var m = { Villager: '村民', Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Hunter: '猎人', Guard: '守卫' };
     return m[r] || r;
   }
+
+  $('cfgSave').onclick = function () {
+    if (view && cfgDraft) act({ type: 'config', config: cfgDraft });
+  };
+  $('cfgCancel').onclick = function () {
+    cfgDirty = false;
+    if (view) { cfgDraft = cloneCfg(view.config); render(view); }
+  };
 
   loadState();
   var es = new EventSource('/api/events');
