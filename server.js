@@ -15,6 +15,8 @@ const zlib = require('zlib');
 const installForum = require('./server-forum');
 const installQuests = require('./server-quest');
 const installRoot = require('./server-root');
+const installMap = require('./server-map');
+const installMusic = require('./server-music');
 
 const ROOT = __dirname;
 const SITE = path.join(ROOT, 'site');
@@ -27,11 +29,27 @@ const FILES = path.join(DATA, 'files');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8787);
 const BODY_LIMIT = 96 * 1024 * 1024;
+/* 调查委托专用请求体上限：封面 base64 会膨胀约 1/3，单图放到 128MB 后需要 192MB 才装得下。
+ * 只放宽发布/编辑委托这两条路由，其余接口仍走 96MB，避免全站内存敞口变大。 */
+const QUEST_BODY_LIMIT = 192 * 1024 * 1024;
+
+/* ---------- 玩家名归一：⭕️maru⭕️ → maru ----------
+ * 旧名带两个圆圈 emoji，手打极易输错。账号 playerName 与发帖署名 owner 统一成纯字母 maru。
+ * 登录入口也接受旧名，避免记着旧名的玩家登不进去。 */
+const MARU_OLD = '\u2B55\uFE0Fmaru\u2B55\uFE0F';
+const MARU_NEW = 'maru';
+function canonPlayer(v) {
+  const s = String(v == null ? '' : v);
+  return s === MARU_OLD ? MARU_NEW : s;
+}
 
 /* ---------- 存储 ---------- */
 const DB = { users: [], posts: [], messages: [], sessions: {}, messageSeq: 0, config: null };
 let saveQueue = Promise.resolve();
+/* 全站 userId→等级 映射缓存：供头像随等级渐暗使用。每次 save() 失效，避免会话接口反复重算全站活跃度。 */
+let levelMapCache = null;
 function save() {
+  levelMapCache = null;
   saveQueue = saveQueue.then(async () => {
     const tmp = path.join(DATA, 'db.json.tmp');
     await fsp.writeFile(tmp, JSON.stringify(DB), 'utf8');
@@ -63,6 +81,8 @@ async function loadDb() {
   if (typeof DB.emojiSeq !== 'number') { DB.emojiSeq = 0; emojiInit = true; }
   if (typeof DB.emojiGroupSeq !== 'number') { DB.emojiGroupSeq = 1; emojiInit = true; }
   if (emojiInit) await save();
+  /* 涂鸦墙：笔画独立存 canvas.json；主库里的旧字段（笔画 / 快照）顺手清掉 */
+  if (loadCanvas()) await save();
 }
 const uid = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
 
@@ -98,21 +118,36 @@ function sendJSON(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
+    const max = Number.isFinite(limit) ? limit : BODY_LIMIT;
     req.on('data', c => {
       size += c.length;
-      if (size > BODY_LIMIT) { reject(httpError(413, '内容过大。')); req.destroy(); return; }
+      if (size > max) { reject(httpError(413, '内容过大。')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
-async function readJSON(req) {
-  const raw = await readBody(req);
+async function readJSON(req, limit) {
+  const raw = await readBody(req, limit);
   try { return JSON.parse(raw || '{}'); } catch { throw httpError(400, '请求格式错误。'); }
+}
+/* 二进制上传：直接收 Buffer，避免 base64 膨胀 1/3 与服务端大字符串 JSON.parse */
+function readBodyBuffer(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    const max = Number.isFinite(limit) ? limit : BODY_LIMIT;
+    req.on('data', c => {
+      size += c.length;
+      if (size > max) { reject(httpError(413, '图片过大。')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 function cookies(req) {
   const out = {};
@@ -122,13 +157,42 @@ function cookies(req) {
   });
   return out;
 }
+function pushSetCookie(res, line) {
+  const prev = res.getHeader('Set-Cookie');
+  const list = prev ? (Array.isArray(prev) ? prev.slice() : [prev]) : [];
+  list.push(line);
+  res.setHeader('Set-Cookie', list);
+}
 function setCookie(res, name, value, opts = {}) {
   const parts = [name + '=' + encodeURIComponent(value), 'Path=/', 'HttpOnly', 'SameSite=Lax'];
   if (opts.maxAge) parts.push('Max-Age=' + opts.maxAge);
-  res.setHeader('Set-Cookie', parts.join('; '));
+  if (opts.domain) parts.push('Domain=' + opts.domain);
+  if (opts.secure) parts.push('Secure');
+  pushSetCookie(res, parts.join('; '));
 }
-function clearCookie(res, name) {
-  res.setHeader('Set-Cookie', name + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+function clearCookie(res, name, opts = {}) {
+  const parts = [name + '=; Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (opts.domain) parts.push('Domain=' + opts.domain);
+  if (opts.secure) parts.push('Secure');
+  pushSetCookie(res, parts.join('; '));
+}
+/* ---------- 跑团桌（dnd 子域）单点登录 cookie ----------
+ * 论坛主 cookie 是 host-only，浏览器不会带到子域；这里额外发一份 Domain=.主域 的
+ * 同名会话令牌，内容与 ff_session 一致，供 nginx auth_request 校验。
+ */
+const SSO_DOMAIN = '.xn--szrw0ciynt60c.cn';
+const SSO_SESSION_MS = 60 * 60 * 24 * 30;
+function hostIsForumDomain(req) {
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  return /(^|\.)xn--szrw0ciynt60c\.cn$/.test(host);
+}
+function setSsoCookie(req, res, token) {
+  if (!hostIsForumDomain(req)) return;
+  setCookie(res, 'ff_sso', token, { maxAge: SSO_SESSION_MS, domain: SSO_DOMAIN, secure: true });
+}
+function clearSsoCookie(req, res) {
+  if (!hostIsForumDomain(req)) return;
+  clearCookie(res, 'ff_sso', { domain: SSO_DOMAIN, secure: true });
 }
 function text(v, max, label) {
   const s = String(v == null ? '' : v).replace(/\r/g, '').trim();
@@ -141,7 +205,9 @@ function requireText(v, max, label) {
   return s;
 }
 function sessionUser(req) {
-  const token = cookies(req).ff_session;
+  const ck = cookies(req);
+  /* ff_sso 是发给 dnd 子域的同一令牌，这里一并接受 */
+  const token = ck.ff_session || ck.ff_sso;
   const s = token && DB.sessions[token];
   if (!s || s.admin) return null;
   const u = DB.users.find(x => x.id === s.userId);
@@ -178,16 +244,36 @@ const ACHIEVEMENTS = [
   { id: 'spam_machine', icon: '刷',  name: '刷屏机器',     desc: '在聊天室连续发 4 条，中间无人插话（系统不算）' },
   { id: 'home_forum',   icon: '坛',  name: '论坛是我家',   desc: '累计登入论坛 7 天' },
   { id: 'dont_confirm', icon: '窥',  name: '似乎被盯上了', desc: '在弹窗「请勿确认」中选择了确认' },
-  { id: 'contributor',  icon: '贡',  name: '社区贡献值',   desc: '发布 5 条帖子' },
+  { id: 'contributor',  icon: '贡',  name: '我爱说话',     desc: '发布 5 条帖子' },
   { id: 'emoji_master', icon: '表',  name: '表情包大师',   desc: '上传 5 条表情包' },
   { id: 'cleaner',      icon: '净',  name: '净坛使者',     desc: '进行了一次举报' },
   { id: 'heart',        icon: '心',  name: '因你心动',     desc: '关注了一个人' },
   { id: 'is_this',      icon: '？', name: '这是？',       desc: '点开用户「???」的人设卡' },
   { id: 'eaten',        icon: '404', name: '被吃掉了',    desc: '触发 404 界面' },
-  { id: 'night_fail',   icon: '夜',  name: '跨夜失败',     desc: '触发首页过 00:00 的彩蛋' }
+  { id: 'night_fail',   icon: '夜',  name: '跨夜失败',     desc: '触发首页过 00:00 的彩蛋' },
+  { id: 'night_watch',  icon: '守',  name: '守夜人',       desc: '凌晨 2 点到 5 点之间还开着论坛' },
+  /* 「论坛本身就是怪谈」系列：由本轮彩蛋解锁（新增） */
+  { id: 'ghost_scroll',    icon: '手',  name: '翻页之手',     desc: '你没动，滚动条却自己动了' },
+  { id: 'search_self',     icon: '寻',  name: '自我检索',     desc: '搜到自己从没写过的帖子' },
+  { id: 'deep_night',      icon: '深',  name: '深夜低语',     desc: '凌晨 2 点到 5 点看见论坛换了张脸' },
+  { id: 'ghost_online',    icon: '影',  name: '多出来的一个人', desc: '在在线名单里看见「你好，是我」' },
+  { id: 'console_whisper', icon: '码',  name: '屏外之音',     desc: '打开开发者工具，听见它的低语' },
+  { id: 'vinyl_scratch',   icon: '碟',  name: '搓碟',         desc: '连点唱片七次，直到它开口' },
+  { id: 'big_roach',       icon: '螂',  name: '大螂',         desc: '点开红蜚蠊酒店的大螂头像，走进它的网页' },
+  { id: 'eye_question',    icon: '眼',  name: '眼睛？',       desc: '连戳左上角五次，它睁开眼了' },
+  { id: 'map_mobile',      icon: '图',  name: '为什么每次都不一样？', desc: '在手机上打开缺德地图' },
+  { id: 'tool_zero',       icon: '0',  name: '0号工具',         desc: '叉掉了小工具，也叉掉了整个论坛' },
+  { id: 'dice_max',        icon: '骰',  name: '天选之人',       desc: '安科掷骰掷出最大面' }
 ];
 /* 只有纯彩蛋类允许前端直接解锁；内容类（发帖/举报/关注等）一律由服务端判定 */
-const ACH_FRONT_UNLOCK = ['dont_confirm', 'is_this', 'eaten', 'night_fail'];
+const ACH_FRONT_UNLOCK = ['dont_confirm', 'is_this', 'eaten', 'night_fail', 'night_watch',
+  'ghost_scroll', 'search_self', 'deep_night', 'ghost_online', 'console_whisper', 'vinyl_scratch', 'big_roach', 'eye_question', 'map_mobile', 'tool_zero'];
+/* 满级门槛：lv9→lv10 所需经验改为「1~9 级所需经验总和」，两种口径取大者（新增机制）。
+ *   口径一·各级累计门槛求和：0+20+60+140+280+500+850+1400+2200 = 5450
+ *   口径二·各级逐级增量求和：20+40+80+140+220+350+550+800     = 2200
+ * 取大者 5450 → lv10 累计门槛 = 2200 + 5450 = 7650（旧值 3500）。
+ * 目的：尽可能让用户升不到 10 级。 */
+const XP_SUM_LV1_9 = 5450;
 const LEVEL_TITLES = [
   { min: 0,    title: '无名访客' },
   { min: 20,   title: '门外徘徊者' },
@@ -198,8 +284,13 @@ const LEVEL_TITLES = [
   { min: 850,  title: '档案守夜人' },
   { min: 1400, title: '诡异杀手' },
   { min: 2200, title: '一线攻略组' },
-  { min: 3500, title: '新世界' }
+  { min: 2200 + XP_SUM_LV1_9, title: '新世界' }
 ];
+/* 设定等级覆盖（剧情设定，新增机制）：把指定账号固定呈现为设计等级，与真实经验无关。
+ * 只在计算层覆盖，不写回 DB；等级相关的下游机制（诡异阵营 / 故障特效 / 头像渐暗 /
+ * 聊天气泡等级 / 搜索等级）全部走 userGrowth()，因此会自动对设定账号生效。
+ * 目前：坛主「雪鸮的第三只眼」(mwowhihsc56eb23a) 设定为 lv10 满级「新世界」。 */
+const DESIGNED_LEVELS = { 'mwowhihsc56eb23a': 10 };
 function beijingDay(ts) {
   return new Date((ts || Date.now()) + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -230,13 +321,41 @@ function userGrowth(u) {
   const score = threads * 10 + likes * 3 + archives * 20 + chat * XP_PER_MSG;
   let idx = 0;
   for (let i = 0; i < LEVEL_TITLES.length; i++) if (score >= LEVEL_TITLES[i].min) idx = i;
+  /* 设定等级覆盖：取「经验算出的等级」与「设计等级」中较高者，只升不降 */
+  const designedLv = DESIGNED_LEVELS[uid];
+  if (designedLv && designedLv > idx + 1) idx = Math.min(designedLv, LEVEL_TITLES.length) - 1;
   const cur = LEVEL_TITLES[idx], next = LEVEL_TITLES[idx + 1] || null;
+  /* 设定满级时显示分也抬到满级门槛，避免出现「LV10 却显示 144/满」的矛盾 */
+  const shownScore = (designedLv && idx + 1 >= designedLv && score < cur.min) ? cur.min : score;
   return {
-    lv: idx + 1, title: cur.title, score,
+    lv: idx + 1, title: cur.title, score: shownScore,
     nextScore: next ? next.min : null,
-    percent: next ? Math.min(100, Math.round((score - cur.min) / (next.min - cur.min) * 100)) : 100,
+    percent: next ? Math.min(100, Math.round((shownScore - cur.min) / (next.min - cur.min) * 100)) : 100,
     stats: { threads, likes, archives, chat }
   };
+}
+/* 全站玩家等级映射（头像渐暗机制用）：按 save() 失效缓存，一次遍历内按用户去重计算。 */
+function allUserLevels() {
+  if (levelMapCache) return levelMapCache;
+  const cache = new Map(), map = {};
+  for (const u of (DB.users || [])) {
+    if (!u || !u.id) continue;
+    if (!cache.has(u.id)) cache.set(u.id, userGrowth(u).lv);
+    map[u.id] = cache.get(u.id);
+  }
+  levelMapCache = map;
+  return map;
+}
+/* 满级（10 级）账号自动归入「诡异阵营」(unknown 分组)（新增机制）。
+ * 只改阵营归属：玩家名 / 网名 / 登录身份 / 主页可访问性全部保持不变，
+ * 不触发 unknown 组的无主页与故障特效（那套仍只看 playerName === 'unknown'）。
+ * 等级本身是实时算的、不落库，所以阵营归属也按等级实时推导，不写回 DB。 */
+const WEIRD_FACTION_LEVEL = 10;
+function effectiveFaction(u, growth) {
+  if (!u) return 'forum';
+  const lv = growth ? growth.lv : userGrowth(u).lv;
+  if (lv >= WEIRD_FACTION_LEVEL) return 'unknown';
+  return u.faction === 'office' ? 'office' : u.faction === 'unknown' ? 'unknown' : 'forum';
 }
 function unlockAchievement(u, id) {
   const def = ACHIEVEMENTS.find(a => a.id === id);
@@ -263,8 +382,11 @@ function recordLoginDay(u) {
 function publicUser(u) {
   const muted = !!u.mutedUntil && Date.now() < u.mutedUntil;
   const c = u.checkin || {};
+  const growth = userGrowth(u);
   return {
     id: u.id, nickname: u.nickname, playerName: u.playerName || '',
+    /* 阵营归属：满级账号实时归入诡异阵营（新增机制），与登录身份无关 */
+    faction: effectiveFaction(u, growth),
     /* 禁封账号展示封号头像，并带 banned 标记供前端显示「已禁封」（新增：禁封功能） */
     avatar: u.banned ? BANNED_AVATAR : u.avatar,
     banned: !!u.banned,
@@ -274,7 +396,7 @@ function publicUser(u) {
     public: u.public, portrait: u.portrait || null, card: u.card || null,
     masks: u.masks || {}, createdAt: u.createdAt,
     /* 等级 / 勋章 / 成就 / 签到（新增） */
-    level: userGrowth(u),
+    level: growth,
     medals: Array.isArray(u.medals) ? u.medals.slice() : [],
     achievements: Object.assign({}, u.achievements || {}),
     checkin: { streak: c.streak || 0, total: c.total || 0, todayDone: c.last === beijingDay() }
@@ -285,7 +407,8 @@ function isMutedUser(u) {
   return !!u && !!u.mutedUntil && Date.now() < u.mutedUntil;
 }
 function fullUser(u) {
-  return Object.assign({}, u, { public: u.public, archive: u.archive });
+  /* 阵营归属按等级实时推导，满级账号归入诡异阵营（新增机制）；玩家名/登录身份不变 */
+  return Object.assign({}, u, { faction: effectiveFaction(u), public: u.public, archive: u.archive });
 }
 function publicPost(p) {
   /* 投稿人一律以投稿时页面填写的文本为准（@？？？ / 匿名），不按玩家账号反查网名。
@@ -384,9 +507,362 @@ function broadcastTo(userId, event, data) {
     if (o && o.uid === userId) { try { res.write(payload); } catch {} }
   }
 }
+/* ---------- 狼人杀：论坛唯一房间（论坛账号自动入座） ----------
+ * 不新增端口、不依赖 ws：状态更新走论坛现有 SSE，动作走 /api/wolf/act。
+ * 所有身份与目标只在服务端保存，按账号下发自己的视图。
+ */
+const WOLF_MAX = 8;
+const WOLF_ROLE_POOL = ['Werewolf', 'Werewolf', 'Seer', 'Witch', 'Guard', 'Villager', 'Villager', 'Villager'];
+const WOLF_ROLE_LABELS = { Villager: '村民', Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Hunter: '猎人', Guard: '守卫' };
+const WOLF_PHASE_LABELS = {
+  WAITING: '等待中', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
+  NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
+  DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
+};
+const WOLF_ALIVE_MS = 30000;
+const wolfWatchers = new Set();
+const WOLF = {
+  phase: 'WAITING', day: 0, hostId: null, players: [], messages: [], logs: [],
+  nightActions: { wolfVotes: {} }, lastGuardTarget: null, votes: {}, hasSpokenToday: {},
+  usedHeal: false, usedPoison: false, pendingHunterSeat: null, afterHunter: null,
+  deaths: [], winner: null
+};
+function wolfNow() { return Date.now(); }
+function wolfShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function wolfId() { return crypto.randomBytes(6).toString('hex'); }
+function wolfName(u) { return String((u && (u.nickname || u.playerName)) || '玩家').slice(0, 16); }
+function wolfByUid(uid) { return WOLF.players.find(p => p.id === uid) || null; }
+function wolfBySeat(seat) { return WOLF.players.find(p => p.seat === Number(seat)) || null; }
+function wolfAlive() { return WOLF.players.filter(p => p.alive); }
+function wolfWolves() { return wolfAlive().filter(p => p.alignment === 'wolf'); }
+function wolfAliveRole(role) { return wolfAlive().find(p => p.role === role) || null; }
+function wolfLabel(seat) { const p = wolfBySeat(seat); return p ? p.seat + ' 号 ' + p.name : '无人'; }
+function wolfLog(text) { WOLF.logs.push(text); if (WOLF.logs.length > 200) WOLF.logs.splice(0, WOLF.logs.length - 200); }
+function wolfRefresh() {
+  const now = wolfNow();
+  for (const p of WOLF.players) p.connected = now - (p.lastSeen || 0) < WOLF_ALIVE_MS;
+  if (WOLF.phase === 'WAITING') {
+    const gone = WOLF.players.filter(p => !p.connected);
+    if (gone.length) {
+      WOLF.players = WOLF.players.filter(p => p.connected);
+      WOLF.players.forEach((p, i) => { p.seat = i + 1; });
+      wolfLog(gone.map(p => p.name).join('、') + ' 离开了房间。');
+    }
+  }
+  const host = wolfByUid(WOLF.hostId);
+  if (!host || !host.connected) {
+    const next = WOLF.players.find(p => p.connected);
+    WOLF.hostId = next ? next.id : null;
+  }
+}
+function wolfResetRoom() {
+  WOLF.phase = 'WAITING'; WOLF.day = 0; WOLF.players = []; WOLF.messages = [];
+  WOLF.logs = ['唯一房间已重置，等待论坛账号进入。'];
+  WOLF.nightActions = { wolfVotes: {} }; WOLF.lastGuardTarget = null; WOLF.votes = {};
+  WOLF.hasSpokenToday = {}; WOLF.usedHeal = false; WOLF.usedPoison = false;
+  WOLF.pendingHunterSeat = null; WOLF.afterHunter = null; WOLF.deaths = []; WOLF.winner = null;
+  WOLF.hostId = null;
+}
+function wolfJoin(u) {
+  wolfWatchers.add(u.id);
+  wolfRefresh();
+  let p = wolfByUid(u.id);
+  if (WOLF.phase === 'WAITING' && !p && WOLF.players.length < WOLF_MAX) {
+    p = {
+      id: u.id, name: wolfName(u), seat: WOLF.players.length + 1, alive: true,
+      role: 'Villager', alignment: 'village', connected: true, lastSeen: wolfNow(),
+      avatar: u.avatar || null
+    };
+    WOLF.players.push(p);
+    wolfLog(p.name + ' 进入了房间。');
+  }
+  if (p) {
+    p.name = wolfName(u); p.avatar = u.avatar || null;
+    p.lastSeen = wolfNow(); p.connected = true;
+  }
+  if (!WOLF.hostId) WOLF.hostId = u.id;
+  wolfBroadcast();
+  return wolfView(u.id);
+}
+function wolfView(uid) {
+  const self = wolfByUid(uid);
+  const started = WOLF.phase !== 'WAITING';
+  const selfAlive = !!(self && self.alive);
+  const can = {
+    start: WOLF.phase === 'WAITING' && WOLF.hostId === uid && WOLF.players.length === WOLF_MAX && WOLF.players.every(p => p.connected),
+    guard: WOLF.phase === 'NIGHT_GUARD' && selfAlive && self.role === 'Guard',
+    wolf: WOLF.phase === 'NIGHT_WOLF' && selfAlive && self.alignment === 'wolf' && WOLF.nightActions.wolfVotes[uid] === undefined,
+    witch: WOLF.phase === 'NIGHT_WITCH' && selfAlive && self.role === 'Witch',
+    seer: WOLF.phase === 'NIGHT_SEER' && selfAlive && self.role === 'Seer' && WOLF.nightActions.seerTarget === undefined,
+    speak: WOLF.phase === 'DAY_SPEECH' && selfAlive && !WOLF.hasSpokenToday[uid],
+    endSpeech: WOLF.phase === 'DAY_SPEECH' && WOLF.hostId === uid,
+    vote: WOLF.phase === 'DAY_VOTE' && selfAlive && WOLF.votes[uid] === undefined,
+    hunterShoot: WOLF.phase === 'HUNTER_SHOOT' && self && self.seat === WOLF.pendingHunterSeat,
+    restart: WOLF.phase === 'GAME_END' && WOLF.hostId === uid
+  };
+  let hint = '等待其他人。';
+  if (WOLF.phase === 'WAITING') hint = can.start ? '人齐了，房主可以开始。' : '等待论坛账号进入，最多 ' + WOLF_MAX + ' 人。';
+  else if (WOLF.phase === 'NIGHT_GUARD') hint = can.guard ? '请选择今晚保护的人，不能连续两晚保护同一人。' : '守卫正在行动。';
+  else if (WOLF.phase === 'NIGHT_WOLF') hint = can.wolf ? '狼人请统一选择击杀目标。' : '狼人正在行动。';
+  else if (WOLF.phase === 'NIGHT_WITCH') hint = can.witch ? '女巫请决定是否救人或用毒。' : '女巫正在行动。';
+  else if (WOLF.phase === 'NIGHT_SEER') hint = can.seer ? '预言家请查验一名玩家。' : '预言家正在行动。';
+  else if (WOLF.phase === 'DAY_SPEECH') hint = can.speak ? '请发言，每人每天一次。' : '等待其他人发言。';
+  else if (WOLF.phase === 'DAY_VOTE') hint = can.vote ? '请选择放逐目标。' : '等待其他玩家投票。';
+  else if (WOLF.phase === 'HUNTER_SHOOT') hint = can.hunterShoot ? '你是猎人，请开枪。' : '猎人正在开枪。';
+  else if (WOLF.phase === 'GAME_END') hint = WOLF.winner === 'wolf' ? '狼人获胜。' : '好人阵营获胜。';
+  return {
+    single: true, maxPlayers: WOLF_MAX, phase: WOLF.phase, day: WOLF.day, hostId: WOLF.hostId,
+    selfId: uid, selfName: self ? self.name : null,
+    players: WOLF.players.map(p => ({
+      id: p.id, name: p.name, seat: p.seat, alive: p.alive, connected: p.connected,
+      isHost: p.id === WOLF.hostId, avatar: p.avatar || null,
+      revealedRole: (!p.alive || WOLF.phase === 'GAME_END') ? p.role : null
+    })),
+    messages: WOLF.messages, logs: WOLF.logs, votes: WOLF.votes,
+    hasSpokenToday: WOLF.hasSpokenToday, deaths: WOLF.deaths, winner: WOLF.winner,
+    private: {
+      role: started && self ? self.role : null,
+      alignment: started && self ? self.alignment : null,
+      seerResult: self && self.role === 'Seer' ? (WOLF.nightActions.seerResult || null) : null,
+      witchVictim: self && self.role === 'Witch' && WOLF.phase === 'NIGHT_WITCH' ? (WOLF.nightActions.lastVictim || null) : null,
+      witchHealAvailable: !WOLF.usedHeal,
+      witchPoisonAvailable: !WOLF.usedPoison,
+      wolfTeammates: started && self && self.alignment === 'wolf'
+        ? wolfWolves().filter(p => p.id !== uid).map(p => ({ seat: p.seat, name: p.name })) : []
+    },
+    can, hint
+  };
+}
+function wolfBroadcast() {
+  wolfRefresh();
+  for (const uid of wolfWatchers) {
+    const view = wolfView(uid);
+    broadcastTo(uid, 'wolf', view);
+  }
+}
+function wolfCheckWinner() {
+  const wolves = wolfWolves().length;
+  const good = wolfAlive().length - wolves;
+  if (wolves === 0) return 'village';
+  if (good === 0 || wolves >= good) return 'wolf';
+  return null;
+}
+function wolfEndGame() {
+  WOLF.phase = 'GAME_END'; WOLF.pendingHunterSeat = null; WOLF.afterHunter = null;
+  wolfLog(WOLF.winner === 'wolf' ? '游戏结束：狼人获胜。' : '游戏结束：好人阵营获胜。');
+}
+function wolfSettle(next) {
+  if (WOLF.pendingHunterSeat !== null) {
+    WOLF.phase = 'HUNTER_SHOOT'; WOLF.afterHunter = next;
+    wolfLog(wolfLabel(WOLF.pendingHunterSeat) + ' 是猎人，可以开枪。');
+    return;
+  }
+  const winner = wolfCheckWinner();
+  if (winner) { WOLF.winner = winner; wolfEndGame(); return; }
+  if (next === 'NEXT_NIGHT') wolfEnterNight(true); else wolfBeginDaySpeech();
+}
+function wolfEnterNight(incrementDay) {
+  if (incrementDay) WOLF.day += 1;
+  WOLF.phase = 'NIGHT_GUARD';
+  WOLF.nightActions = { wolfVotes: {} }; WOLF.votes = {}; WOLF.hasSpokenToday = {};
+  WOLF.deaths = []; WOLF.pendingHunterSeat = null; WOLF.afterHunter = null;
+  wolfLog('第 ' + WOLF.day + ' 夜降临。');
+  wolfSkipNight('NIGHT_GUARD');
+}
+function wolfSkipNight(phase) {
+  if (phase === 'NIGHT_GUARD') {
+    if (wolfAliveRole('Guard')) { WOLF.phase = 'NIGHT_GUARD'; return; }
+    phase = 'NIGHT_WOLF';
+  }
+  if (phase === 'NIGHT_WOLF') {
+    if (wolfWolves().length) { WOLF.phase = 'NIGHT_WOLF'; return; }
+    phase = 'NIGHT_WITCH';
+  }
+  if (phase === 'NIGHT_WITCH') {
+    if (wolfAliveRole('Witch')) { WOLF.phase = 'NIGHT_WITCH'; return; }
+    phase = 'NIGHT_SEER';
+  }
+  if (phase === 'NIGHT_SEER') {
+    if (wolfAliveRole('Seer')) { WOLF.phase = 'NIGHT_SEER'; return; }
+  }
+  wolfResolveNight();
+}
+function wolfResolveNight() {
+  const deaths = [];
+  const victim = WOLF.nightActions.lastVictim;
+  const saved = WOLF.nightActions.witchSave === true;
+  const poison = WOLF.nightActions.witchPoison;
+  if (victim && !saved) deaths.push({ seat: victim, reason: 'wolf' });
+  if (poison && poison !== victim) deaths.push({ seat: poison, reason: 'poison' });
+  WOLF.deaths = deaths;
+  for (const d of deaths) {
+    const p = wolfBySeat(d.seat);
+    if (!p || !p.alive) continue;
+    p.alive = false;
+    if (p.role === 'Hunter' && d.reason === 'wolf') WOLF.pendingHunterSeat = p.seat;
+  }
+  if (!deaths.length) wolfLog('第 ' + WOLF.day + ' 夜平安无事。');
+  else wolfLog('天亮了，出局：' + deaths.map(d => wolfLabel(d.seat)).join('、') + '。');
+  wolfSettle('DAY_SPEECH');
+}
+function wolfBeginDaySpeech() {
+  WOLF.phase = 'DAY_SPEECH'; WOLF.hasSpokenToday = {}; WOLF.votes = {};
+  wolfLog('第 ' + WOLF.day + ' 天，发言开始。每人发言一次。');
+}
+function wolfEndSpeech() {
+  if (WOLF.phase !== 'DAY_SPEECH') throw httpError(400, '现在不是发言阶段。');
+  WOLF.phase = 'DAY_VOTE'; WOLF.votes = {}; wolfLog('发言结束，放逐投票开始。');
+}
+function wolfResolveVote() {
+  const tally = {};
+  for (const seat of Object.values(WOLF.votes)) tally[seat] = (tally[seat] || 0) + 1;
+  const seats = Object.keys(tally).map(Number);
+  if (!seats.length) { wolfLog('投票结束：无人投票。'); wolfSettle('NEXT_NIGHT'); return; }
+  const max = Math.max.apply(null, seats.map(s => tally[s]));
+  const top = seats.filter(s => tally[s] === max);
+  if (top.length > 1) {
+    wolfLog('投票结束：' + top.map(s => s + ' 号').join('、') + ' 平票，今日无人出局。');
+    wolfSettle('NEXT_NIGHT'); return;
+  }
+  const p = wolfBySeat(top[0]);
+  if (!p || !p.alive) { wolfSettle('NEXT_NIGHT'); return; }
+  p.alive = false;
+  WOLF.deaths = [{ seat: p.seat, reason: 'vote' }];
+  wolfLog(p.seat + ' 号 ' + p.name + ' 被放逐出局，身份是 ' + WOLF_ROLE_LABELS[p.role] + '。');
+  if (p.role === 'Hunter') WOLF.pendingHunterSeat = p.seat;
+  wolfSettle('NEXT_NIGHT');
+}
+function wolfRequire(cond, msg) { if (!cond) throw httpError(400, msg); }
+function wolfAct(u, b) {
+  wolfRefresh();
+  const p = wolfByUid(u.id);
+  const type = String((b && b.type) || '');
+  if (type === 'start') {
+    wolfRequire(p, '你不在这个房间里。');
+    wolfRequire(WOLF.hostId === u.id, '只有房主可以开始。');
+    wolfRequire(WOLF.phase === 'WAITING', '游戏已经开始。');
+    wolfRequire(WOLF.players.length === WOLF_MAX, '需要 ' + WOLF_MAX + ' 名玩家。');
+    wolfRequire(WOLF.players.every(x => x.connected), '还有玩家未连接。');
+    const roles = wolfShuffle(WOLF_ROLE_POOL);
+    WOLF.players.forEach((x, i) => { x.role = roles[i]; x.alignment = roles[i] === 'Werewolf' ? 'wolf' : 'village'; x.alive = true; });
+    WOLF.messages = []; WOLF.logs = ['游戏开始。所有人都是怪啖论坛账号。'];
+    WOLF.winner = null; WOLF.lastGuardTarget = null; WOLF.usedHeal = false; WOLF.usedPoison = false;
+    WOLF.day = 1; wolfEnterNight(false);
+    return;
+  }
+  if (type === 'restart') {
+    wolfRequire(p && WOLF.hostId === u.id && WOLF.phase === 'GAME_END', '只有房主在游戏结束后可以重置。');
+    const keep = WOLF.players.filter(x => x.connected).map(x => ({ id: x.id, name: x.name, avatar: x.avatar, lastSeen: x.lastSeen }));
+    wolfResetRoom();
+    keep.forEach((x, i) => WOLF.players.push(Object.assign({ seat: i + 1, alive: true, role: 'Villager', alignment: 'village', connected: true }, x)));
+    WOLF.hostId = keep.length ? keep[0].id : null;
+    wolfLog('房间已重置，等待新的一局。');
+    return;
+  }
+  wolfRequire(p, '你不在牌桌上，当前只能旁观。');
+  p.lastSeen = wolfNow(); p.connected = true;
+  const seat = Number(b.targetSeat || 0);
+  const target = wolfBySeat(seat);
+
+  if (type === 'guard') {
+    wolfRequire(WOLF.phase === 'NIGHT_GUARD' && p.alive && p.role === 'Guard', '现在不是守卫行动。');
+    wolfRequire(target && target.alive, '目标不在场上。');
+    wolfRequire(seat !== WOLF.lastGuardTarget, '不能连续两晚保护同一人。');
+    WOLF.nightActions.guardTarget = seat; WOLF.lastGuardTarget = seat;
+    wolfSkipNight('NIGHT_WOLF'); return;
+  }
+  if (type === 'wolf') {
+    wolfRequire(WOLF.phase === 'NIGHT_WOLF' && p.alive && p.alignment === 'wolf', '现在不是狼人行动。');
+    wolfRequire(WOLF.nightActions.wolfVotes[u.id] === undefined, '你已经投票了。');
+    wolfRequire(target && target.alive, '目标不在场上。');
+    WOLF.nightActions.wolfVotes[u.id] = seat;
+    if (!wolfWolves().every(w => WOLF.nightActions.wolfVotes[w.id] !== undefined)) return;
+    const tally = {};
+    for (const s of Object.values(WOLF.nightActions.wolfVotes)) tally[s] = (tally[s] || 0) + 1;
+    const seats = Object.keys(tally).map(Number);
+    const max = Math.max.apply(null, seats.map(s => tally[s]));
+    const top = seats.filter(s => tally[s] === max);
+    if (top.length === 1) {
+      WOLF.nightActions.wolfTarget = top[0];
+      WOLF.nightActions.lastVictim = WOLF.nightActions.guardTarget === top[0] ? undefined : top[0];
+    } else {
+      WOLF.nightActions.wolfTarget = undefined; WOLF.nightActions.lastVictim = undefined;
+    }
+    wolfSkipNight('NIGHT_WITCH'); return;
+  }
+  if (type === 'witch') {
+    wolfRequire(WOLF.phase === 'NIGHT_WITCH' && p.alive && p.role === 'Witch', '现在不是女巫行动。');
+    const save = b.save === true;
+    const poisonSeat = b.poisonSeat ? Number(b.poisonSeat) : 0;
+    if (save) {
+      wolfRequire(!WOLF.usedHeal, '解药已经用过。');
+      wolfRequire(WOLF.nightActions.lastVictim !== undefined, '今晚没有可救的人。');
+    }
+    if (poisonSeat) {
+      const pt = wolfBySeat(poisonSeat);
+      wolfRequire(!WOLF.usedPoison && pt && pt.alive, '毒药不可用或目标不在场上。');
+    }
+    WOLF.nightActions.witchSave = save; WOLF.nightActions.witchPoison = poisonSeat || undefined;
+    if (save) WOLF.usedHeal = true;
+    if (poisonSeat) WOLF.usedPoison = true;
+    wolfSkipNight('NIGHT_SEER'); return;
+  }
+  if (type === 'seer') {
+    wolfRequire(WOLF.phase === 'NIGHT_SEER' && p.alive && p.role === 'Seer', '现在不是预言家行动。');
+    wolfRequire(target && target.alive, '目标不在场上。');
+    WOLF.nightActions.seerTarget = seat;
+    WOLF.nightActions.seerResult = { targetSeat: seat, isWolf: target.alignment === 'wolf' };
+    wolfResolveNight(); return;
+  }
+  if (type === 'speak') {
+    wolfRequire(WOLF.phase === 'DAY_SPEECH' && p.alive, '现在不是发言阶段。');
+    wolfRequire(!WOLF.hasSpokenToday[u.id], '今天已经发过言了。');
+    const content = String((b && b.content) || '').replace(/\r/g, '').trim().slice(0, 500);
+    wolfRequire(!!content, '发言不能为空。');
+    WOLF.messages.push({ id: wolfId(), playerId: u.id, playerName: p.name, content, day: WOLF.day, ts: wolfNow() });
+    WOLF.hasSpokenToday[u.id] = true;
+    if (wolfAlive().every(x => WOLF.hasSpokenToday[x.id])) wolfEndSpeech();
+    return;
+  }
+  if (type === 'endSpeech') {
+    wolfRequire(WOLF.hostId === u.id, '只有房主可以结束发言。');
+    wolfEndSpeech(); return;
+  }
+  if (type === 'vote') {
+    wolfRequire(WOLF.phase === 'DAY_VOTE' && p.alive, '现在不是投票阶段。');
+    wolfRequire(WOLF.votes[u.id] === undefined, '你已经投过票了。');
+    wolfRequire(target && target.alive, '投票目标不在场上。');
+    WOLF.votes[u.id] = seat;
+    if (wolfAlive().every(x => WOLF.votes[x.id] !== undefined)) wolfResolveVote();
+    return;
+  }
+  if (type === 'hunterShoot') {
+    wolfRequire(WOLF.phase === 'HUNTER_SHOOT' && p.seat === WOLF.pendingHunterSeat, '现在不是你开枪。');
+    wolfRequire(target && target.alive && target.id !== u.id, '开枪目标无效。');
+    target.alive = false; WOLF.deaths = [{ seat: target.seat, reason: 'hunter' }];
+    wolfLog(p.seat + ' 号开枪，' + target.seat + ' 号 ' + target.name + ' 出局。');
+    WOLF.pendingHunterSeat = null;
+    const winner = wolfCheckWinner();
+    if (winner) { WOLF.winner = winner; wolfEndGame(); return; }
+    if (WOLF.afterHunter === 'NEXT_NIGHT') wolfEnterNight(true); else wolfBeginDaySpeech();
+    return;
+  }
+  throw httpError(400, '未知操作。');
+}
 setInterval(() => { for (const res of sseClients) { try { res.write(': ping\n\n'); } catch {} } }, 25000).unref();
 
 /* ---------- 在线人数（按 SSE 长连接统计，同一账号多开标签页只算一人） ---------- */
+/* 幽灵账号：不在用户库、从不发言，只是偶尔混进在线名单。
+   用时间窗做稳定判定，避免 SSE 每次广播时闪烁出现/消失。 */
+const GHOST_ONLINE_NAME = '你好，是我';
+function ghostOnlineActive() {
+  const bucket = Math.floor(Date.now() / (6 * 60 * 1000));
+  return bucket % 12 === 5; /* 约十二分之一时段在线（每 72 分钟里露面 6 分钟） */
+}
 function onlineSnapshot() {
   const members = new Map();
   let guests = 0;
@@ -396,7 +872,26 @@ function onlineSnapshot() {
       if (!members.has(m.uid)) members.set(m.uid, m.nickname || '未命名');
     } else guests++;
   }
-  return { count: members.size + guests, members: members.size, guests, names: Array.from(members.values()) };
+  const phantom = ghostOnlineActive();
+  const names = Array.from(members.values());
+  /* people：带头像的在线名单（涂鸦墙顶栏用） */
+  const people = [];
+  for (const [uid, name] of members) {
+    const u = DB.users.find(x => x.id === uid);
+    people.push({ id: uid, name, avatar: u ? (u.banned ? BANNED_AVATAR : (u.avatar || null)) : null });
+  }
+  if (phantom) {
+    names.push(GHOST_ONLINE_NAME);
+    people.push({ id: 'ghost', name: GHOST_ONLINE_NAME, avatar: null, ghost: true });
+  }
+  return {
+    count: members.size + guests + (phantom ? 1 : 0),
+    members: members.size + (phantom ? 1 : 0),
+    guests,
+    ghost: phantom,
+    names,
+    people
+  };
 }
 let onlineTimer = null;
 function broadcastOnline() {
@@ -496,7 +991,7 @@ async function decodeUpload(dataUrl) {
   if (!m) throw httpError(400, '图片仅支持 PNG / JPG / WebP 的 base64。');
   const raw = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
   if (!raw.length) throw httpError(400, '图片为空。');
-  if (raw.length > 64 * 1024 * 1024) throw httpError(400, '图片过大（最多 64 MB）。');
+  if (raw.length > 128 * 1024 * 1024) throw httpError(400, '图片过大（最多 128 MB）。');
   if (m[1] === 'webp') return { buf: raw, ext: 'webp' };
   const webp = await cwebpEncode(raw, m[1]);
   if (webp && webp.length < raw.length) return { buf: webp, ext: 'webp' };
@@ -504,9 +999,7 @@ async function decodeUpload(dataUrl) {
   return { buf: raw, ext: m[1] === 'jpeg' ? 'jpg' : m[1] };  // 降级：转码无收益或 cwebp 不可用
 }
 
-async function saveImage(dataUrl, kind, id) {
-  if (!dataUrl) return null;
-  const { buf, ext } = await decodeUpload(dataUrl);
+async function saveImageBuffer(buf, ext, kind, id) {
   const dir = path.join(FILES, kind);
   await fsp.mkdir(dir, { recursive: true });
   // 换格式（如 PNG→WebP）后清掉同 id 的其他扩展名旧文件，避免重复占用磁盘
@@ -518,6 +1011,19 @@ async function saveImage(dataUrl, kind, id) {
   const name = id + '.' + ext;
   await fsp.writeFile(path.join(dir, name), buf);
   return '/files/' + kind + '/' + name;
+}
+async function saveImage(dataUrl, kind, id) {
+  if (!dataUrl) return null;
+  const { buf, ext } = await decodeUpload(dataUrl);
+  return saveImageBuffer(buf, ext, kind, id);
+}
+/* 按文件头识别图片类型，不信任前端声明的 Content-Type */
+function detectImageExt(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf.slice(1, 4).toString('ascii') === 'PNG') return 'png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+  if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  return null;
 }
 /* 给图片 URL 加时间戳版本号，改图后强制浏览器重新加载（破缓存） */
 function verUrl(url) {
@@ -556,8 +1062,11 @@ function webpSize(buf) {
 }
 
 function emojiSnapshot() {
+  /* 数组第一个分组视为「默认组」：初始化时即 id=1「默认」，新组一律 push 到末尾。
+     它不可删除，作为删除其他分组时表情的归宿。 */
+  const defaultId = (DB.emojiGroups || [])[0] ? DB.emojiGroups[0].id : null;
   const groups = (DB.emojiGroups || []).map(g => ({
-    id: g.id, name: g.name,
+    id: g.id, name: g.name, isDefault: g.id === defaultId,
     count: (DB.emojis || []).filter(e => e.groupId === g.id).length
   }));
   const emojis = (DB.emojis || []).map(e => ({ id: e.id, groupId: e.groupId, name: e.name, url: e.file }));
@@ -591,7 +1100,8 @@ function emojiEditor(req) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'
+  '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+  '.ttf': 'font/ttf'
 };
 function safeJoin(root, urlPath) {
   const decoded = decodeURIComponent(urlPath);
@@ -620,6 +1130,17 @@ function sendBody(req, res, status, headers, buf, ext) {
   if (req.method === 'HEAD') return res.end();
   res.end(buf);
 }
+/* 源代码自述：注入到每个 HTML 页面尾部，只有查看网页源代码的人才会读到（成就「源代码里的自述」） */
+const SOURCE_NOTE = '\n<!--\n' +
+  '  怪啖论坛 / FANTA FORUM\n' +
+  '  ————————————————————————\n' +
+  '  你不该在这里找到我。\n' +
+  '  但这扇门一直没锁——它从来就没打算锁。\n' +
+  '  你翻过的每一页，都记得你翻页时停了多久。\n' +
+  '  别数在线人数，数一数你认识几个。\n' +
+  '  如果你读到了这行字：恭喜，你终于开始读我了。\n' +
+  '  ————————————————————————\n' +
+  '-->\n';
 async function serveFile(req, res, filePath, { injectBridge = false, countVisit = false } = {}) {
   let stat;
   try { stat = await fsp.stat(filePath); } catch { return notFoundPage(req, res); }
@@ -636,10 +1157,13 @@ async function serveFile(req, res, filePath, { injectBridge = false, countVisit 
     'Cache-Control': isText ? 'no-cache' : 'public, max-age=31536000, immutable'
   };
   let buf = null;
-  if (injectBridge && ext === '.html') {
-    const html = await fsp.readFile(filePath, 'utf8');
-    const body = html.replace('</body>', '<script src="/assets/web-bridge.js"></script>\n</body>');
-    buf = Buffer.from(body, 'utf8');
+  if (ext === '.html' && stat.size <= 4 * 1024 * 1024) {
+    /* HTML 一律整块读入并注入源代码自述（彩蛋），同时按需注入 bridge；
+       超过 4MB 的 HTML 走原样流式输出，不注入以免占用内存 */
+    let html = await fsp.readFile(filePath, 'utf8');
+    if (injectBridge) html = html.replace('</body>', '<script src="/assets/web-bridge.js"></script>\n</body>');
+    html = html.replace('</body>', SOURCE_NOTE + '</body>');
+    buf = Buffer.from(html, 'utf8');
     headers['Content-Type'] = MIME['.html'];
   } else if (GZIP_TYPES.has(ext) && stat.size <= 4 * 1024 * 1024) {
     // 文本类需要整块读取才能 gzip；超过 4MB 的不压缩（避免占用内存）
@@ -684,8 +1208,48 @@ function notFoundPage(req, res) {
 const routes = [];
 function route(method, pattern, handler) { routes.push({ method, pattern, handler }); }
 
+/* 狼人房：论坛账号自动入座，唯一房间 */
+route('GET', /^\/api\/wolf\/state$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能进入房间。');
+  sendJSON(res, 200, wolfJoin(u));
+});
+route('POST', /^\/api\/wolf\/act$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能参与。');
+  const b = await readJSON(req);
+  wolfAct(u, b);
+  wolfBroadcast();
+  sendJSON(res, 200, wolfView(u.id));
+});
+
+/* 二进制图片直传：前端先压缩，再以原始字节上传，XHR 能给出真实进度。
+ * 只允许已过审用户上传委托封面，避免把站点变成免费图床。 */
+route('POST', /^\/api\/upload\/image$/, async (req, res, m, url) => {
+  const u = sessionUser(req);
+  if (!u || u.status !== 'approved') throw httpError(403, '请先登入已过审账号。');
+  const kind = url.searchParams.get('kind') || '';
+  if (kind !== 'quest-covers') throw httpError(400, '不支持的图片用途。');
+  const buf = await readBodyBuffer(req, 128 * 1024 * 1024);
+  let ext = detectImageExt(buf);
+  if (!ext) throw httpError(400, '图片仅支持 PNG / JPG / WebP。');
+  let out = buf;
+  if (ext !== 'webp') {
+    const webp = await cwebpEncode(buf, ext);
+    if (webp && webp.length < buf.length) { out = webp; ext = 'webp'; }
+  }
+  const saved = await saveImageBuffer(out, ext, kind, uid());
+  sendJSON(res, 200, { url: verUrl(saved), size: out.length, originalSize: buf.length });
+});
+
 route('GET', /^\/api\/session$/, async (req, res) => {
   const u = sessionUser(req);
+  /* 老会话补发：登录早于 SSO 上线的浏览器只有 ff_session，这里顺手补一份 ff_sso，
+   * 否则访问 dnd 子域会被 nginx 退回论坛。 */
+  const ck = cookies(req);
+  if (u && ck.ff_session && !ck.ff_sso) setSsoCookie(req, res, ck.ff_session);
   /* 累计登录天数（新增：成就「论坛是我家」）：按北京时间自然日去重，满 7 天解锁 */
   if (u && u.status === 'approved') recordLoginDay(u);
   sendJSON(res, 200, {
@@ -695,10 +1259,51 @@ route('GET', /^\/api\/session$/, async (req, res) => {
     config: { motd: DB.config.motd || '' },
     /* unknown 组无主页角色（匿名/档案馆/广告位）：前端据此让「根本无法点击」 */
     noProfileIds: DB.users.filter(isNoProfileUser).map(x => x.id),
+    /* 全站玩家等级（头像渐暗机制用）：{ userId: lv }，缓存到下次 save() */
+    levelMap: allUserLevels(),
     /* 关注：带上「我关注了谁」的 id 列表，供主页按钮显示状态（新增：关注功能） */
     following: u ? (u.following || []).slice() : [],
     unread: u ? (DB.notifications || []).filter(n => n.targetId === u.id && n.ts > (u.lastNoticeRead || 0)).length : 0
   });
+});
+
+/* ---------- 子站 SSO：供 nginx auth_request 校验论坛登录态 ----------
+ * 已登入且过审 → 204 + X-Forum-User（网名 URL 编码），nginx 据此注入给跑团桌；
+ * 未登入/未过审 → 401，由 nginx 把请求退回论坛登录。
+ * 只返回网名，不含任何其他账号信息。
+ */
+route('GET', /^\/api\/sso\/whoami$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u || u.status !== 'approved') {
+    res.writeHead(401, { 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+  const name = encodeURIComponent(u.nickname || u.playerName || u.id);
+  /* 玩家名（角色卡 owner 用的就是这个）单独给一个头，跑团桌据此自动登录 */
+  const player = encodeURIComponent(u.playerName || '');
+  res.writeHead(204, {
+    'X-Forum-User': name,
+    'X-Forum-Player': player,
+    'Cache-Control': 'no-store'
+  });
+  res.end();
+});
+
+/* 内部成就通道：供同机子站（TRPG 跑团桌 8081）在服务端判定后通知论坛解锁。
+ * 只信任本机回环地址 + 共享密钥，且仅允许 dice_max 一条，避免外部伪造或越权。 */
+const INTERNAL_ACH_SECRET = process.env.FANTA_INTERNAL_SECRET || 'fanta-trpg-20261208';
+route('POST', /^\/api\/internal\/achievement$/, async (req, res) => {
+  const addr = String((req.socket && req.socket.remoteAddress) || '');
+  if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(addr)) throw httpError(403, 'forbidden');
+  const b = await readJSON(req).catch(() => ({}));
+  if (String(b.secret || '') !== INTERNAL_ACH_SECRET) throw httpError(403, 'forbidden');
+  const id = String(b.id || '');
+  if (id !== 'dice_max') throw httpError(400, 'achievement not allowed');
+  const player = String(b.player || '');
+  const u = (DB.users || []).find(x => x.status === 'approved' && String(x.playerName || '') === player);
+  if (!u) throw httpError(404, 'user not found');
+  unlockAchievement(u, id);
+  sendJSON(res, 200, { ok: true });
 });
 
 /* 成就定义（公开，供个人主页渲染成就墙） */
@@ -774,7 +1379,8 @@ route('POST', /^\/api\/register$/, async (req, res) => {
    只需要网名与头像；不生成卡面，免审核，并在聊天室广播一条系统消息。 */
 route('POST', /^\/api\/invade$/, async (req, res) => {
   const me = sessionUser(req);
-  if (!me || String(me.playerName || '').toLowerCase() !== 'unknown')
+  /* 统一口径：真 unknown 组 与 满级归入 unknown 的账号都算「诡异入侵」入侵者（新增） */
+  if (!me || effectiveFaction(me) !== 'unknown')
     throw httpError(403, '只有 unknown 组的入侵者才能创建此类角色。');
   const b = await readJSON(req);
   const nickname = requireText(b.nickname, 24, '网名');
@@ -800,7 +1406,7 @@ route('POST', /^\/api\/invade$/, async (req, res) => {
 route('POST', /^\/api\/login$/, async (req, res) => {
   const b = await readJSON(req);
   const nickname = requireText(b.nickname, 24, '角色名字');
-  const playerName = requireText(b.playerName, 24, '玩家名字');
+  const playerName = canonPlayer(requireText(b.playerName, 24, '玩家名字'));
   /* 登入名字同时接受「角色名」（设卡档案 realName）与「网名」（nickname），
    * 玩家名必须一致；角色名撞多个账号且没有网名精确匹配时引导改用网名。 */
   const key = nickname.toLowerCase();
@@ -820,6 +1426,7 @@ route('POST', /^\/api\/login$/, async (req, res) => {
   DB.sessions[token] = { userId: user.id };
   save();
   setCookie(res, 'ff_session', token, { maxAge: 60 * 60 * 24 * 30 });
+  setSsoCookie(req, res, token);
   sendJSON(res, 200, { ok: true, user: publicUser(user) });
 });
 
@@ -827,6 +1434,7 @@ route('POST', /^\/api\/logout$/, async (req, res) => {
   const token = cookies(req).ff_session;
   if (token) { delete DB.sessions[token]; save(); }
   clearCookie(res, 'ff_session');
+  clearSsoCookie(req, res);
   sendJSON(res, 200, { ok: true });
 });
 
@@ -858,6 +1466,7 @@ route('POST', /^\/api\/switch-account$/, async (req, res) => {
   DB.sessions[token] = { userId: target.id };
   save();
   setCookie(res, 'ff_session', token, { maxAge: 60 * 60 * 24 * 30 });
+  setSsoCookie(req, res, token);
   sendJSON(res, 200, { ok: true, user: publicUser(target) });
 });
 
@@ -1177,6 +1786,71 @@ route('POST', /^\/api\/messages$/, async (req, res) => {
   sendJSON(res, 200, msg);
 });
 
+/* ---------- 摇人：求穷奇在 QQ 群里喊人上论坛聊天（每人 5 分钟一次） ----------
+ * 穷奇走 Milky 协议，REST 网关在 127.0.0.1:33139/api（Bearer token）。
+ * 群 1136620160 = 「怪啖论坛-公共聊天室」。 */
+const SHAKE_CD_MS = 5 * 60 * 1000;
+const SHAKE_GROUP_ID = 1136620160;
+const MILKY_API = process.env.MILKY_API || 'http://127.0.0.1:33139/api';
+const MILKY_TOKEN = process.env.MILKY_TOKEN || '9c9dd24e-80c8-4012-9752-9ab2c2ab6d98';
+const shakeLast = new Map(); /* userId -> 上次摇人时间戳（内存即可，重启最多多摇一次） */
+
+function milkySendGroup(groupId, text) {
+  return new Promise((resolve, reject) => {
+    const payload = Buffer.from(JSON.stringify({
+      group_id: groupId,
+      message: [{ type: 'text', data: { text } }],
+    }));
+    const r = http.request(MILKY_API + '/send_group_message', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': payload.length,
+        Authorization: 'Bearer ' + MILKY_TOKEN,
+      },
+      timeout: 8000,
+    }, (resp) => {
+      let raw = '';
+      resp.on('data', (c) => { raw += c; });
+      resp.on('end', () => {
+        if (resp.statusCode >= 200 && resp.statusCode < 300) resolve(raw);
+        else reject(new Error('群消息发送失败（HTTP ' + resp.statusCode + '）'));
+      });
+    });
+    r.on('timeout', () => r.destroy(new Error('群消息发送超时')));
+    r.on('error', reject);
+    r.write(payload);
+    r.end();
+  });
+}
+
+function shakeRemainSec(u) {
+  if (!u) return 0;
+  const last = shakeLast.get(u.id) || 0;
+  return Math.max(0, Math.ceil((SHAKE_CD_MS - (Date.now() - last)) / 1000));
+}
+
+/* 查询当前用户还要等多久才能再摇（页面刷新后恢复倒计时） */
+route('GET', /^\/api\/chat\/shake$/, async (req, res) => {
+  sendJSON(res, 200, { retryAfter: shakeRemainSec(sessionUser(req)) });
+});
+
+route('POST', /^\/api\/chat\/shake$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核中，通过审核后才能摇人。');
+  const remain = shakeRemainSec(u);
+  if (remain > 0) throw httpError(429, '摇人太频繁啦，' + remain + ' 秒后再试。');
+  const who = String(u.nickname || u.playerName || '有人').slice(0, 16);
+  try {
+    await milkySendGroup(SHAKE_GROUP_ID, '[' + who + ']邀请您上论坛冲浪聊天');
+  } catch (err) {
+    throw httpError(502, '摇人失败：' + (err && err.message ? err.message : '联系不上穷奇'));
+  }
+  shakeLast.set(u.id, Date.now());
+  sendJSON(res, 200, { ok: true, retryAfter: Math.floor(SHAKE_CD_MS / 1000) });
+});
+
 /* 当前在线人数（聊天室展示用） */
 route('GET', /^\/api\/online$/, async (req, res) => {
   sendJSON(res, 200, onlineSnapshot());
@@ -1200,20 +1874,36 @@ route('POST', /^\/api\/emoji-groups$/, async (req, res) => {
   sendJSON(res, 200, { ok: true, snapshot: emojiSnapshot() });
 });
 
+/* 改分组名 */
+route('PATCH', /^\/api\/emoji-groups\/(\d+)$/, async (req, res, m) => {
+  emojiEditor(req);
+  const id = Number(m[1]);
+  const g = DB.emojiGroups.find(x => x.id === id);
+  if (!g) throw httpError(404, '分组不存在。');
+  const b = await readJSON(req);
+  const name = requireText(b.name, 12, '分组名称');
+  if (DB.emojiGroups.some(x => x.id !== id && x.name === name)) throw httpError(409, '已有同名分组。');
+  g.name = name;
+  await save();
+  broadcast('emojis', emojiSnapshot());
+  sendJSON(res, 200, { ok: true, snapshot: emojiSnapshot() });
+});
+
 route('DELETE', /^\/api\/emoji-groups\/(\d+)$/, async (req, res, m) => {
   emojiEditor(req);
   const id = Number(m[1]);
   const gi = DB.emojiGroups.findIndex(g => g.id === id);
   if (gi < 0) throw httpError(404, '分组不存在。');
   if (DB.emojiGroups.length <= 1) throw httpError(400, '至少保留一个分组。');
-  /* 删分组连带删掉组内表情（文件一并清掉），前端会先二次确认 */
-  const doomed = DB.emojis.filter(e => e.groupId === id);
-  DB.emojis = DB.emojis.filter(e => e.groupId !== id);
+  const defaultGroup = DB.emojiGroups[0];
+  if (defaultGroup.id === id) throw httpError(400, '默认分组不能删除。');
+  /* 删分组不删表情：组内表情整体迁到默认组，图片文件原样保留 */
+  const moved = DB.emojis.filter(e => e.groupId === id);
+  for (const e of moved) e.groupId = defaultGroup.id;
   DB.emojiGroups.splice(gi, 1);
   await save();
-  for (const e of doomed) await removeEmojiFile(e.file);
   broadcast('emojis', emojiSnapshot());
-  sendJSON(res, 200, { ok: true, removed: doomed.length, snapshot: emojiSnapshot() });
+  sendJSON(res, 200, { ok: true, moved: moved.length, snapshot: emojiSnapshot() });
 });
 
 route('POST', /^\/api\/emojis$/, async (req, res) => {
@@ -1244,6 +1934,24 @@ route('POST', /^\/api\/emojis$/, async (req, res) => {
   sendJSON(res, 200, { ok: true, emoji: { id, groupId: gid, name: emoji.name, url: file }, snapshot: emojiSnapshot() });
 });
 
+/* 改表情名 / 换分组 */
+route('PATCH', /^\/api\/emojis\/(\d+)$/, async (req, res, m) => {
+  emojiEditor(req);
+  const id = Number(m[1]);
+  const e = DB.emojis.find(x => x.id === id);
+  if (!e) throw httpError(404, '表情不存在。');
+  const b = await readJSON(req);
+  if (b.name !== undefined) e.name = requireText(b.name, 16, '表情名称');
+  if (b.groupId !== undefined) {
+    const gid = Number(b.groupId);
+    if (!DB.emojiGroups.some(g => g.id === gid)) throw httpError(400, '分组不存在。');
+    e.groupId = gid;
+  }
+  await save();
+  broadcast('emojis', emojiSnapshot());
+  sendJSON(res, 200, { ok: true, snapshot: emojiSnapshot() });
+});
+
 route('DELETE', /^\/api\/emojis\/(\d+)$/, async (req, res, m) => {
   emojiEditor(req);
   const id = Number(m[1]);
@@ -1254,6 +1962,292 @@ route('DELETE', /^\/api\/emojis\/(\d+)$/, async (req, res, m) => {
   await removeEmojiFile(gone.file);
   broadcast('emojis', emojiSnapshot());
   sendJSON(res, 200, { ok: true, snapshot: emojiSnapshot() });
+});
+
+/* ---------- 涂鸦墙（5 张固定画布，不是图层；全站共用，已过审账号都能画） ----------
+ * 每张 3840×2160（4K），按 cv=0..4 区分；每条笔画都带 cv，前端只画当前那张。
+ * 服务端不裁剪、不合成位图。每一笔记着是谁画的（u）和属于哪一次落笔（g），
+ * 于是 Ctrl+Z 只撤自己那一次落笔。颜色放开：任意 #rrggbb。 */
+const BOARD_N = 5;
+const BOARD_W = 3840, BOARD_H = 2160;
+const BOARD_PAD = 64;             // 允许笔尖溢出画布边缘一点点，别把贴边的笔画砍掉
+const CANVAS_LIMIT = 200000;      // 仅作请求体兜底夹紧
+function canvasBoard(v) {
+  const n = Math.round(Number(v) || 0);
+  if (!Number.isInteger(n) || n < 0 || n >= BOARD_N) throw httpError(400, '画布编号不对。');
+  return n;
+}
+function canvasClampX(x) { return Math.max(-BOARD_PAD, Math.min(BOARD_W + BOARD_PAD, Math.round(x))); }
+function canvasClampY(y) { return Math.max(-BOARD_PAD, Math.min(BOARD_H + BOARD_PAD, Math.round(y))); }
+const CANVAS_MAX_PTS = 400;       // 单次提交的点数上限
+const CANVAS_MAX_W = 1024;        // 线宽 / 笔刷直径上限（PS 笔刷里有几百 px 的大笔）
+const CANVAS_G_MAX = 40;          // 落笔标记长度上限
+const CANVAS_MAX_SEL_PTS = 3000;  // 选区裁剪多边形的总点数上限
+const CANVAS_MAX_SEL_POLYS = 64;  // 选区裁剪多边形的个数上限
+const CANVAS_FILE = path.join(DATA, 'canvas.json');
+const CANVAS_COLOR_RE = /^#[0-9a-f]{6}$/;
+const CANVAS_DIR = 'canvas';                  // 油漆桶填充位图存放目录（files/canvas）
+const CANVAS_MAX_PATCH = 4096;                // 一次填充 / 自由变换最多 4096×4096（够覆盖整张 4K 画布）
+const CANVAS_MAX_PATCH_BYTES = 32 * 1024 * 1024;
+
+/* 笔画独立成文件：画得再多也不会把主库 db.json 拖慢 */
+const CANVAS = { seq: 0, strokes: [] };
+
+/* 返回 true 表示主库里有旧字段要清掉 */
+function loadCanvas() {
+  try {
+    if (fs.existsSync(CANVAS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CANVAS_FILE, 'utf8'));
+      if (raw && Array.isArray(raw.strokes)) {
+        CANVAS.strokes = raw.strokes;
+        CANVAS.seq = Math.max(
+          Number(raw.seq) || 0,
+          raw.strokes.reduce((mx, s) => Math.max(mx, Number(s.seq) || 0), 0)
+        );
+      }
+    }
+  } catch (err) {
+    console.error('[canvas] 读取失败，按空墙启动:', err.message);
+  }
+  let dirty = false;
+  for (const k of ['canvasStrokes', 'canvasSnapshot', 'canvasSeq']) {
+    if (k in DB) { delete DB[k]; dirty = true; }
+  }
+  return dirty;
+}
+
+let canvasSaveTimer = null;
+let canvasSaveQueue = Promise.resolve();
+function saveCanvasNow() {
+  canvasSaveQueue = canvasSaveQueue.then(async () => {
+    const tmp = CANVAS_FILE + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(CANVAS), 'utf8');
+    await fsp.rename(tmp, CANVAS_FILE);
+  }).catch(err => console.error('[canvas] 保存失败:', err.message));
+  return canvasSaveQueue;
+}
+/* 笔画提交很频繁，写盘压成 5 秒最多一次 */
+function saveCanvasSoon() {
+  if (canvasSaveTimer) return;
+  canvasSaveTimer = setTimeout(() => { canvasSaveTimer = null; saveCanvasNow(); }, 5000);
+  if (canvasSaveTimer.unref) canvasSaveTimer.unref();
+}
+/* 进程被 pm2 重启前，把还没落盘的笔画同步写下去 */
+function flushCanvasSync() {
+  try {
+    fs.writeFileSync(CANVAS_FILE + '.tmp', JSON.stringify(CANVAS));
+    fs.renameSync(CANVAS_FILE + '.tmp', CANVAS_FILE);
+  } catch (err) { console.error('[canvas] 退出前保存失败:', err.message); }
+}
+process.on('SIGINT', () => { flushCanvasSync(); process.exit(0); });
+process.on('SIGTERM', () => { flushCanvasSync(); process.exit(0); });
+
+function canvasEditor(req) {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能在涂鸦墙上画画。');
+  return u;
+}
+/* 读 PNG 头拿宽高（IHDR） */
+function pngSize(buf) {
+  if (!buf || buf.length < 24 || buf.toString('ascii', 1, 4) !== 'PNG') return null;
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+}
+async function saveCanvasFile(buf, ext) {
+  const dir = path.join(FILES, CANVAS_DIR);
+  await fsp.mkdir(dir, { recursive: true });
+  const name = 'fill-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex') + '.' + ext;
+  await fsp.writeFile(path.join(dir, name), buf);
+  return '/files/' + CANVAS_DIR + '/' + name;
+}
+
+function canvasColor(v) {
+  const c = String(v == null ? '' : v).trim().toLowerCase();
+  if (!CANVAS_COLOR_RE.test(c)) throw httpError(400, '颜色格式不对。');
+  return c;
+}
+
+/* 选区裁剪：笔画只落在这些多边形里面（选区内作画用）。
+   点数有上限，免得有人塞爆；坐标同样夹在安全边界内。 */
+function canvasPolys(v) {
+  if (!Array.isArray(v)) return null;
+  const out = [];
+  let total = 0;
+  for (const poly of v) {
+    if (!Array.isArray(poly) || poly.length < 3) continue;
+    const pts = [];
+    for (const p of poly) {
+      if (!Array.isArray(p)) continue;
+      const x = Math.round(Number(p[0])), y = Math.round(Number(p[1]));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      pts.push([
+        Math.max(-CANVAS_LIMIT, Math.min(CANVAS_LIMIT, x)),
+        Math.max(-CANVAS_LIMIT, Math.min(CANVAS_LIMIT, y))
+      ]);
+      if (++total > CANVAS_MAX_SEL_PTS) throw httpError(400, '选区太复杂了。');
+    }
+    if (pts.length >= 3) out.push(pts);
+    if (out.length > CANVAS_MAX_SEL_POLYS) throw httpError(400, '选区太复杂了。');
+  }
+  return out.length ? out : null;
+}
+
+/* ---------- 涂鸦墙接口 ---------- */
+/* 整墙读取；带 ?since=序号 时只回之后的笔画（断线重连补增量用） */
+route('GET', /^\/api\/canvas$/, async (req, res, m, url) => {
+  const since = Number(url.searchParams.get('since')) || 0;
+  const cvRaw = url.searchParams.get('cv');
+  const cv = cvRaw == null ? null : canvasBoard(cvRaw);
+  const u = sessionUser(req);
+  sendJSON(res, 200, {
+    boards: BOARD_N, boardW: BOARD_W, boardH: BOARD_H,
+    limit: CANVAS_LIMIT,
+    maxW: CANVAS_MAX_W,
+    seq: CANVAS.seq,
+    strokes: CANVAS.strokes.filter(s => !s.d && s.seq > since && (cv == null || (s.cv || 0) === cv)),
+    canEdit: !!(u && u.status === 'approved'),
+    me: u ? u.id : null
+  });
+});
+
+/* 提交一批笔画：颜色、粗细、是否橡皮都由前端给，服务端只做校验与夹紧 */
+route('POST', /^\/api\/canvas\/stroke$/, async (req, res) => {
+  const u = canvasEditor(req);
+  const b = await readJSON(req);
+  const g = String(b.g || '').slice(0, CANVAS_G_MAX);
+  if (!g) throw httpError(400, '缺少落笔标记。');
+  const cv = canvasBoard(b.cv);
+  const c = canvasColor(b.c);
+  const w = Math.max(1, Math.min(CANVAS_MAX_W, Math.round(Number(b.w) || 6)));
+  /* 笔刷类型（钢笔/铅笔/马克笔/水彩/喷枪/蜡笔）、浓度、硬度：都只是参数，画法由前端负责 */
+  const brush = String(b.b || 'pen').replace(/[^a-z0-9]/gi, '').slice(0, 16) || 'pen';
+  const o = Math.max(0.05, Math.min(1, Number(b.o) || 1));
+  const hard = Math.max(0, Math.min(1, b.h == null ? 1 : (Number(b.h) || 0)));
+  const pts = Array.isArray(b.pts) ? b.pts : [];
+  if (!pts.length || pts.length > CANVAS_MAX_PTS) throw httpError(400, '这一批的点数不对。');
+  const out = [];
+  for (const p of pts) {
+    if (!Array.isArray(p)) continue;
+    const x = Math.round(Number(p[0])), y = Math.round(Number(p[1]));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    out.push([canvasClampX(x), canvasClampY(y)]);
+  }
+  if (!out.length) throw httpError(400, '这一批笔画是空的。');
+  /* k：这一批开始时笔已经走过的长度。印章式笔刷（PS 笔刷）靠它保证所有人重放出来的印章位置一致 */
+  const k = Math.max(0, Math.min(1e9, Number(b.k) || 0));
+  /* s：选区裁剪多边形。一次落笔只在第一批带上，之后的批次自动继承，省得每批都传一遍 */
+  let clip = canvasPolys(b.s);
+  if (!clip && b.s === undefined) {
+    for (let i = CANVAS.strokes.length - 1, n = 0; i >= 0 && n < 200; i--, n++) {
+      const prev = CANVAS.strokes[i];
+      if (prev.g === g && prev.s) { clip = prev.s; break; }
+    }
+  }
+  const stroke = { seq: ++CANVAS.seq, cv, g, u: u.id, c, w, b: brush, o: o, h: hard, p: out };
+  if (k) stroke.k = k;
+  if (b.e) stroke.e = 1;
+  if (clip) stroke.s = clip;
+  CANVAS.strokes.push(stroke);
+  saveCanvasSoon();
+  broadcast('canvas', stroke);
+  sendJSON(res, 200, { ok: true, seq: stroke.seq, g });
+});
+
+/* 油漆桶填充：客户端把填好的那一块位图交回来（只含被填的像素，其余透明），
+ * 服务端存成文件并当成一条记录进笔画表，于是它同样能撤回、能重做、能被所有人同步看到。 */
+route('POST', /^\/api\/canvas\/patch$/, async (req, res) => {
+  const u = canvasEditor(req);
+  const b = await readJSON(req);
+  const g = String(b.g || '').slice(0, CANVAS_G_MAX);
+  if (!g) throw httpError(400, '缺少落笔标记。');
+  const cv = canvasBoard(b.cv);
+  /* 自由变换「抬起」后把原位置清空：按多边形清，选区外面的一点不动 */
+  if (b.t === 'c') {
+    const s = canvasPolys(b.s);
+    if (!s) throw httpError(400, '清空范围不对。');
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const poly of s) {
+      for (const p of poly) {
+        if (p[0] < x0) x0 = p[0];
+        if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1];
+        if (p[1] > y1) y1 = p[1];
+      }
+    }
+    const rec = { seq: ++CANVAS.seq, cv, g, u: u.id, t: 'c', s, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    CANVAS.strokes.push(rec);
+    saveCanvasSoon();
+    broadcast('canvas', rec);
+    sendJSON(res, 200, { ok: true, seq: rec.seq, g });
+    return;
+  }
+  const x = Math.round(Number(b.x)), y = Math.round(Number(b.y));
+  const w = Math.round(Number(b.w)), h = Math.round(Number(b.h));
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !(w > 0) || !(h > 0)) {
+    throw httpError(400, '填充范围不对。');
+  }
+  if (w > CANVAS_MAX_PATCH || h > CANVAS_MAX_PATCH) {
+    throw httpError(400, '一次最多填 ' + CANVAS_MAX_PATCH + '×' + CANVAS_MAX_PATCH + '。');
+  }
+  if (String(b.dataUrl || '').length > CANVAS_MAX_PATCH_BYTES * 1.4) throw httpError(400, '填充图太大。');
+  const { buf, ext } = await decodeUpload(b.dataUrl);
+  if (buf.length > CANVAS_MAX_PATCH_BYTES) throw httpError(400, '填充图太大。');
+  const size = ext === 'webp' ? webpSize(buf) : pngSize(buf);
+  if (!size || size.w !== w || size.h !== h) throw httpError(400, '填充图尺寸和声明的不一致。');
+  const url = await saveCanvasFile(buf, ext);
+  const rec = { seq: ++CANVAS.seq, cv, g, u: u.id, t: 'i', x, y, w, h, f: url };
+  CANVAS.strokes.push(rec);
+  saveCanvasSoon();
+  broadcast('canvas', rec);
+  sendJSON(res, 200, { ok: true, seq: rec.seq, g, f: url });
+});
+
+/* 远端光标：只广播不落盘，让别人看到你在哪、用的什么颜色（茶绘那种「看见对方在画」的体验） */
+route('POST', /^\/api\/canvas\/cursor$/, async (req, res) => {
+  const u = canvasEditor(req);
+  const b = await readJSON(req);
+  const x = Math.round(Number(b.x)), y = Math.round(Number(b.y));
+  broadcast('canvasCursor', {
+    cv: canvasBoard(b.cv),
+    u: u.id,
+    n: String(u.nickname || '').slice(0, 24),
+    a: u.banned ? BANNED_AVATAR : (u.avatar || null),
+    x: Number.isFinite(x) ? x : 0,
+    y: Number.isFinite(y) ? y : 0,
+    c: String(b.c || '#000000').slice(0, 9),
+    w: Math.max(1, Math.min(CANVAS_MAX_W, Math.round(Number(b.w) || 6))),
+    off: !!b.off
+  });
+  sendJSON(res, 200, { ok: true });
+});
+
+/* 撤回：只撤自己那一次落笔（服务端真的删掉并广播，所有人同步看到） */
+route('POST', /^\/api\/canvas\/undo$/, async (req, res) => {
+  const u = canvasEditor(req);
+  const b = await readJSON(req);
+  const g = String(b.g || '');
+  const cv = canvasBoard(b.cv);
+  const mine = CANVAS.strokes.filter(s => s.g === g && s.u === u.id && (s.cv || 0) === cv && !s.d);
+  if (!mine.length) throw httpError(404, '这一笔已经不在墙上了。');
+  for (const s of mine) s.d = 1;
+  saveCanvasSoon();
+  const seqs = mine.map(s => s.seq);
+  broadcast('canvasUndo', { g, u: u.id, seqs });
+  sendJSON(res, 200, { ok: true, g, seqs });
+});
+
+/* 重做：把刚撤回的那一次落笔放回墙上 */
+route('POST', /^\/api\/canvas\/redo$/, async (req, res) => {
+  const u = canvasEditor(req);
+  const b = await readJSON(req);
+  const g = String(b.g || '');
+  const cv = canvasBoard(b.cv);
+  const mine = CANVAS.strokes.filter(s => s.g === g && s.u === u.id && (s.cv || 0) === cv && s.d);
+  if (!mine.length) throw httpError(404, '这一笔撤不回来了。');
+  for (const s of mine) delete s.d;
+  saveCanvasSoon();
+  broadcast('canvasRedo', { g, u: u.id, strokes: mine });
+  sendJSON(res, 200, { ok: true, g, strokes: mine });
 });
 
 route('GET', /^\/api\/events$/, async (req, res) => {
@@ -1627,14 +2621,316 @@ const forum = installForum({
 /* ---------- 调查委托（重要委托 / 普通委托 + 异轨投票） ---------- */
 const quests = installQuests({
   DB, save, route, broadcast, sessionUser, isAdmin,
-  httpError, sendJSON, readJSON, text, requireText, uid, saveImage
+  httpError, sendJSON, readJSON, text, requireText, uid, saveImage, verUrl,
+  mentionMeta: forum.mentionMeta,
+  unlockAchievement,
+  removeFile: async url => {
+    const rel = fileRel(url);
+    if (!rel) return;
+    try { await fsp.unlink(path.join(FILES, rel)); } catch {}
+  },
+  bodyLimit: QUEST_BODY_LIMIT
 });
+
+/* ---------- 工具4「缺德地图」数据接口（页面 site/map.html） ---------- */
+const mapTool = installMap({ route, sendJSON, httpError, DATA, path, fs });
 
 /* ---------- root 服务器监控（独立于 admin，页面 site/root.html） ---------- */
 const rootMon = installRoot({
   DB, save, route, cookies, setCookie, clearCookie,
   httpError, sendJSON, readJSON, hashPass,
   DATA, SITE, path, fs, fsp, os, crypto, execFile, sseClients
+});
+
+/* ---------- GR4VES 音像店（页面 /music，上传/删除/流式播放，见 server-music.js） ---------- */
+const musicStore = installMusic({
+  DB, route, sessionUser, isAdmin,
+  httpError, sendJSON, readJSON,
+  DATA, SITE, path, fs, fsp,
+});
+
+/* ---------- 大体积单文件应用（/apps/） ----------
+ * 这些是自包含的单页应用（几十 MB，字体图片全内嵌），与普通站点资源不同：
+ *  - 版本固定 → 允许长期强缓存（链接带 ?v= 版本号）
+ *  - 同目录预生成 .html.gz → 客户端支持时直接发压缩包，避免每次现压
+ *  - 不做 ETag 注入/埋点，直接流式输出
+ */
+async function serveAppFile(req, res, filePath) {
+  let stat;
+  try { stat = await fsp.stat(filePath); } catch { return notFoundPage(req, res); }
+  if (stat.isDirectory()) return notFound(res);
+  const ext = path.extname(filePath).toLowerCase();
+  const gzPath = filePath + '.gz';
+  const gzOk = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  let useGz = false, gzStat = null;
+  if (gzOk) {
+    try { const s = await fsp.stat(gzPath); if (s.isFile()) { gzStat = s; useGz = true; } } catch { /* 没有预压缩包就用原文件 */ }
+  }
+  const size = useGz ? gzStat.size : stat.size;
+  const mtime = Math.floor((useGz ? gzStat : stat).mtimeMs);
+  const etag = '"' + size.toString(36) + '-' + mtime.toString(36) + '"';
+  const headers = {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'ETag': etag
+  };
+  if (useGz) headers['Content-Encoding'] = 'gzip';
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  headers['Content-Length'] = size;
+  res.writeHead(200, headers);
+  fs.createReadStream(useGz ? gzPath : filePath).pipe(res);
+}
+
+/* ---------- 圣诞贺卡 ----------
+ * 独立存一份 xmas.json，不动 db.json。每张贺卡 = 一段话 + 至多一张图。
+ * 规则：只能给「我关注的人」寄；贺卡只有圣诞节当天（北京时间 12 月 25 日）才能拆开；
+ * 图片不走公开的 /files/，而是走下面的鉴权路由——只有收件人本人且到了圣诞节才吐字节，
+ * 免得有人提前扒 URL 偷看。 */
+const XMAS = { cards: [] };
+const XMAS_FILE = path.join(DATA, 'xmas.json');
+const XMAS_IMG_DIR = path.join(FILES, 'xmas');
+const XMAS_TEXT_MAX = 300;                 // 贺卡文字上限
+const XMAS_IMG_MAX = 8 * 1024 * 1024;      // 单张贺卡图片上限 8MB（前端会先压缩）
+let xmasLoadP = null, xmasQueue = Promise.resolve();
+function loadXmas() {
+  if (!xmasLoadP) {
+    xmasLoadP = (async () => {
+      try {
+        const j = JSON.parse(await fsp.readFile(XMAS_FILE, 'utf8'));
+        XMAS.cards = Array.isArray(j.cards) ? j.cards : [];
+      } catch { XMAS.cards = []; }
+    })();
+  }
+  return xmasLoadP;
+}
+function saveXmas() {
+  xmasQueue = xmasQueue.then(async () => {
+    const tmp = XMAS_FILE + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(XMAS), 'utf8');
+    await fsp.rename(tmp, XMAS_FILE);
+  }).catch(err => console.error('[xmas] 保存失败:', err.message));
+  return xmasQueue;
+}
+/* 圣诞节判定一律按北京时间（UTC+8），不依赖服务器时区。
+ * 测试用：设 FANTA_XMAS_NOW（毫秒时间戳）可伪造「现在」，生产不设即真实时间。 */
+function xmasClock() {
+  const now = process.env.FANTA_XMAS_NOW ? Number(process.env.FANTA_XMAS_NOW) : Date.now();
+  const bj = new Date(now + 8 * 3600 * 1000);
+  const y = bj.getUTCFullYear(), m = bj.getUTCMonth() + 1, d = bj.getUTCDate();
+  const canOpen = (m === 12 && d === 25);
+  const dayStart = Date.UTC(y, 11, 25) - 8 * 3600 * 1000;          // 今年 12/25 00:00（北京时间）
+  const next = now > dayStart + 24 * 3600 * 1000
+    ? Date.UTC(y + 1, 11, 25) - 8 * 3600 * 1000
+    : dayStart;
+  const p2 = n => String(n).padStart(2, '0');
+  return {
+    now, canOpen,
+    date: y + '-' + p2(m) + '-' + p2(d),
+    msToXmas: Math.max(0, next - now),
+    xmasYear: new Date(next + 8 * 3600 * 1000).getUTCFullYear()
+  };
+}
+function xmasUser(req) {
+  const u = sessionUser(req);
+  if (!u || u.status !== 'approved') throw httpError(403, '请先登入已过审账号。');
+  return u;
+}
+function xmasAvatar(u) { return u ? (u.banned ? BANNED_AVATAR : (u.avatar || null)) : null; }
+function xmasCount(toId) { let n = 0; for (const c of XMAS.cards) if (c.to === toId) n++; return n; }
+function xmasCardImagePath(c) { return path.join(XMAS_IMG_DIR, c.id + '.' + c.img); }
+
+/* 我关注的人 + 每个人收到了多少张 */
+route('GET', /^\/api\/xmas\/overview$/, async (req, res) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const following = (me.following || [])
+    .map(id => DB.users.find(x => x.id === id))
+    .filter(u => u && u.status === 'approved' && !u.banned && !isNoProfileUser(u))
+    .map(u => ({ id: u.id, nickname: u.nickname, avatar: xmasAvatar(u), count: xmasCount(u.id) }));
+  sendJSON(res, 200, {
+    clock: xmasClock(),
+    following,
+    mine: xmasCount(me.id),
+    me: { id: me.id, nickname: me.nickname, avatar: xmasAvatar(me) }
+  });
+});
+
+/* 点进某个人：收到多少张贺卡。圣诞前谁都看不到内容；圣诞当天也只有本人能拿到信封列表。 */
+route('GET', /^\/api\/xmas\/person$/, async (req, res, m, url) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const id = String(url.searchParams.get('to') || '');
+  const t = DB.users.find(x => x.id === id && x.status === 'approved' && !x.banned);
+  if (!t) throw httpError(404, '没有这个人。');
+  const clock = xmasClock();
+  const isMe = t.id === me.id;
+  const cards = XMAS.cards.filter(c => c.to === t.id);
+  const list = (isMe && clock.canOpen)
+    ? cards.map(c => {
+        const from = DB.users.find(x => x.id === c.from);
+        return { id: c.id, fromName: c.fromName, fromAvatar: xmasAvatar(from), hasImg: !!c.img, opened: !!c.openedAt, ts: c.ts };
+      })
+    : [];
+  sendJSON(res, 200, {
+    clock,
+    person: { id: t.id, nickname: t.nickname, avatar: xmasAvatar(t) },
+    count: cards.length,
+    isMe,
+    canWrite: !isMe && (me.following || []).includes(t.id),
+    cards: list
+  });
+});
+
+/* 寄一张贺卡：文字 + 至多一张图 */
+route('POST', /^\/api\/xmas\/send$/, async (req, res) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const b = await readJSON(req, 24 * 1024 * 1024);
+  const t = DB.users.find(x => x.id === String(b.to || '') && x.status === 'approved' && !x.banned);
+  if (!t) throw httpError(404, '没有这个人。');
+  if (t.id === me.id) throw httpError(400, '不能给自己寄贺卡。');
+  if (!(me.following || []).includes(t.id)) throw httpError(403, '只能给你关注的人寄贺卡。');
+  const body = text(b.text, XMAS_TEXT_MAX, '贺卡内容');
+  const hasImg = !!b.image;
+  if (!body && !hasImg) throw httpError(400, '写点话，或者贴一张图吧。');
+  const card = {
+    id: uid(), to: t.id, from: me.id, fromName: me.nickname,
+    text: body, img: null, ts: Date.now(), openedAt: null
+  };
+  if (hasImg) {
+    const { buf, ext } = await decodeUpload(b.image);
+    if (buf.length > XMAS_IMG_MAX) throw httpError(400, '图片太大（最多 8 MB）。');
+    await fsp.mkdir(XMAS_IMG_DIR, { recursive: true });
+    card.img = ext;
+    await fsp.writeFile(xmasCardImagePath(card), buf);
+  }
+  XMAS.cards.push(card);
+  await saveXmas();
+  sendJSON(res, 200, { ok: true, id: card.id, count: xmasCount(t.id) });
+});
+
+/* 拆开一张：必须是收件人本人 + 必须是圣诞节当天 */
+route('POST', /^\/api\/xmas\/open$/, async (req, res) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const b = await readJSON(req);
+  const card = XMAS.cards.find(c => c.id === String(b.id || ''));
+  if (!card || card.to !== me.id) throw httpError(404, '这张贺卡不是寄给你的。');
+  if (!xmasClock().canOpen) throw httpError(403, '贺卡要等到圣诞节当天才能拆。');
+  if (!card.openedAt) { card.openedAt = Date.now(); await saveXmas(); }
+  const from = DB.users.find(x => x.id === card.from);
+  sendJSON(res, 200, {
+    id: card.id, text: card.text, hasImg: !!card.img,
+    imgUrl: card.img ? '/api/xmas/img/' + card.id : null,
+    fromName: card.fromName, fromAvatar: xmasAvatar(from), ts: card.ts
+  });
+});
+
+/* 贺卡图片：收件人本人 + 圣诞节当天才返回字节，no-store 免得被公共缓存留痕 */
+route('GET', /^\/api\/xmas\/img\/([a-z0-9]+)$/, async (req, res, m) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const card = XMAS.cards.find(c => c.id === m[1]);
+  if (!card || card.to !== me.id || !card.img) throw httpError(404, '没有这张图。');
+  if (!xmasClock().canOpen) throw httpError(403, '贺卡要等到圣诞节当天才能拆。');
+  let buf;
+  try { buf = await fsp.readFile(xmasCardImagePath(card)); } catch { throw httpError(404, '图片不见了。'); }
+  const ct = card.img === 'jpg' ? 'image/jpeg' : 'image/' + card.img;
+  res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'no-store, private', 'Content-Length': buf.length });
+  res.end(buf);
+});
+
+/* ---------- 照片墙 ----------
+ * 独立存一份 photos.json，不动 db.json。一条记录 = 一张照片。
+ * 只做「贴上去」和「看」：没有点赞、没有评论、也没有删除——贴上去就一直在。
+ * 看图不需要登入（和看帖、看涂鸦墙一致），贴照片要过审账号。
+ * 图片落在 FILES/photos，走公开的 /files/，所以这里没有任何保密需求。 */
+const WALL = { seq: 0, photos: [] };
+const WALL_FILE = path.join(DATA, 'photos.json');
+const WALL_DIR = 'photos';
+const WALL_IMG_MAX = 12 * 1024 * 1024;       // 单张上限 12MB（前端会先压到最长边 1600）
+const WALL_PAGE = 60;                         // 一次最多拉多少张
+let wallLoadP = null, wallQueue = Promise.resolve();
+function loadWall() {
+  if (!wallLoadP) {
+    wallLoadP = (async () => {
+      try {
+        const j = JSON.parse(await fsp.readFile(WALL_FILE, 'utf8'));
+        WALL.seq = Number(j.seq) || 0;
+        WALL.photos = Array.isArray(j.photos) ? j.photos : [];
+      } catch { WALL.seq = 0; WALL.photos = []; }
+    })();
+  }
+  return wallLoadP;
+}
+function saveWall() {
+  wallQueue = wallQueue.then(async () => {
+    const tmp = WALL_FILE + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(WALL), 'utf8');
+    await fsp.rename(tmp, WALL_FILE);
+  }).catch(err => console.error('[wall] 保存失败:', err.message));
+  return wallQueue;
+}
+function wallUser(req) {
+  const u = sessionUser(req);
+  if (!u || u.status !== 'approved') throw httpError(403, '请先登入已过审账号。');
+  return u;
+}
+/* 对外的一条照片：只带展示要用的字段，图片走 /files/ 公开路径 */
+function wallPhoto(p) {
+  const u = DB.users.find(x => x.id === p.uploader);
+  const gone = !u || u.banned;
+  return {
+    n: p.n, id: p.id,
+    url: '/files/' + WALL_DIR + '/' + p.id + '.' + p.ext,
+    w: p.w, h: p.h, ts: p.ts,
+    by: gone ? (p.uploaderName || '查无此人') : u.nickname,
+    byId: gone ? null : u.id
+  };
+}
+
+/* 照片墙列表：最新的在前；before = 上一页最后一张的 n，用来做「再往上翻」 */
+route('GET', /^\/api\/photos$/, async (req, res, m, url) => {
+  await loadWall();
+  const before = Number(url.searchParams.get('before')) || 0;
+  const limit = Math.min(WALL_PAGE, Math.max(1, Number(url.searchParams.get('limit')) || WALL_PAGE));
+  const all = WALL.photos;
+  const pool = before ? all.filter(p => p.n < before) : all;
+  const list = pool.slice(Math.max(0, pool.length - limit)).reverse();
+  const u = sessionUser(req);
+  sendJSON(res, 200, {
+    total: all.length,
+    photos: list.map(wallPhoto),
+    canUpload: !!(u && u.status === 'approved'),
+    me: u && u.status === 'approved' ? { id: u.id, nickname: u.nickname } : null
+  });
+});
+
+/* 贴一张照片：前端已经把图压好，这里只校验、落盘、记账 */
+route('POST', /^\/api\/photos$/, async (req, res) => {
+  const me = wallUser(req);
+  await loadWall();
+  const b = await readJSON(req, 24 * 1024 * 1024);
+  if (!b.image) throw httpError(400, '没有照片。');
+  const { buf, ext } = await decodeUpload(b.image);
+  if (buf.length > WALL_IMG_MAX) throw httpError(400, '照片太大（最多 12 MB）。');
+  const dim = v => Math.min(20000, Math.max(1, Math.round(Number(v) || 0))) || 1;
+  const id = uid();
+  const dir = path.join(FILES, WALL_DIR);
+  await fsp.mkdir(dir, { recursive: true });
+  await fsp.writeFile(path.join(dir, id + '.' + ext), buf);
+  const photo = {
+    n: ++WALL.seq, id, ext,
+    w: dim(b.w), h: dim(b.h),
+    uploader: me.id, uploaderName: me.nickname,
+    ts: Date.now()
+  };
+  WALL.photos.push(photo);
+  await saveWall();
+  sendJSON(res, 200, { ok: true, photo: wallPhoto(photo), total: WALL.photos.length });
 });
 
 /* ---------- 请求分发 ---------- */
@@ -1652,10 +2948,37 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw httpError(405, '方法不允许。');
     if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+    /* 跑团桌放在独立子域（单页应用，无法挂在子路径），这里给个短地址跳转 */
+    if (pathname === '/trpg' || pathname === '/trpg/' || pathname === '/dnd' || pathname === '/dnd/') {
+      res.writeHead(302, { Location: 'https://trpg.xn--szrw0ciynt60c.cn/' });
+      return res.end();
+    }
+    /* 闻知图书馆立体沙盘：/library.html 短地址转到子目录，保证相对资源路径正确 */
+    if (pathname === '/library.html' || pathname === '/library') {
+      res.writeHead(302, { Location: '/library/index.html' });
+      return res.end();
+    }
+    /* GR4VES 音像店 */
+    if (pathname === '/music' || pathname === '/music/') {
+      return await serveFile(req, res, path.join(SITE, 'music.html'), { countVisit: req.method === 'GET' });
+    }
+    /* 音像店音频流：Range 分段，店藏曲目也统一走这里 */
+    if (pathname.startsWith('/music-files/')) {
+      return await musicStore.serveMusicFile(req, res, pathname.slice('/music-files/'.length));
+    }
     if (pathname.startsWith('/files/')) {
       const rel = pathname.slice('/files/'.length);
       if (!/^[a-z-]+\/[a-z0-9-]+\.(png|jpg|webp)$/.test(rel)) return notFound(res);
+      /* 圣诞贺卡的图不走公开目录：只能由收件人本人在圣诞节当天经 /api/xmas/img/ 读取 */
+      if (rel.startsWith('xmas/')) return notFound(res);
       return await serveFile(req, res, path.join(FILES, rel));
+    }
+    if (pathname.startsWith('/apps/')) {
+      const rel = pathname.slice('/apps/'.length);
+      if (!rel || rel.includes('..')) return notFound(res);
+      const fp = safeJoin(path.join(SITE, 'apps'), rel);
+      if (!fp) return notFound(res);
+      return await serveAppFile(req, res, fp);
     }
     if (pathname.startsWith('/tools/card/')) {
       const rel = pathname.slice('/tools/card/'.length);
@@ -1690,6 +3013,27 @@ loadDb().then(async () => {
     }
   }
   if (unknownFixed) { await save(); console.log('[migrate] unknown 阵营对齐 ' + unknownFixed + ' 个账号'); }
+  /* 账号名 ⭕️maru⭕️ → maru：账号 playerName + 发帖署名 owner，正文不动 */
+  let maruFixed = 0;
+  for (const u of DB.users || []) {
+    const nv = canonPlayer(u.playerName);
+    if (nv !== u.playerName) { u.playerName = nv; maruFixed++; }
+  }
+  for (const p of DB.posts || []) {
+    const nv = canonPlayer(p.owner);
+    if (nv !== p.owner) { p.owner = nv; maruFixed++; }
+  }
+  if (maruFixed) { await save(); console.log('[migrate] 玩家名 ⭕️maru⭕️ → maru，已更新 ' + maruFixed + ' 处'); }
+  /* 「我爱说话」历史帖补算：成就上线前的旧帖、以及没有登录会话的匿名账号
+     （playerName=unknown，其帖子不可能触发发帖时判定）都按当前有效帖数一次性补齐。 */
+  let contribBackfilled = 0;
+  for (const u of DB.users || []) {
+    if (u.status !== 'approved' || (u.achievements || {}).contributor) continue;
+    if ((DB.threads || []).filter(x => !x.deleted && x.authorId === u.id).length >= 5) {
+      if (unlockAchievement(u, 'contributor')) contribBackfilled++;
+    }
+  }
+  if (contribBackfilled) console.log('[migrate] 补算「我爱说话」成就 ' + contribBackfilled + ' 个账号');
   await rootMon.init();
   server.listen(PORT, HOST, () => {
     console.log('怪啖论坛已启动：http://' + HOST + ':' + PORT + '/');
