@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="14" fill="#12241c"/>
+<path d="M6 32 Q32 13 58 32 Q32 51 6 32 Z" fill="#0c1812" stroke="#d9b06a" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="13" fill="#1d4030"/>
+<circle cx="32" cy="32" r="8" fill="#2c6246"/>
+<!-- 瞳孔里的圣诞树 -->
+<path d="M32 24 l4.5 6 h-2.5 l3.5 5 h-11 l3.5 -5 h-2.5 Z" fill="#8fd694"/>
+<rect x="30.8" y="35" width="2.4" height="3" fill="#a9743f"/>
+<circle cx="32" cy="23" r="1.6" fill="#f5d76e"/>
+<circle cx="28.5" cy="30" r="1" fill="#e8796d"/>
+<circle cx="35.5" cy="32" r="1" fill="#f5d76e"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="14" fill="#f0e9e2"/>
+<path d="M6 32 Q32 13 58 32 Q32 51 6 32 Z" fill="#fff9f2" stroke="#b08a6a" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="13" fill="#c9a482"/>
+<circle cx="32" cy="32" r="8" fill="#e6d2b8"/>
+<!-- 瞳孔里的相册相框 -->
+<rect x="27.5" y="27.5" width="9" height="7.5" rx="1" fill="#fffaf3" stroke="#8a6244" stroke-width="1.2"/>
+<circle cx="30" cy="30" r="1.2" fill="#e8a33d"/>
+<path d="M28.5 34 l1.8 -2 1.6 1.6 2.1 -2.3 1.5 1.7" fill="none" stroke="#6f9e57" stroke-width="1" stroke-linejoin="round"/>
+<circle cx="29" cy="28" r="1.4" fill="#ffffff"/>
+</svg>

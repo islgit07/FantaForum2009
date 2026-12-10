@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>照片墙</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-photos.svg">
+<style>
+  :root {
+    --ink: #d9d3c5; --dim: #857f70; --faint: #5a564c;
+    --paper: #e9e3d3; --paperInk: #5f594b;
+    --tape: rgba(214, 202, 160, .58);
+    --red: #9b2217; --line: rgba(217, 211, 197, .16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    color: var(--ink);
+    font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", "宋体", serif;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+    /* 暗墙：竖条纹墙纸 + 从上往下压下来的黑 */
+    background:
+      radial-gradient(1100px 620px at 50% -140px, rgba(255, 206, 140, .12), transparent 62%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .024) 0 2px, transparent 2px 46px),
+      linear-gradient(#151816 0%, #0c0e0d 60%, #070808 100%) fixed #0a0c0b;
+  }
+  /* 四角压暗：只盖墙面，不盖照片 */
+  .vig {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background: radial-gradient(ellipse at 50% 32%, transparent 42%, rgba(0, 0, 0, .78) 100%);
+  }
+  /* 头顶那盏灯：一直不太稳 */
+  .lamp {
+    position: fixed; left: 50%; top: -210px; width: 520px; height: 520px; margin-left: -260px;
+    pointer-events: none; z-index: 1; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 208, 138, .20) 0%, rgba(255, 208, 138, .06) 42%, transparent 68%);
+    animation: lamp 7.3s infinite;
+  }
+  @keyframes lamp {
+    0%, 100% { opacity: .85; }
+    41% { opacity: .85; }
+    43% { opacity: .35; }
+    45% { opacity: .9; }
+    47% { opacity: .5; }
+    49% { opacity: .88; }
+    78% { opacity: .8; }
+    80% { opacity: .45; }
+    82% { opacity: .86; }
+  }
+
+  .wrap { position: relative; z-index: 2; max-width: 1760px; margin: 0 auto; padding: 0 22px 70px; }
+
+  /* ---------- 抬头 ---------- */
+  header { text-align: center; padding: 46px 6px 10px; }
+  h1 {
+    margin: 0; font-size: 44px; letter-spacing: 12px; text-indent: 12px; font-weight: 900;
+    color: #efe8d8; text-shadow: 0 0 22px rgba(255, 190, 120, .22), 0 2px 0 #000;
+  }
+
+  .bar { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin: 20px 0 6px; }
+  .btn {
+    display: inline-block; padding: 10px 22px; font: inherit; font-size: 15px; letter-spacing: 2px;
+    color: var(--ink); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 2px;
+    cursor: pointer; transition: background .2s, border-color .2s, color .2s;
+  }
+  .btn:hover { background: rgba(155, 34, 23, .22); border-color: var(--red); color: #fff; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn input { display: none; }
+  .status { min-height: 20px; margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--dim); letter-spacing: 1px; }
+  .status.err { color: #d9645a; }
+  .gate { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--dim); letter-spacing: 1px; }
+  .gate[hidden] { display: none; }
+  .gate a { color: #d9b98a; text-decoration: none; border-bottom: 1px solid #d9b98a66; }
+  .gate a:hover { color: #fff; }
+
+  /* ---------- 墙 ---------- */
+  .wall {
+    margin: 26px auto 0; padding: 6px 4px 20px;
+    column-width: 236px; column-gap: 28px;
+  }
+  /* 一张相纸：白边 + 胶带 + 轻微歪斜。照片本身不做任何滤镜 */
+  .ph {
+    position: relative; break-inside: avoid; -webkit-column-break-inside: avoid;
+    margin: 0 0 30px; padding: 9px 9px 30px;
+    background: var(--paper); border-radius: 2px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .55);
+    transform: rotate(var(--r, 0deg));
+    transition: transform .28s ease, box-shadow .28s ease;
+    cursor: zoom-in;
+  }
+  .ph:hover, .ph:focus-visible { transform: rotate(0deg) scale(1.035); box-shadow: 0 22px 46px rgba(0, 0, 0, .8); z-index: 5; outline: none; }
+  .ph img { display: block; width: 100%; height: auto; background: #000; }
+  .ph .tape {
+    position: absolute; top: -10px; left: 50%; width: 66px; height: 21px; margin-left: -33px;
+    background: var(--tape); transform: rotate(-2deg); box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  }
+  .ph .no {
+    position: absolute; left: 11px; right: 11px; bottom: 9px;
+    font: 11px/1 "Courier New", Courier, monospace; letter-spacing: 1px; color: var(--paperInk);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .empty { padding: 70px 10px; text-align: center; color: var(--dim); letter-spacing: 3px; line-height: 2.1; }
+  .more { margin: 26px 0 0; text-align: center; }
+  .more[hidden] { display: none; }
+  footer { margin-top: 46px; text-align: center; color: var(--faint); font-size: 12px; letter-spacing: 3px; line-height: 2; }
+
+  /* ---------- 灯箱：点开看原图 ---------- */
+  .lb { position: fixed; inset: 0; z-index: 60; display: none; background: rgba(4, 5, 5, .95); }
+  .lb.on { display: flex; flex-direction: column; }
+  .lb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 8px; }
+  .lb-top .no { font: 13px/1 "Courier New", Courier, monospace; letter-spacing: 2px; color: var(--dim); }
+  .lb-x { padding: 8px 14px; font-size: 14px; }
+  .lb-body { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 10px; }
+  .lb-body img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 24px 70px #000; background: #000; }
+  .lb-nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 46px; height: 46px; padding: 0; font-size: 20px; line-height: 1; border-radius: 50%;
+  }
+  .lb-prev { left: 12px; }
+  .lb-next { right: 12px; }
+  .lb-cap { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--dim); letter-spacing: 1px; }
+  .lb-cap b { color: var(--ink); font-weight: normal; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 12px 56px; }
+    header { padding-top: 30px; }
+    h1 { font-size: 32px; letter-spacing: 8px; text-indent: 8px; }
+    .wall { column-width: 150px; column-gap: 14px; margin-top: 18px; }
+    .ph { margin-bottom: 18px; padding: 6px 6px 24px; }
+    .ph .no { font-size: 10px; bottom: 7px; left: 8px; }
+    .lb-nav { width: 42px; height: 42px; }
+    .lb-prev { left: 4px; }
+    .lb-next { right: 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="lamp"></div>
+<div class="vig"></div>
+
+<div class="wrap">
+  <header>
+    <h1>照片墙</h1>
+    <div class="bar">
+      <label class="btn" id="up-btn">把照片贴上去<input type="file" id="up-file" accept="image/png,image/jpeg,image/webp" multiple></label>
+    </div>
+    <p class="status" id="st"></p>
+    <p class="gate" id="gate" hidden>贴照片需要论坛账号，<a href="/">去论坛登入</a>后回来就行；这里不用再登一次。</p>
+  </header>
+
+  <main class="wall" id="wall"></main>
+  <p class="more" id="more" hidden><button class="btn" id="more-btn" type="button">再往上翻</button></p>
+  <footer>
+    贴上去的照片拿不下来。
+  </footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="放大看照片">
+  <div class="lb-top">
+    <span class="no" id="lb-no"></span>
+    <button class="btn lb-x" id="lb-x" type="button">关上</button>
+  </div>
+  <div class="lb-body" id="lb-body">
+    <button class="btn lb-nav lb-prev" id="lb-prev" type="button" aria-label="上一张">‹</button>
+    <img id="lb-img" alt="">
+    <button class="btn lb-nav lb-next" id="lb-next" type="button" aria-label="下一张">›</button>
+  </div>
+  <div class="lb-cap" id="lb-cap"></div>
+</div>
+
+<script>
+'use strict';
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n, w) => String(n).padStart(w, '0');
+  const wall = $('#wall'), st = $('#st');
+  let photos = [];            // 已加载的照片，新的在前
+  let CAN = false, ME = null;
+  let loading = false, exhausted = false, cur = -1;
+
+  async function api(path, body) {
+    const res = await fetch(path, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {});
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || ('请求失败（' + res.status + '）'));
+    return d;
+  }
+  function say(msg, isErr) { st.textContent = msg || ''; st.className = 'status' + (isErr ? ' err' : ''); }
+  function fmtTs(ts) {
+    const d = new Date(Number(ts) + 8 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1, 2) + '-' + pad(d.getUTCDate(), 2) +
+      ' ' + pad(d.getUTCHours(), 2) + ':' + pad(d.getUTCMinutes(), 2);
+  }
+  /* 歪斜角度按编号定死：同一张照片刷新后还是同一个角度 */
+  function tilt(n) { const x = Math.sin(n * 12.9898) * 43758.5453; return ((x - Math.floor(x)) * 5 - 2.5).toFixed(2) + 'deg'; }
+
+  /* ---------- 渲染 ---------- */
+  function photoHTML(p) {
+    return '<figure class="ph" tabindex="0" data-id="' + esc(p.id) + '" data-n="' + p.n + '" style="--r:' + tilt(p.n) + '">' +
+      '<span class="tape"></span>' +
+      '<img loading="lazy" src="' + esc(p.url) + '" alt="No.' + pad(p.n, 4) + '">' +
+      '<figcaption class="no">No.' + pad(p.n, 4) + '</figcaption>' +
+      '</figure>';
+  }
+  function renderAll() {
+    if (!photos.length) {
+      wall.innerHTML = '<p class="empty">墙上还是空的。<br>第一个贴的人是谁？</p>';
+      return;
+    }
+    wall.innerHTML = photos.map(photoHTML).join('');
+  }
+  function has(id) { return photos.some(p => p.id === id); }
+
+  /* ---------- 拉取 ---------- */
+  async function load(before) {
+    if (loading || (before && exhausted)) return;
+    loading = true;
+    try {
+      const d = await api('/api/photos' + (before ? '?before=' + encodeURIComponent(before) : ''));
+      CAN = !!d.canUpload; ME = d.me || null;
+      const fresh = (d.photos || []).filter(p => !has(p.id));
+      if (before) photos = photos.concat(fresh);
+      else photos = fresh.concat(photos);
+      if (!before) renderAll();
+      else if (fresh.length) wall.insertAdjacentHTML('beforeend', fresh.map(photoHTML).join(''));
+      else if (!photos.length) renderAll();
+      if ((d.photos || []).length < 60) exhausted = true;
+      $('#more').hidden = exhausted || !photos.length;
+      refreshUploadUI();
+    } catch (e) {
+      say(e.message, true);
+    } finally {
+      loading = false;
+    }
+  }
+  function loadMore() {
+    if (!photos.length || exhausted) return;
+    load(photos[photos.length - 1].n);
+  }
+
+  /* ---------- 上传 ---------- */
+  /* 登入状态直接沿用论坛的 ff_session：/api/photos 返回的 canUpload 就是论坛那边的会话。
+     这里不再做第二套登入，没登入只给一个去论坛的入口。 */
+  function refreshUploadUI() {
+    $('#up-btn').style.display = CAN ? '' : 'none';
+    $('#gate').hidden = CAN;
+  }
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type || '')) return reject(new Error('只能贴 PNG / JPG / WebP 的图。'));
+      if (file.size > 20 * 1024 * 1024) return reject(new Error('这张图太大了（最多 20 MB），换一张小一点的。'));
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('读不出这张图。'));
+      r.onload = () => {
+        const im = new Image();
+        im.onerror = () => reject(new Error('这张图打不开，换一张试试。'));
+        im.onload = () => {
+          let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+          if (!w || !h) return reject(new Error('这张图尺寸怪怪的。'));
+          const max = 1600;
+          if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(im, 0, 0, w, h);
+          let out = cv.toDataURL('image/webp', 0.88);
+          if (!/^data:image\/webp/.test(out)) out = cv.toDataURL('image/jpeg', 0.88);
+          resolve({ dataUrl: out, w: w, h: h });
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  async function uploadFiles(files) {
+    const list = Array.prototype.slice.call(files || []).filter(Boolean);
+    if (!list.length) return;
+    const btn = $('#up-btn');
+    btn.setAttribute('disabled', '');
+    let ok = 0;
+    for (let i = 0; i < list.length; i++) {
+      say('正在贴第 ' + (i + 1) + ' / ' + list.length + ' 张…');
+      try {
+        const img = await shrink(list[i]);
+        const d = await api('/api/photos', { image: img.dataUrl, w: img.w, h: img.h });
+        if (d.photo && !has(d.photo.id)) {
+          photos.unshift(d.photo);
+          if (wall.querySelector('.empty')) renderAll();
+          else wall.insertAdjacentHTML('afterbegin', photoHTML(d.photo));
+        }
+        ok++;
+      } catch (e) {
+        say('第 ' + (i + 1) + ' 张没贴上去：' + e.message, true);
+      }
+    }
+    btn.removeAttribute('disabled');
+    $('#up-file').value = '';
+    if (ok) say(ok === list.length ? '贴上去了。' : '贴上去了 ' + ok + ' 张，剩下几张没成。', ok !== list.length);
+    if (photos.length) $('#more').hidden = exhausted;
+  }
+
+  /* ---------- 灯箱 ---------- */
+  const lb = $('#lb'), lbImg = $('#lb-img');
+  function show(i) {
+    if (i < 0 || i >= photos.length) return;
+    cur = i;
+    const p = photos[i];
+    lbImg.src = p.url;
+    lbImg.alt = 'No.' + pad(p.n, 4);
+    $('#lb-no').textContent = 'No.' + pad(p.n, 4) + ' · ' + (i + 1) + ' / ' + photos.length;
+    $('#lb-cap').innerHTML = '由 <b>' + esc(p.by || '查无此人') + '</b> 贴于 ' + esc(fmtTs(p.ts));
+    $('#lb-prev').disabled = i <= 0;
+    $('#lb-next').disabled = i >= photos.length - 1;
+    lb.classList.add('on');
+    document.documentElement.style.overflow = 'hidden';
+  }
+  function closeLb() {
+    lb.classList.remove('on');
+    document.documentElement.style.overflow = '';
+    cur = -1;
+    lbImg.removeAttribute('src');
+  }
+  function step(d) {
+    if (cur < 0) return;
+    const nx = cur + d;
+    if (nx >= photos.length && !exhausted) { loadMore(); return; }
+    show(nx);
+  }
+
+  /* ---------- 事件 ---------- */
+  wall.addEventListener('click', e => {
+    const fig = e.target.closest ? e.target.closest('.ph') : null;
+    if (!fig) return;
+    const i = photos.findIndex(p => p.id === fig.dataset.id);
+    if (i >= 0) show(i);
+  });
+  wall.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const fig = e.target.closest ? e.target.closest('.ph') : null;
+    if (!fig) return;
+    e.preventDefault();
+    const i = photos.findIndex(p => p.id === fig.dataset.id);
+    if (i >= 0) show(i);
+  });
+  $('#up-file').addEventListener('change', e => uploadFiles(e.target.files));
+  $('#more-btn').addEventListener('click', loadMore);
+  $('#lb-x').addEventListener('click', closeLb);
+  $('#lb-prev').addEventListener('click', e => { e.stopPropagation(); step(-1); });
+  $('#lb-next').addEventListener('click', e => { e.stopPropagation(); step(1); });
+  lb.addEventListener('click', e => { if (e.target === lb || e.target === $('#lb-body')) closeLb(); });
+  document.addEventListener('keydown', e => {
+    if (!lb.classList.contains('on')) return;
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+  });
+  /* 手机上左右划着翻 */
+  let tx = 0, ty = 0;
+  lb.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tx = t.clientX; ty = t.clientY; }, { passive: true });
+  lb.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  /* 滚到底自动再翻一页 */
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) loadMore(); }, { rootMargin: '400px' });
+    io.observe($('#more'));
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

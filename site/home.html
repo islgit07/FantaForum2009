@@ -7,12 +7,14 @@
 <title>怪啖论坛 · 主页</title>
 <link rel="stylesheet" href="/assets/forum.css">
 <style>
-/* 论坛小工具：只显示名字 + 编号（01 02 这种） */
+/* 论坛小工具：专属眼睛图标 + 名字 + 编号（01 02 这种） */
 #forum-tools .chan-card { display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
+#forum-tools .chan-card .tool-label { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #forum-tools .chan-card h3 { margin: 0; }
+#forum-tools .tool-ico { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 7px; object-fit: cover; }
 #forum-tools .tool-no { font: 700 22px var(--mono); color: #7a828c; letter-spacing: 2px; transition: color .15s; }
 #forum-tools .chan-card:hover .tool-no { color: var(--red-hot); }
-@media (max-width: 640px) { #forum-tools .tool-no { font-size: 19px; } }
+@media (max-width: 640px) { #forum-tools .tool-no { font-size: 19px; } #forum-tools .tool-ico { width: 24px; height: 24px; flex-basis: 24px; } }
 
 /* 距离新的一天倒计时（千禧年 CRT 风） */
 .cd-body { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 20px 12px 18px; }
@@ -124,31 +126,40 @@ function renderHome(d) {
   /* 怪啖跑团（原菠萝跑团魔改版）：独立子域，nginx 走论坛 SSO 鉴权 */
   const TABLE_URL = 'https://trpg.xn--szrw0ciynt60c.cn/';
   toolBox.innerHTML = '<a class="chan-card" href="identity.html">' +
-    '<h3>异常对策课</h3><span class="tool-no">01</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/openeye.webp" alt=""><h3>异常对策课</h3></span>' +
+    '<span class="tool-no">01</span>' +
     '</a>' +
     '<a class="chan-card" href="' + TABLE_URL + '" target="_blank" rel="noopener">' +
-    '<h3>怪啖跑团</h3><span class="tool-no">02</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/openeye.webp" alt=""><h3>怪啖跑团</h3></span>' +
+    '<span class="tool-no">02</span>' +
     '</a>' +
     '<a class="chan-card" href="/apps/shiye/index.html?v=1.7.4" target="_blank" rel="noopener">' +
-    '<h3>拾页资料制作</h3><span class="tool-no">03</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-shiye.svg" alt=""><h3>拾页资料制作</h3></span>' +
+    '<span class="tool-no">03</span>' +
     '</a>' +
     '<a class="chan-card" href="/map.html">' +
-    '<h3>缺德地图</h3><span class="tool-no">04</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-map.svg" alt=""><h3>缺德地图</h3></span>' +
+    '<span class="tool-no">04</span>' +
     '</a>' +
     '<a class="chan-card" href="/card.html">' +
-    '<h3>TCG制卡器</h3><span class="tool-no">05</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/openeye.webp" alt=""><h3>TCG制卡器</h3></span>' +
+    '<span class="tool-no">05</span>' +
     '</a>' +
     '<a class="chan-card" href="/canvas.html">' +
-    '<h3>涂鸦墙</h3><span class="tool-no">07</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-canvas.svg" alt=""><h3>涂鸦墙</h3></span>' +
+    '<span class="tool-no">07</span>' +
     '</a>' +
     '<a class="chan-card" href="/xmas.html">' +
-    '<h3>圣诞贺卡</h3><span class="tool-no">08</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-xmas.svg" alt=""><h3>圣诞贺卡</h3></span>' +
+    '<span class="tool-no">08</span>' +
     '</a>' +
     '<a class="chan-card" href="/photos.html">' +
-    '<h3>照片墙</h3><span class="tool-no">09</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-photos.svg" alt=""><h3>照片墙</h3></span>' +
+    '<span class="tool-no">09</span>' +
     '</a>' +
     '<a class="chan-card" href="/wolf.html">' +
-    '<h3>狼人杀</h3><span class="tool-no">10</span>' +
+    '<span class="tool-label"><img class="tool-ico" src="/assets/eyes/eye-wolf.svg" alt=""><h3>狼人杀</h3></span>' +
+    '<span class="tool-no">10</span>' +
     '</a>';
     /* 工具6「闻知图书馆」按用户要求暂时隐藏：上线时删掉这段注释，并把上面 '</a>'; 改回 '</a>' +
     + '<a class="chan-card" href="/library.html">' +
