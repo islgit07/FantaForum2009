@@ -1264,6 +1264,239 @@ setInterval(() => { for (const res of sseClients) { try { res.write(': ping\n\n'
 /* 关页宽限期结束后，尽快让房间状态真正变为离线 */
 setInterval(() => { if (wolfRefresh()) wolfBroadcast(); }, 5000).unref();
 
+/* ---------- 海龟汤：论坛唯一房间（工具11） ----------
+ * 与狼人房同一套机制：论坛账号 + 专用 SSE 在场 + 独立弹幕事件。
+ * 主持席先到先得、可释放；汤面/汤底、提问与讨论都只在内存里，刷新服务器即重置。
+ */
+const SOUP_CAP_MIN = 2;
+const SOUP_CAP_MAX = 30;
+const SOUP_GRACE_MS = 10000;
+const SOUP_SEEN_MS = 10000;
+const SOUP_ANSWER_KEYS = ['yes', 'no', 'yesno', 'irrelevant'];
+const SOUP_ANSWER_LABELS = { yes: '是', no: '不是', yesno: '是或不是', irrelevant: '无关' };
+const soupWatchers = new Set();
+const soupPresence = new Map();
+const soupPresenceGoneAt = new Map();
+const SOUP = {
+  hostId: null,
+  capacity: 8,
+  limitMode: 'person',
+  perPerson: 10,
+  totalLimit: 50,
+  surface: '', bottom: '',
+  members: [], questions: [], discussions: [], logs: [],
+  used: {}, totalUsed: 0, seq: 0
+};
+function soupId() { return crypto.randomBytes(6).toString('hex'); }
+function soupRequire(cond, msg) { if (!cond) throw httpError(400, msg); }
+function soupName(u) { return String((u && (u.nickname || u.playerName)) || '玩家').slice(0, 24); }
+function soupNow() { return Date.now(); }
+function soupLog(line) { SOUP.logs.push(line); if (SOUP.logs.length > 120) SOUP.logs.shift(); }
+function soupOnline(m, now) {
+  if ((soupPresence.get(m.id) || 0) > 0) return true;
+  const goneAt = soupPresenceGoneAt.get(m.id);
+  if (goneAt && now - goneAt < SOUP_GRACE_MS) return true;
+  /* 刚打开页面、SSE 尚未接上的短暂窗口 */
+  return now - (m.lastSeen || 0) < SOUP_SEEN_MS;
+}
+function soupRefresh() {
+  const now = soupNow();
+  let changed = false;
+  const keep = SOUP.members.filter(function (m) {
+    if (soupOnline(m, now)) return true;
+    changed = true; return false;
+  });
+  if (changed) SOUP.members = keep;
+  if (SOUP.hostId && !SOUP.members.some(function (m) { return m.id === SOUP.hostId; })) {
+    const old = SOUP.hostId; SOUP.hostId = null; changed = true;
+    soupLog('主持人离开，主持席已空出，可以重新申请。');
+  }
+  return changed;
+}
+function soupActiveMembers() {
+  const now = soupNow();
+  return SOUP.members.filter(function (m) { return soupOnline(m, now); })
+    .sort(function (a, b) { return (a.joinedAt - b.joinedAt) || String(a.id).localeCompare(String(b.id)); });
+}
+/* 主持人单列，不占玩家席位 */
+function soupPlayerPool() {
+  return soupActiveMembers().filter(function (m) { return m.id !== SOUP.hostId; });
+}
+function soupRole(uid) {
+  if (!uid) return 'guest';
+  if (SOUP.hostId === uid) return 'host';
+  const idx = soupPlayerPool().findIndex(function (m) { return m.id === uid; });
+  if (idx === -1) return 'guest';
+  return idx < SOUP.capacity ? 'player' : 'spectator';
+}
+function soupRemaining(uid) {
+  if (SOUP.limitMode === 'total') return Math.max(0, SOUP.totalLimit - SOUP.totalUsed);
+  return Math.max(0, SOUP.perPerson - (Number(SOUP.used[uid]) || 0));
+}
+/* 10 次以上绿、5～10 次黄、5 次以内红 */
+function soupRemainLevel(n) { return n > 10 ? 'green' : (n >= 5 ? 'yellow' : 'red'); }
+function soupClearPuzzle(reason) {
+  SOUP.questions = []; SOUP.discussions = [];
+  SOUP.used = {}; SOUP.totalUsed = 0; SOUP.seq = 0;
+  soupLog(reason);
+}
+function soupView(uid) {
+  soupRefresh();
+  const active = soupActiveMembers();
+  const pool = active.filter(function (m) { return m.id !== SOUP.hostId; });
+  const players = pool.slice(0, SOUP.capacity).map(function (m, i) {
+    return { id: m.id, name: m.name, avatar: m.avatar || null, seat: i + 1, me: m.id === uid };
+  });
+  const spectators = pool.slice(SOUP.capacity).map(function (m) {
+    return { id: m.id, name: m.name, avatar: m.avatar || null, me: m.id === uid };
+  });
+  const hostMember = SOUP.hostId ? active.find(function (m) { return m.id === SOUP.hostId; }) : null;
+  const host = hostMember ? { id: hostMember.id, name: hostMember.name, avatar: hostMember.avatar || null } : null;
+  const role = soupRole(uid);
+  const personalLeft = Math.max(0, SOUP.perPerson - (Number(SOUP.used[uid]) || 0));
+  const totalLeft = Math.max(0, SOUP.totalLimit - SOUP.totalUsed);
+  const left = SOUP.limitMode === 'total' ? totalLeft : personalLeft;
+  return {
+    selfId: uid || null,
+    viewerRole: role,
+    host: host,
+    capacity: SOUP.capacity,
+    limitMode: SOUP.limitMode,
+    perPerson: SOUP.perPerson,
+    totalLimit: SOUP.totalLimit,
+    remaining: {
+      value: left, level: soupRemainLevel(left), mode: SOUP.limitMode,
+      personal: personalLeft, total: totalLeft,
+      usedByMe: Number(SOUP.used[uid]) || 0, usedTotal: SOUP.totalUsed
+    },
+    puzzle: { surface: SOUP.surface, bottom: role === 'host' ? SOUP.bottom : '' },
+    players: players,
+    spectators: spectators,
+    questions: SOUP.questions.slice(-120),
+    discussions: SOUP.discussions.slice(-120),
+    canAsk: role === 'player' && left > 0 && !!SOUP.surface,
+    canDiscuss: role === 'player',
+    logs: SOUP.logs.slice(-40)
+  };
+}
+function soupBroadcast() {
+  soupRefresh();
+  for (const uid of soupWatchers) broadcastTo(uid, 'soup', soupView(uid));
+}
+function soupBroadcastDanmu(payload) {
+  for (const uid of soupWatchers) broadcastTo(uid, 'soup_danmu', payload);
+}
+function soupPresenceOpen(uid) {
+  soupPresence.set(uid, (soupPresence.get(uid) || 0) + 1);
+  soupPresenceGoneAt.delete(uid);
+  soupBroadcast();
+}
+function soupPresenceClose(uid) {
+  const left = (soupPresence.get(uid) || 0) - 1;
+  if (left > 0) soupPresence.set(uid, left);
+  else {
+    soupPresence.delete(uid);
+    soupPresenceGoneAt.set(uid, Date.now());
+  }
+  soupBroadcast();
+}
+function soupJoin(u) {
+  soupWatchers.add(u.id);
+  soupRefresh();
+  let m = SOUP.members.find(function (x) { return x.id === u.id; });
+  if (!m) {
+    m = { id: u.id, name: soupName(u), avatar: u.avatar || null, joinedAt: soupNow(), lastSeen: soupNow() };
+    SOUP.members.push(m);
+    soupLog(m.name + ' 进入海龟汤房间。');
+  } else {
+    m.name = soupName(u); m.avatar = u.avatar || null; m.lastSeen = soupNow();
+  }
+  soupBroadcast();
+  return soupView(u.id);
+}
+function soupAct(u, b) {
+  soupRefresh();
+  const type = String((b && b.type) || '');
+  SOUP.seq += 1;
+  const seq = SOUP.seq;
+  if (type === 'claimHost') {
+    soupRequire(!SOUP.hostId || SOUP.hostId === u.id, '已经有主持人了，等对方释放主持席。');
+    SOUP.hostId = u.id;
+    soupLog(soupName(u) + ' 成为主持人。');
+    return;
+  }
+  if (type === 'releaseHost') {
+    soupRequire(SOUP.hostId === u.id, '只有主持人可以释放主持席。');
+    SOUP.hostId = null;
+    soupLog(soupName(u) + ' 释放了主持席。');
+    return;
+  }
+  if (type === 'config') {
+    soupRequire(SOUP.hostId === u.id, '只有主持人可以修改设置。');
+    const cap = Number(b.capacity);
+    soupRequire(Number.isInteger(cap) && cap >= SOUP_CAP_MIN && cap <= SOUP_CAP_MAX, '玩家人数需在 ' + SOUP_CAP_MIN + ' 到 ' + SOUP_CAP_MAX + ' 之间。');
+    const mode = String(b.limitMode || '');
+    soupRequire(mode === 'person' || mode === 'total', '提问限制模式不正确。');
+    const per = Number(b.perPerson), total = Number(b.totalLimit);
+    soupRequire(Number.isInteger(per) && per >= 1 && per <= 99, '每人提问次数需在 1 到 99 之间。');
+    soupRequire(Number.isInteger(total) && total >= 1 && total <= 999, '全体提问次数需在 1 到 999 之间。');
+    const surface = text(b.surface, 2000, '汤面');
+    const bottom = text(b.bottom, 2000, '汤底');
+    const changed = surface !== SOUP.surface || bottom !== SOUP.bottom;
+    SOUP.capacity = cap; SOUP.limitMode = mode; SOUP.perPerson = per; SOUP.totalLimit = total;
+    SOUP.surface = surface; SOUP.bottom = bottom;
+    if (changed) soupClearPuzzle('主持人换了新的一汤，提问和次数已清空。');
+    soupLog('房间设置已更新：' + cap + ' 名玩家，' + (mode === 'person' ? ('每人 ' + per + ' 次提问') : ('全体 ' + total + ' 次提问')) + '。');
+    return;
+  }
+  if (type === 'newPuzzle') {
+    soupRequire(SOUP.hostId === u.id, '只有主持人可以换新汤。');
+    SOUP.surface = ''; SOUP.bottom = '';
+    soupClearPuzzle('主持人开了新的一汤，请重新写汤面与汤底。');
+    return;
+  }
+  if (type === 'answer') {
+    soupRequire(SOUP.hostId === u.id, '只有主持人可以回复提问。');
+    const q = SOUP.questions.find(function (x) { return x.id === String(b.id || ''); });
+    soupRequire(!!q, '这个问题不存在。');
+    soupRequire(!q.answer, '这个问题已经回复过了。');
+    const answer = String(b.answer || '');
+    soupRequire(SOUP_ANSWER_KEYS.indexOf(answer) !== -1, '只能回复：是 / 不是 / 是或不是 / 无关。');
+    q.answer = answer; q.answerLabel = SOUP_ANSWER_LABELS[answer];
+    q.answeredAt = soupNow(); q.answeredBy = soupName(u);
+    soupLog('主持人回复：' + q.answerLabel + '。');
+    return;
+  }
+  const me = SOUP.members.find(function (x) { return x.id === u.id; });
+  soupRequire(!!me, '请先进入房间。');
+  me.lastSeen = soupNow();
+  const role = soupRole(u.id);
+  if (type === 'ask') {
+    soupRequire(role === 'player', '只有玩家可以在提问区提问，人满了只能旁观发弹幕。');
+    const question = text(b.text, 200, '提问');
+    soupRequire(!!question, '提问不能为空。');
+    soupRequire(soupRemaining(u.id) > 0, '提问次数用完了。');
+    if (SOUP.limitMode === 'person') SOUP.used[u.id] = (Number(SOUP.used[u.id]) || 0) + 1;
+    SOUP.totalUsed += 1;
+    SOUP.questions.push({
+      id: soupId(), seq: seq, byId: u.id, byName: me.name, avatar: me.avatar || null,
+      text: question, answer: null, answerLabel: null, answeredBy: null, at: soupNow()
+    });
+    if (SOUP.questions.length > 300) SOUP.questions.shift();
+    return;
+  }
+  if (type === 'discuss') {
+    soupRequire(role === 'player', '只有玩家可以在讨论区发言。');
+    const discussion = text(b.text, 300, '讨论');
+    soupRequire(!!discussion, '讨论内容不能为空。');
+    SOUP.discussions.push({ id: soupId(), seq: seq, byId: u.id, byName: me.name, avatar: me.avatar || null, text: discussion, at: soupNow() });
+    if (SOUP.discussions.length > 300) SOUP.discussions.shift();
+    return;
+  }
+  throw httpError(400, '未知操作。');
+}
+setInterval(function () { if (soupRefresh()) soupBroadcast(); }, 5000).unref();
+
 /* ---------- 在线人数（按 SSE 长连接统计，同一账号多开标签页只算一人） ---------- */
 /* 幽灵账号：不在用户库、从不发言，只是偶尔混进在线名单。
    用时间窗做稳定判定，避免 SSE 每次广播时闪烁出现/消失。 */
@@ -1674,6 +1907,42 @@ route('GET', /^\/api\/wolf\/voice\/([a-zA-Z0-9]+)$/, async (req, res, m) => {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
   });
   res.end(v.buf);
+});
+
+/* 海龟汤（工具11）：唯一房间，论坛账号入座，主持席先到先得 */
+route('GET', /^\/api\/soup\/state$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能进入房间。');
+  sendJSON(res, 200, soupJoin(u));
+});
+route('POST', /^\/api\/soup\/act$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能参与。');
+  const b = await readJSON(req);
+  soupAct(u, b);
+  soupBroadcast();
+  sendJSON(res, 200, soupView(u.id));
+});
+/* 海龟汤弹幕：与狼人房同一套（文字 + 论坛表情快照），只推当前在线观众，不留存 */
+route('POST', /^\/api\/soup\/danmu$/, async (req, res) => {
+  const u = sessionUser(req);
+  if (!u) throw httpError(401, '请先登入怪啖论坛。');
+  if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能发送弹幕。');
+  const b = await readJSON(req);
+  if (b && b.emojiId != null && b.emojiId !== '') {
+    const id = Number(b.emojiId);
+    const em = (DB.emojis || []).find(x => x.id === id);
+    if (!em) throw httpError(400, '表情不存在。');
+    soupBroadcastDanmu({ kind: 'emoji', emoji: { id: em.id, name: String(em.name || '表情'), url: String(em.file || em.url || '') } });
+    sendJSON(res, 200, { ok: true });
+    return;
+  }
+  const text = String((b && b.text) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+  if (!text) throw httpError(400, '弹幕不能为空。');
+  soupBroadcastDanmu({ kind: 'text', text: text });
+  sendJSON(res, 200, { ok: true });
 });
 
 /* 二进制图片直传：前端先压缩，再以原始字节上传，XHR 能给出真实进度。
@@ -2715,11 +2984,17 @@ route('GET', /^\/api\/events$/, async (req, res, m, url) => {
     res.__wolfUid = su.id;
     wolfPresenceOpen(su.id);
   }
+  /* soup.html 专用连接：海龟汤在场只认这条连接，关页即离开 */
+  if (url.searchParams.get('soup') === '1' && su && su.status === 'approved') {
+    res.__soupUid = su.id;
+    soupPresenceOpen(su.id);
+  }
   sseClients.add(res);
   res.write('event: online\ndata: ' + JSON.stringify(onlineSnapshot()) + '\n\n');
   req.on('close', () => {
     sseClients.delete(res);
     if (res.__wolfUid) wolfPresenceClose(res.__wolfUid);
+    if (res.__soupUid) soupPresenceClose(res.__soupUid);
     broadcastOnline();
   });
   broadcastOnline();

@@ -53,12 +53,12 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
     <h1 class="page-title">怪啖论坛<span class="en">FANTA FORUM / HOME</span></h1>
 
     <section class="win" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">论坛公告</span><span class="bar-sub">ANNOUNCEMENT</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-bar"><span class="bar-title">论坛公告</span><span class="corner" aria-hidden="true">×</span></div>
       <div class="win-body"><div id="announce"></div></div>
     </section>
 
     <section class="win" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">距离新的一天</span><span class="bar-sub">MIDNIGHT COUNTDOWN</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-bar"><span class="bar-title">距离新的一天</span><span class="corner" aria-hidden="true">×</span></div>
       <div class="win-body cd-body">
         <span class="cd-digits" id="cd">--<i>时</i>--<i>分</i>--<i>秒</i></span>
         <span class="cd-cursor">▍</span>
@@ -66,17 +66,17 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
     </section>
 
     <section class="win" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">论坛小工具</span><span class="bar-sub">FORUM TOOLS</span><span class="corner" id="tool-zero-x" aria-hidden="true" title="关闭">×</span></div>
+      <div class="win-bar"><span class="bar-title">论坛小工具</span><span class="corner" id="tool-zero-x" aria-hidden="true" title="关闭">×</span></div>
       <div class="win-body"><div class="chan-grid" id="forum-tools"></div></div>
     </section>
 
     <div class="home-grid">
       <section class="win" id="channels">
-        <div class="win-bar"><span class="bar-title">频道导航</span><span class="bar-sub">CHANNELS</span><span class="corner" aria-hidden="true">×</span></div>
+        <div class="win-bar"><span class="bar-title">频道导航</span><span class="corner" aria-hidden="true">×</span></div>
         <div class="win-body"><div class="chan-grid" id="channels"></div></div>
       </section>
       <section class="win">
-        <div class="win-bar"><span class="bar-title">人气排行</span><span class="bar-sub">TOP 5</span><span class="corner" aria-hidden="true">×</span></div>
+        <div class="win-bar"><span class="bar-title">人气排行</span><span class="corner" aria-hidden="true">×</span></div>
         <div class="win-body"><ol class="rank-list" id="ranking"></ol></div>
       </section>
     </div>
@@ -107,7 +107,7 @@ function renderHome(d) {
   }
   const a = d.announcement;
   announce.innerHTML = a
-    ? '<div class="announce-card"><div class="bar"><span>管理员公告</span><span>' + FF.fmtTime(a.updatedAt) + '</span></div>' +
+    ? '<div class="announce-card"><div class="bar"><span>管理员公告</span><span>2002/11/22 3:45</span></div>' +
       '<p>' + FF.esc(a.text) + '</p>' + (a.image ? '<img loading="lazy" decoding="async" src="' + FF.esc(a.image) + '" alt="公告图片">' : '') + '</div>'
     : '<p class="announce-empty">（暂无公告）</p>';
   channelBox.innerHTML = d.channels.length ? d.channels.map(c =>
@@ -158,6 +158,10 @@ function renderHome(d) {
     '<a class="chan-card" href="/wolf.html">' +
     '<h3>狼人杀</h3>' +
     '<span class="tool-no">10</span>' +
+    '</a>' +
+    '<a class="chan-card" href="/soup.html">' +
+    '<h3>海龟汤</h3>' +
+    '<span class="tool-no">11</span>' +
     '</a>';
     /* 工具6「闻知图书馆」按用户要求暂时隐藏：上线时删掉这段注释，并把上面 '</a>'; 改回 '</a>' +
     + '<a class="chan-card" href="/library.html">' +
