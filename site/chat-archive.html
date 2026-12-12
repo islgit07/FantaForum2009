@@ -134,7 +134,8 @@ async function ensureAllLoaded() {
   if (fullLoaded) return;
   if (loadingPromise) return loadingPromise;
   loadingPromise = (async () => {
-    for (let i = 0; i < 30 && hasMore; i++) await loadPage(firstLoadedId);
+    /* 不再限制 30 页：一卷有多少条就补齐多少条（每页最多 200 条） */
+    for (let i = 0; i < 2000 && hasMore; i++) await loadPage(firstLoadedId);
     fullLoaded = !hasMore;
   })();
   try { await loadingPromise; } finally { loadingPromise = null; }

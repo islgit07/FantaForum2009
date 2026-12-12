@@ -2077,7 +2077,7 @@ function addMessage(kind, payload) {
     }
   }
   DB.messages.push(msg);
-  if (DB.messages.length > 5000) DB.messages.splice(0, DB.messages.length - 5000);
+  /* 聊天记录永久保留：不再按 5000 条裁剪，历史消息靠存档卷分页查看 */
   save();
   broadcast('message', msg);
   return msg;
