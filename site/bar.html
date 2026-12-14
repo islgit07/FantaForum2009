@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>酒吧 · 怪啖论坛</title>
 <link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-spy.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amarante&family=Noto+Serif+Khmer:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root {
     color-scheme: dark;
@@ -21,7 +24,7 @@
     --blood: #ff4d6d;
     --text: #ffe9f6;
     --mute: #b98cae;
-    --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+    --serif: "Amarante", "Noto Serif Khmer", "梦源黑体", "MXiangHei", "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -230,17 +233,59 @@
   .phase-tip b { color: var(--gold); }
 
   /* 卡牌 */
-  .hand { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+  .hand { display: flex; justify-content: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
   .card {
-    position: relative; width: 132px; padding: 12px 10px; text-align: center;
+    position: relative; width: 118px; min-height: 96px; padding: 10px 8px; text-align: center;
     background: linear-gradient(160deg, rgba(162,77,255,.22), rgba(28,10,32,.9));
     border: 1px solid var(--violet); border-radius: 8px; cursor: default;
+    display: flex; flex-direction: column; justify-content: center;
   }
   .card.usable { cursor: pointer; box-shadow: 0 0 16px rgba(162,77,255,.4); }
-  .card.usable:hover { transform: translateY(-3px); }
-  .card .k { font-family: var(--serif); font-size: 16px; color: #f6d9ff; }
-  .card .need { font-size: 10px; color: var(--mute); margin-top: 5px; }
+  .card.usable:hover { transform: translateY(-3px); border-color: var(--pink); box-shadow: 0 0 22px rgba(255,79,176,.55); }
+  .card .k { font-family: var(--serif); font-size: 15px; color: #f6d9ff; letter-spacing: .06em; }
+  .card .ic { font-size: 20px; line-height: 1; margin-bottom: 5px; }
+  .card .desc { font-size: 9.5px; color: #d9b7e6; margin-top: 6px; line-height: 1.35; }
+  .card .need { font-size: 9px; color: var(--gold); margin-top: 5px; }
   .card.locked { opacity: .5; }
+
+  /* 打牌环节提示条 */
+  .cards-tip {
+    text-align: center; font-size: 12px; color: #f0d4ea; line-height: 1.7;
+    margin: 10px 0 2px; padding: 8px 10px;
+    background: linear-gradient(90deg, rgba(162,77,255,.1), rgba(255,79,176,.1), rgba(162,77,255,.1));
+    border: 1px dashed var(--line-2); border-radius: 5px;
+  }
+  .cards-tip b { color: var(--gold); }
+
+  /* 轮到多杯：小圆点 */
+  .cup-dots { display: flex; justify-content: center; gap: 4px; margin-top: 2px; }
+  .cup-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.2); }
+  .cup-dots i.on { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+
+  /* 天使恶魔：黑白快速切换动画 */
+  .wheel {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+    background: rgba(6,2,9,.9);
+  }
+  .wheel .box { text-align: center; }
+  .wheel .face {
+    width: min(340px, calc(100vw - 40px)); height: 200px; display: grid; place-items: center;
+    border-radius: 12px; border: 3px solid #fff; margin: 0 auto;
+    font-family: var(--serif); font-weight: 700; letter-spacing: .12em;
+    animation: wheelFlash .09s steps(1) infinite;
+  }
+  .wheel .face.angel { background: #fff; color: #111; }
+  .wheel .face.demon { background: #0a0a0a; color: #fff; border-color: #ff4d6d; }
+  .wheel .big { font-size: 40px; line-height: 1.1; }
+  .wheel .sub { font-size: 14px; margin-top: 8px; letter-spacing: .2em; }
+  .wheel .stop {
+    margin-top: 22px; padding: 12px 34px; font-size: 16px; font-weight: 700;
+    color: #1a0512; background: linear-gradient(135deg, var(--pink), var(--gold));
+    border: 0; border-radius: 6px; box-shadow: 0 0 24px rgba(255,79,176,.6);
+  }
+  .wheel .stop:hover { filter: brightness(1.12); }
+  .wheel .locked-note { font-size: 12px; color: var(--gold); margin-top: 12px; min-height: 16px; }
+  @keyframes wheelFlash { 0% { filter: none; } 100% { filter: hue-rotate(0deg); } }
 
   /* 奖励 / 结果 */
   .winner {
@@ -388,7 +433,7 @@
 </header>
 
 <div class="notice">
-  <b>公告</b> <span id="noticeText">酒吧「酒诡」· 双人真人对战：每轮一人选酒、一人先喝，醉酒值先到 20 者吐魂出局。喝得越醉，酒诡卡越强。</span>
+  <b>公告</b> <span id="noticeText">酒吧「酒诡」· 双人真人对战：选酒 → 打牌 → 喝酒 → 结算。每轮剩下的酒会变成酒诡卡，先到各自死亡线者吐魂出局。</span>
 </div>
 <div class="err" id="err" hidden></div>
 
@@ -448,13 +493,13 @@
         <h4>酒 单</h4>
         <div class="side-note" id="sideNote">
           <div class="coin"><i></i> <span>酒吧 · 酒诡</span></div>
-          <div>淡酒 <b>1–3</b> 度<br>烈酒 <b>4–6</b> 度<br>地狱酒 <b>7–9</b> 度</div>
+          <div>淡酒 <b>1</b> 度<br>烈酒 <b>5</b> 度<br>恶魔酒 <b>9</b> 度（罕见）</div>
         </div>
       </div>
       <div class="panel">
         <h4>规 则</h4>
         <div class="side-note">
-          每轮换人：上桌先选酒、下桌先喝；下一轮反过来。醉酒值达 <b>20</b> 出局，超出 <b>30</b> 算「超醉」。
+          每轮换人选酒。选酒后双方<b>打牌</b>，谁想喝就点「喝酒」，或打出<b>魅惑</b>直接开喝。剩下的酒按杯数给两人各发牌。醉酒值达各自死亡线（初始 <b>20</b>）出局。
         </div>
       </div>
     </aside>
@@ -475,6 +520,20 @@
   <div class="sheet">
     <h3>发表情包</h3>
     <div class="emoji-grid" id="emojiGrid"></div>
+  </div>
+</div>
+
+<!-- 天使or恶魔：黑白快速切换，点暂停定格 -->
+<div class="wheel" id="wheelModal" hidden>
+  <div class="box">
+    <div class="face angel" id="wheelFace">
+      <div>
+        <div class="big" id="wheelBig">−3</div>
+        <div class="sub" id="wheelSub">天使 · 白开水</div>
+      </div>
+    </div>
+    <button class="stop" type="button" id="wheelStop">暂 停</button>
+    <div class="locked-note" id="wheelNote">命运正在 rotating…… 点暂停定格这一杯</div>
   </div>
 </div>
 
@@ -523,13 +582,22 @@
   }
 
   var PHASE_LABEL = {
-    waiting: '等待上桌', selecting: '选 酒', drinking: '喝 酒', reveal: '亮 牌', over: '终 局'
+    waiting: '等待上桌', selecting: '选 酒', cards: '打 牌', drinking: '喝 酒', reveal: '亮 牌', over: '终 局'
+  };
+  var CARD_INFO = {
+    peek:      { ic: '👁', label: '查验',        desc: '看一杯酒的度数' },
+    smash:     { ic: '🔨', label: '敲碎·跳过',   desc: '敲碎一杯，自己本轮不喝' },
+    lower:     { ic: '🍵', label: '醒酒·削上限', desc: '自己-6醉意，死亡线-1' },
+    angel:     { ic: '🕯', label: '天使or恶魔',  desc: '停动画：白开水和恶魔酒' },
+    doublecup: { ic: '🍶', label: '同时喝两杯',  desc: '自己本轮要喝两杯' },
+    charm:     { ic: '💫', label: '魅惑',        desc: '五成对家多喝一杯，直接开喝' },
+    doubleval: { ic: '🔥', label: '烈焰加倍',    desc: '选一杯，度数翻倍' }
   };
 
   function cupSVG(cup, revealed) {
     var v = cup.value;
-    var color = (v == null) ? '#7a4a72' : (v <= 3 ? '#ff77c8' : (v <= 6 ? '#a24dff' : '#ff4d6d'));
-    var lvl = (v == null) ? 0.5 : Math.min(1, 0.28 + v / 14);
+    var color = (v == null) ? '#7a4a72' : (v < 0 ? '#8fd3ff' : (v === 1 ? '#ff77c8' : (v === 5 ? '#a24dff' : '#ff4d6d')));
+    var lvl = (v == null) ? 0.5 : (v < 0 ? 0.12 : Math.min(1, 0.28 + v / 12));
     var lidY = 24 + (1 - lvl) * 34;
     return '<svg class="glass" viewBox="0 0 66 76">' +
       '<path d="M14 14 H52 L46 66 Q45 70 40 70 H26 Q21 70 20 66 Z" fill="rgba(255,255,255,.06)" stroke="#f4d7e9" stroke-opacity=".55" stroke-width="2"/>' +
@@ -575,7 +643,8 @@
     var sub = el('div', 'sub');
     var role = '';
     if (v.phase === 'selecting') role = (idx === v.selector ? '本轮选酒' : '本轮先喝');
-    else if (v.phase === 'drinking') role = (idx === v.selector ? '选酒方 · 后喝' : '先喝方');
+    else if (v.phase === 'cards') role = (idx === v.selector ? '选酒方 · 出牌' : '出牌 / 喊喝');
+    else if (v.phase === 'drinking') role = (idx === v.currentDrinker ? '正在选杯' : (idx === v.selector ? '选酒方 · 后喝' : '先喝方'));
     sub.textContent = role || (idx === 0 ? '上桌' : '下桌');
     who.appendChild(sub);
     box.appendChild(who);
@@ -590,15 +659,77 @@
     var s = v.seats[idx];
     var box = $('score' + idx);
     var cur = s ? s.drunk : 0;
+    var limit = s ? s.deathLimit : v.death;
     box.querySelector('.cur').textContent = String(cur);
-    box.querySelector('.max').textContent = String(v.death);
-    box.querySelector('.bar i').style.width = Math.min(100, cur / v.death * 100) + '%';
-    if (cur >= v.death - 6) box.classList.add('danger');
+    box.querySelector('.max').textContent = String(limit);
+    box.querySelector('.bar i').style.width = Math.min(100, cur / limit * 100) + '%';
+    if (cur >= limit - 6) box.classList.add('danger');
     else box.classList.remove('danger');
+  }
+
+  /* ---------- 打牌环节：出牌与选目标 ---------- */
+  var pendingCard = null;   /* 等待选目标杯的牌 key */
+  function clearPending() { pendingCard = null; }
+
+  function onPlayCard(c) {
+    if (c.needTarget) {
+      /* 天使恶魔：先选杯，再转轮盘定格；其余：选杯即生效 */
+      pendingCard = c.key;
+      if (view) render(view);   /* 重绘让目标杯变可点 */
+      var tip = $('phaseTip');
+      if (tip) tip.innerHTML = '点桌上的<b>一杯酒</b>作为「' + (CARD_INFO[c.key] ? CARD_INFO[c.key].label : c.key) + '」的目标。';
+      return;
+    }
+    /* 无需目标的牌直接打出 */
+    act({ type: 'card', key: c.key });
+  }
+
+  function onPickTargetForCard(idx) {
+    var key = pendingCard;
+    if (!key) return;
+    pendingCard = null;
+    if (key === 'angel') {
+      startWheel(idx);
+    } else {
+      act({ type: 'card', key: key, target: idx });
+    }
+  }
+
+  /* 天使or恶魔：黑白快速切换，点暂停定格为 -3 或 9 */
+  var wheelTimer = null, wheelState = false;
+  function paintWheel() {
+    var face = $('wheelFace'), big = $('wheelBig'), sub = $('wheelSub');
+    if (wheelState) {
+      face.className = 'face demon';
+      big.textContent = '9'; sub.textContent = '恶魔酒 · DEMON';
+    } else {
+      face.className = 'face angel';
+      big.textContent = '−3'; sub.textContent = '天使 · 白开水';
+    }
+  }
+  function startWheel(target) {
+    $('wheelModal').hidden = false;
+    $('wheelNote').textContent = '命运正在轮转…… 点暂停定格这一杯';
+    $('wheelStop').disabled = false;
+    wheelState = false; paintWheel();
+    clearInterval(wheelTimer);
+    wheelTimer = setInterval(function () { wheelState = !wheelState; paintWheel(); }, 85);
+    $('wheelStop').onclick = function () {
+      clearInterval(wheelTimer); wheelTimer = null;
+      var result = wheelState ? 9 : -3;
+      $('wheelFace').className = 'face ' + (wheelState ? 'demon' : 'angel');
+      $('wheelNote').textContent = wheelState ? '定格：恶魔酒 9 度！' : '定格：白开水 −3 度。';
+      $('wheelStop').disabled = true;
+      setTimeout(function () {
+        $('wheelModal').hidden = true;
+        act({ type: 'card', key: 'angel', target: target, result: result });
+      }, 700);
+    };
   }
 
   function render(v) {
     view = v;
+    if (v.phase !== 'cards') clearPending();
     $('roleText').textContent = v.mySeat >= 0
       ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
       : '旁听';
@@ -630,15 +761,21 @@
       var val = el('div', 'val' + (revealed ? '' : ' q'), revealed ? String(c.value) : '?');
       cup.appendChild(val);
       cup.appendChild(el('div', 'typ', c.type || '?'));
+      if (c.smashed) cup.style.opacity = '.5';
       if (c.takenBy !== -1) {
         var by = el('div', 'by' + (v.seats[c.takenBy] && v.seats[c.takenBy].me ? ' me' : ''),
           c.takenBy === v.mySeat ? '我' : (v.seats[c.takenBy] ? v.seats[c.takenBy].name.slice(0,4) : ''));
         cup.appendChild(by);
         cup.classList.add('chosen');
       }
-      if (canPickNow && c.takenBy === -1) {
+      if (canPickNow && c.takenBy === -1 && !c.smashed) {
         cup.classList.add('pickable');
         (function (i) { cup.onclick = function () { act({ type: 'pick', drink: i }); }; })(c.index);
+      } else if (pendingCard && v.phase === 'cards' && c.takenBy === -1) {
+        /* 打牌环节：为需要目标的牌选一杯 */
+        cup.classList.add('pickable');
+        cup.style.borderColor = 'var(--gold)';
+        (function (i) { cup.onclick = function () { onPickTargetForCard(i); }; })(c.index);
       }
       cupsBox.appendChild(cup);
     });
@@ -661,15 +798,28 @@
       if (v.can.confirm) {
         actions.appendChild(btn('换一组酒', 'ghost', function () { act({ type: 'reroll' }); }));
         actions.appendChild(btn('就是它了', 'gold', function () { act({ type: 'confirm' }); }));
-        tip.innerHTML = '你<b>选酒</b>：三杯度数你可见。选好点「就是它了」，对手先喝。';
+        tip.innerHTML = '你<b>选酒</b>：三杯度数你可见。选好点「就是它了」，进入打牌。';
       } else {
         tip.innerHTML = '<b>' + (v.seats[v.selector] ? v.seats[v.selector].name : '对手') + '</b> 正在选酒，稍候……';
       }
+    } else if (v.phase === 'cards') {
+      var ct = el('div', 'cards-tip');
+      if (v.can.go) {
+        actions.appendChild(btn('喝 酒', 'primary', function () { act({ type: 'go' }); }));
+        ct.innerHTML = '双方<b>自由出牌</b>：点下方酒诡卡使用。谁想开喝就点「喝酒」，或打出<b>魅惑</b>直接进喝酒。';
+      } else {
+        ct.innerHTML = '对手正在出牌或等他喊喝……你手里的牌在下方。';
+      }
+      tip.appendChild(ct);
     } else if (v.phase === 'drinking') {
       if (v.can.pick) {
-        tip.innerHTML = '轮到<b>你</b>喝：从三杯里选一杯。' + (v.mySeat === v.drinker ? '（你先喝）' : '（你后喝）');
+        var need = v.need && v.need[v.mySeat] ? v.need[v.mySeat] : 1;
+        var got = 0;
+        (v.cups || []).forEach(function (c) { if (c.takenBy === v.mySeat) got++; });
+        tip.innerHTML = '轮到<b>你</b>选杯' + (need > 1 ? '（本轮要喝 <b>' + need + '</b> 杯，已喝 ' + got + '）' : '') + '：点一杯喝掉。';
       } else {
-        tip.innerHTML = '等待对手选杯……';
+        var who = v.currentDrinker >= 0 && v.seats[v.currentDrinker] ? v.seats[v.currentDrinker].name : '对手';
+        tip.innerHTML = '等待 <b>' + who + '</b> 选杯……';
       }
     } else if (v.phase === 'reveal') {
       var r = v.reveal || {};
@@ -686,23 +836,20 @@
     }
     if (v.phase !== 'over') $('winner').hidden = true;
 
-    // 酒诡卡
+    // 酒诡卡（只在打牌环节能用）
     var hand = $('hand'); hand.textContent = '';
+    var canPlay = v.can.go && v.mySeat >= 0;
     if (v.hand && v.hand.length) {
       v.hand.forEach(function (c) {
-        var card = el('div', 'card' + (c.usable ? ' usable' : ' locked'));
-        card.appendChild(el('div', 'k', c.label));
-        card.appendChild(el('div', 'need', c.usable ? '点击使用' : ('需 ' + c.need + ' 醉意')));
-        if (c.usable) {
-          card.onclick = function () {
-            if (c.key === 'peek' || c.key === 'double' || c.key === 'smash') {
-              var i = window.prompt('选择酒杯编号（1/2/3）：', '1');
-              var n = Number(i) - 1;
-              if (n >= 0 && n <= 2) act({ type: 'card', target: n });
-            } else {
-              act({ type: 'card' });
-            }
-          };
+        var info = CARD_INFO[c.key] || { ic: '🎴', label: c.label, desc: '' };
+        var usable = canPlay;
+        var card = el('div', 'card' + (usable ? ' usable' : ' locked'));
+        card.appendChild(el('div', 'ic', info.ic));
+        card.appendChild(el('div', 'k', info.label));
+        card.appendChild(el('div', 'desc', info.desc));
+        card.appendChild(el('div', 'need', usable ? (c.needTarget ? '点卡后选一杯' : '点击使用') : '打牌环节可用'));
+        if (usable) {
+          card.onclick = function () { onPlayCard(c); };
         }
         hand.appendChild(card);
       });

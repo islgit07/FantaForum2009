@@ -1,12 +1,14 @@
 /* 怪啖论坛 · 酒吧「酒诡」双人 PVP（页面 /bar.html，接口 /api/bar/*）
  * 玩法取自《酒鬼女神的酒诡》的三杯盲选拼酒，改为真人双人对战：
  *  - 唯一房间：两人上桌（上桌/下桌），其余玩家旁听；关页即离席。
- *  - 每轮：选酒方选定一组酒（OK 确认 / NO 换一组），先喝方先从三杯里挑一杯喝，
- *    选酒方再从剩下两杯挑一杯喝；喝下即累加醉酒值，达到死亡线者「吐」。
- *  - 轮换：第 1 轮上桌选酒、下桌先喝；每轮交换，下一轮下桌选酒、上桌先喝。
- *  - 酒诡卡：查验/翻倍/砸杯/逼喝/醒酒，醉酒值越高解锁越强效果（越醉越强）。
- *  - 判定：一方醉酒值≥上限出局判负；双方同时≥上限为平局重开本轮；
- *    把对方灌到超出上限 10 点及以上为「超醉」。
+ *  - 每轮流程：选酒方选一组酒 →【打牌环节】双方自由出牌，直到有人点「喝酒」
+ *    或打出「魅惑」直接进入喝酒 → 喝酒（先喝方先喝、选酒方后喝）→ 亮牌结算。
+ *  - 酒杯度数只有 1 / 5 / 9，9 极少出现；天使恶魔牌可造出 -3 或 9 的酒。
+ *  - 结算后桌上没被喝的酒有几杯，两位玩家各随机抽几张酒诡卡（可累积）。
+ *  - 酒诡卡（7 种）：查验 / 敲碎并跳过 / 醒酒削上限 / 天使or恶魔 / 同时喝两杯 /
+ *    魅惑 / 加倍。出牌只在打牌环节进行。
+ *  - 判定：各自醉酒值达到自己的死亡线（初始 20，醒酒牌永久 -1）即出局；
+ *    双方同时到线为平局重开本轮；超出死亡线 10 点为「超醉」。
  * 状态在内存，重启清空；不使用 ws，进度走论坛现有 SSE（broadcastTo）。
  */
 'use strict';
@@ -15,13 +17,25 @@ module.exports = function installBar(deps) {
   const { route, sessionUser, httpError, sendJSON, readJSON, broadcastTo } = deps;
 
   const BAR_MAX_SEATS = 2;
-  const DEATH_LIMIT = 20;          /* 死亡线：醉酒值达到即出局 */
+  const DEATH_LIMIT = 20;          /* 初始死亡线：醉酒值达到即出局 */
   const OVERDRINK_MARGIN = 10;     /* 超醉：超出死亡线 10 点及以上 */
   const GRACE_MS = 10000;
   const SEEN_MS = 10000;
-  const REVEAL_MS = 5200;          /* 亮牌停留时长，前端据此自动进入下一轮 */
-  const cards = ['peek', 'double', 'smash', 'force', 'sober'];
-  const CARD_LABEL = { peek: '查验', double: '恶魔的祝福', smash: '破局', force: '迷乱之铃', sober: '醒酒' };
+  const REVEAL_MS = 6000;          /* 亮牌停留时长，前端据此自动进入下一轮 */
+
+  /* 7 种酒诡卡 */
+  const CARDS = ['peek', 'smash', 'lower', 'angel', 'doublecup', 'charm', 'doubleval'];
+  const CARD_LABEL = {
+    peek: '查验',
+    smash: '敲碎·跳过',
+    lower: '醒酒·削上限',
+    angel: '天使or恶魔',
+    doublecup: '同时喝两杯',
+    charm: '魅惑',
+    doubleval: '烈焰加倍'
+  };
+  /* 需要指定一杯酒作为目标的牌 */
+  const NEED_TARGET = { peek: 1, smash: 1, angel: 1, doubleval: 1 };
 
   const watchers = new Set();      /* 在 bar 页面的 uid */
   const presence = new Map();      /* uid -> SSE 连接计数 */
@@ -32,12 +46,12 @@ module.exports = function installBar(deps) {
     seats: [null, null],           /* [上桌, 下桌]，元素为玩家对象或 null */
     members: [],                   /* 在场所有人（含旁听） */
     selector: 0,                   /* 本轮选酒方座位号：0 上桌 / 1 下桌 */
-    drinks: [],                    /* 本轮三杯 [{id, value, type}] */
-    picked: {},                    /* {seatIndex: drinkIndex} 选择记录 */
+    drinks: [],                    /* 本轮三杯 [{id, value, type, smashed}] */
+    picked: {},                    /* {seatIndex: [drinkIdx,...]} 每人本轮喝掉的杯 */
+    effect: {},                    /* {uid:{smash,doublecup,charmHit}} 本轮出牌效果标记 */
+    peeks: {},                     /* {uid:[drinkIdx,...]} 本轮已查验的杯 */
+    hands: {},                     /* {uid:[cardKey,...]} 手牌（跨轮累积） */
     reveal: null,                  /* 亮牌结算数据 */
-    hands: {},                     /* {uid: [cardKey,...]} 手牌 */
-    usedCards: {},                 /* {uid: true} 本轮是否已用牌 */
-    extra: {},                     /* {uid: [{kind,value}]} 本轮卡牌对醉酒值的临时增减 */
     logs: [], seq: 0,
     winner: null,                  /* {seat, reason, overdrink} */
     lastRound: 0
@@ -58,17 +72,17 @@ module.exports = function installBar(deps) {
     return t - (m.lastSeen || 0) < SEEN_MS;
   }
   const seatFull = () => B.seats[0] && B.seats[1];
-  function playing() { return B.phase === 'selecting' || B.phase === 'drinking' || B.phase === 'reveal'; }
+  function playing() { return B.phase === 'selecting' || B.phase === 'cards' || B.phase === 'drinking' || B.phase === 'reveal'; }
+  function drinker() { return 1 - B.selector; }
 
-  /* 三杯酒：度数 1~9 随机，保证至少有一杯「安全」(1~3) 和一点风险。
-     外加 type 仅用于显示文案，不影响数值。 */
+  /* 三杯酒：度数只有 1 / 5 / 9，9 极少出现（约 5%）。 */
   function makeDrinks() {
     const arr = [];
     for (let i = 0; i < 3; i++) {
-      const value = 1 + Math.floor(Math.random() * 9);
-      arr.push({ id: i, value: value, type: value <= 3 ? '淡酒' : (value <= 6 ? '烈酒' : '地狱酒') });
+      const r = Math.random();
+      const value = r < 0.05 ? 9 : (r < 0.5 ? 1 : 5);
+      arr.push({ id: i, value: value, type: value === 1 ? '淡酒' : (value === 5 ? '烈酒' : '恶魔酒'), smashed: false });
     }
-    /* 洗乱顺序，避免固定三杯强弱位置 */
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
@@ -76,13 +90,21 @@ module.exports = function installBar(deps) {
     arr.forEach((d, i) => { d.id = i; });
     return arr;
   }
+  function randomCard() { return CARDS[Math.floor(Math.random() * CARDS.length)]; }
+  function drawCards(n) {
+    for (let i = 0; i < 2; i++) {
+      const s = B.seats[i];
+      if (!s) continue;
+      if (!B.hands[s.id]) B.hands[s.id] = [];
+      for (let k = 0; k < n; k++) B.hands[s.id].push(randomCard());
+    }
+  }
 
   function refresh() {
     const t = now();
     const keep = B.members.filter(function (m) { return isOnline(m, t); });
     let changed = keep.length !== B.members.length;
     if (changed) B.members = keep;
-    /* 对局中离线按弃权处理：直接判对方胜 */
     if (playing()) {
       for (let i = 0; i < B.seats.length; i++) {
         const s = B.seats[i];
@@ -93,7 +115,6 @@ module.exports = function installBar(deps) {
         }
       }
     } else if (changed) {
-      /* 等待阶段有人离开，空出座位 */
       for (let i = 0; i < B.seats.length; i++) {
         const s = B.seats[i];
         if (s && !B.members.some(function (m) { return m.id === s.id; })) { B.seats[i] = null; }
@@ -104,8 +125,8 @@ module.exports = function installBar(deps) {
 
   function resetRoom() {
     B.phase = 'waiting'; B.round = 0; B.selector = 0;
-    B.drinks = []; B.picked = {}; B.reveal = null;
-    B.hands = {}; B.usedCards = {}; B.extra = {};
+    B.drinks = []; B.picked = {}; B.effect = {}; B.peeks = {};
+    B.reveal = null; B.hands = {};
     B.winner = null; B.lastRound = 0;
     B.seats = [null, null];
     log('房间已重置，等待两位玩家上桌。');
@@ -118,31 +139,49 @@ module.exports = function installBar(deps) {
     log(B.seats[winSeat].name + ' 获胜：' + reason);
   }
 
+  function clearRoundFlags() {
+    B.picked = {}; B.effect = {}; B.peeks = {};
+    for (let i = 0; i < 2; i++) if (B.seats[i]) B.picked[i] = [];
+  }
+
   function beginRound() {
     B.round += 1;
     B.selector = (B.round - 1) % 2;   /* 第1轮上桌(0)选酒，之后交替 */
     B.drinks = makeDrinks();
-    B.picked = {}; B.reveal = null;
-    B.usedCards = {}; B.extra = {};
-    /* 每人每轮抽 1 张酒诡卡 */
-    for (let i = 0; i < 2; i++) {
-      const s = B.seats[i];
-      if (s) B.hands[s.id] = [cards[Math.floor(Math.random() * cards.length)]];
-    }
+    B.reveal = null;
+    clearRoundFlags();
     B.phase = 'selecting';
-    log('第 ' + B.round + ' 轮：' + B.seats[B.selector].name + ' 选酒，' + B.seats[1 - B.selector].name + ' 先喝。');
+    log('第 ' + B.round + ' 轮：' + B.seats[B.selector].name + ' 选酒，' + B.seats[drinker()].name + ' 先喝。');
   }
 
-  function drinker() { return 1 - B.selector; }
+  /* 某人本轮该喝几杯：默认 1；敲碎 -1、同时喝两杯 +1、被魅惑命中 +1 */
+  function needCups(si) {
+    const s = B.seats[si];
+    if (!s) return 0;
+    const e = B.effect[s.id] || {};
+    let n = 1 + (e.doublecup ? 1 : 0) + (e.charmHit ? 1 : 0) - (e.smash ? 1 : 0);
+    return Math.max(0, Math.min(3, n));
+  }
+  /* 喝酒阶段当前轮到谁选杯：先喝方选够，再选酒方选够 */
+  function currentDrinker() {
+    const order = [drinker(), B.selector];
+    for (const si of order) {
+      const got = (B.picked[si] || []).length;
+      if (got < needCups(si)) return si;
+    }
+    return -1;
+  }
+  function takenCup(di) {
+    for (let si = 0; si < 2; si++) if ((B.picked[si] || []).indexOf(di) !== -1) return si;
+    return -1;
+  }
 
-  /* 把座位最终的醉酒值算出来（含卡牌临时增减） */
-  function drunkOf(seatIdx) {
-    const s = B.seats[seatIdx];
+  /* 座位最终醉酒值（本轮喝下的酒 + 卡牌对单杯的改动） */
+  function drunkOf(si) {
+    const s = B.seats[si];
     if (!s) return 0;
     let sum = 0;
-    const idx = B.picked[seatIdx];
-    if (idx != null && B.drinks[idx]) sum += B.drinks[idx].value;
-    (B.extra[s.id] || []).forEach(function (e) { sum += e.value; });
+    (B.picked[si] || []).forEach(function (di) { if (B.drinks[di]) sum += B.drinks[di].value; });
     return sum;
   }
 
@@ -151,47 +190,51 @@ module.exports = function installBar(deps) {
     B.lastRound = B.round;
     const sel = B.selector, drk = drinker();
     const a = Math.max(0, drunkOf(sel)), b = Math.max(0, drunkOf(drk));
-    B.reveal = {
-      at: now(),
-      selector: sel, drinker: drk,
-      values: [a, b],
-      drinks: B.drinks.map(function (d, i) {
-        return { value: d.value, type: d.type, takenBy: (B.picked[0] === i ? 0 : (B.picked[1] === i ? 1 : -1)) };
-      })
-    };
-    /* 累加到玩家醉酒值 */
+    const drinkList = B.drinks.map(function (d, i) {
+      let takenBy = -1;
+      for (let si = 0; si < 2; si++) if ((B.picked[si] || []).indexOf(i) !== -1) takenBy = si;
+      return { value: d.value, type: d.type, smashed: !!d.smashed, takenBy: takenBy };
+    });
+    B.reveal = { at: now(), selector: sel, drinker: drk, values: [a, b], drinks: drinkList };
     B.seats[sel].drunk += a;
     B.seats[drk].drunk += b;
     B.reveal.totals = [B.seats[0].drunk, B.seats[1].drunk];
+    B.reveal.limits = [B.seats[0].deathLimit, B.seats[1].deathLimit];
 
-    const over0 = B.seats[0].drunk >= DEATH_LIMIT + OVERDRINK_MARGIN;
-    const over1 = B.seats[1].drunk >= DEATH_LIMIT + OVERDRINK_MARGIN;
-    const dead0 = B.seats[0].drunk >= DEATH_LIMIT;
-    const dead1 = B.seats[1].drunk >= DEATH_LIMIT;
+    /* 结算后发牌：桌上没被喝的酒有几杯，两位玩家各抽几张 */
+    const takenCount = (B.picked[0] || []).length + (B.picked[1] || []).length;
+    const leftover = Math.max(0, 3 - takenCount);
+    drawCards(leftover);
+    B.reveal.drawn = leftover;
+    if (leftover > 0) log('桌上剩 ' + leftover + ' 杯未喝，两人各抽 ' + leftover + ' 张酒诡卡。');
+
+    const lim0 = B.seats[0].deathLimit, lim1 = B.seats[1].deathLimit;
+    const over0 = B.seats[0].drunk >= lim0 + OVERDRINK_MARGIN;
+    const over1 = B.seats[1].drunk >= lim1 + OVERDRINK_MARGIN;
+    const dead0 = B.seats[0].drunk >= lim0;
+    const dead1 = B.seats[1].drunk >= lim1;
 
     if (dead0 && dead1) {
-      /* 平局：双方醉酒值归零，重开本轮（同一选酒方） */
       B.seats[0].drunk = 0; B.seats[1].drunk = 0;
       B.reveal.tie = true;
       log('两人同时喝到死亡线，平局！醉酒值清零，重开本轮。');
       return;
     }
     if (dead0 && !dead1) {
-      endGame(1, '对方喝到 ' + B.seats[0].drunk + ' 点，超过死亡线 ' + DEATH_LIMIT + '，吐魂出局。', over0);
+      endGame(1, '对方喝到 ' + B.seats[0].drunk + ' 点，超过死亡线 ' + lim0 + '，吐魂出局。', over0);
       return;
     }
     if (dead1 && !dead0) {
-      endGame(0, '对方喝到 ' + B.seats[1].drunk + ' 点，超过死亡线 ' + DEATH_LIMIT + '，吐魂出局。', over1);
+      endGame(0, '对方喝到 ' + B.seats[1].drunk + ' 点，超过死亡线 ' + lim1 + '，吐魂出局。', over1);
       return;
     }
-    log('第 ' + B.round + ' 轮结算：上桌 ' + B.seats[0].drunk + ' 点，下桌 ' + B.seats[1].drunk + ' 点。');
+    log('第 ' + B.round + ' 轮结算：上桌 ' + B.seats[0].drunk + '/' + lim0 + '，下桌 ' + B.seats[1].drunk + '/' + lim1 + ' 醉意。');
   }
 
   function nextAfterReveal() {
     if (B.phase !== 'reveal') return;
     if (B.reveal && B.reveal.tie) {
-      /* 平局重开本轮：回到选酒阶段，保持同一选酒方 */
-      B.drinks = makeDrinks(); B.picked = {}; B.usedCards = {}; B.extra = {};
+      B.drinks = makeDrinks(); clearRoundFlags();
       B.reveal = null; B.phase = 'selecting';
       return;
     }
@@ -211,7 +254,7 @@ module.exports = function installBar(deps) {
     if (B.seats[seatIdx]) throw httpError(400, '这个座位已经有人了。');
     if (playing()) throw httpError(400, '对局进行中，不能换座位。');
     if (seatOf(u.id) !== -1) throw httpError(400, '你已经在桌上了。');
-    B.seats[seatIdx] = { id: u.id, name: nameOf(u), avatar: u.avatar || null, drunk: 0 };
+    B.seats[seatIdx] = { id: u.id, name: nameOf(u), avatar: u.avatar || null, drunk: 0, deathLimit: DEATH_LIMIT };
     log(B.seats[seatIdx].name + ' 坐上' + (seatIdx === 0 ? '上' : '下') + '桌。');
   }
   function stand(u) {
@@ -228,7 +271,8 @@ module.exports = function installBar(deps) {
     if (!seatFull()) throw httpError(400, '需要两位玩家上桌才能开始。');
     if (playing()) throw httpError(400, '对局已经开始。');
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
-    B.round = 0; B.winner = null;
+    B.seats[0].deathLimit = DEATH_LIMIT; B.seats[1].deathLimit = DEATH_LIMIT;
+    B.hands = {}; B.round = 0; B.winner = null;
     log('对局开始！');
     beginRound();
   }
@@ -240,81 +284,105 @@ module.exports = function installBar(deps) {
     B.drinks = makeDrinks();
     log(B.seats[B.selector].name + ' 换了一组酒。');
   }
+  /* 选酒方确认 → 进入打牌环节 */
   function confirmDrinks(u) {
     refresh();
     if (B.phase !== 'selecting') throw httpError(400, '现在不是选酒阶段。');
     if (seatOf(u.id) !== B.selector) throw httpError(400, '只有本轮选酒方能确认。');
+    B.phase = 'cards';
+    log(B.seats[B.selector].name + ' 选定了这组酒，进入打牌环节。');
+  }
+  /* 任一方点「喝酒」→ 结束打牌环节，进入喝酒 */
+  function goDrink(u) {
+    refresh();
+    if (B.phase !== 'cards') throw httpError(400, '现在不是打牌环节。');
+    const si = seatOf(u.id);
+    if (si === -1) throw httpError(400, '只有桌上的玩家能advance。');
     B.phase = 'drinking';
-    log(B.seats[B.selector].name + ' 选定了这组酒，' + B.seats[drinker()].name + ' 先喝。');
+    log(B.seats[si].name + ' 喊了一声「喝」，进入喝酒环节。');
   }
   function pick(u, drinkIdx) {
     refresh();
     if (B.phase !== 'drinking') throw httpError(400, '现在不是喝酒阶段。');
-    const si = seatOf(u.id);
-    if (si === -1) throw httpError(400, '你不在对局中。');
-    const expected = Object.keys(B.picked).length === 0 ? drinker() : B.selector;
-    if (si !== expected) throw httpError(400, '还没轮到你选杯。');
-    if (!Number.isInteger(drinkIdx) || drinkIdx < 0 || drinkIdx >= 3) throw httpError(400, '酒杯不合法。');
-    if (B.picked[0] === drinkIdx || B.picked[1] === drinkIdx) throw httpError(400, '这杯已经被喝掉了。');
-    B.picked[si] = drinkIdx;
-    log(B.seats[si].name + ' 选了第 ' + (drinkIdx + 1) + ' 杯（' + B.drinks[drinkIdx].type + '）。');
-    if (Object.keys(B.picked).length === 2) resolveReveal();
+    const si = currentDrinker();
+    if (si === -1) throw httpError(400, '本轮酒已经喝完了。');
+    if (si !== seatOf(u.id)) throw httpError(400, '还没轮到你选杯。');
+    if (!Number.isInteger(drinkIdx) || drinkIdx < 0 || drinkIdx >= B.drinks.length) throw httpError(400, '酒杯不合法。');
+    if (B.drinks[drinkIdx].smashed) throw httpError(400, '这杯已经敲碎了。');
+    if (takenCup(drinkIdx) !== -1) throw httpError(400, '这杯已经被喝掉了。');
+    B.picked[si].push(drinkIdx);
+    log(B.seats[si].name + ' 喝了第 ' + (drinkIdx + 1) + ' 杯（' + B.drinks[drinkIdx].value + ' 度 ' + B.drinks[drinkIdx].type + '）。');
+    if (currentDrinker() === -1) resolveReveal();
   }
-  function useCard(u, target) {
-    refresh();
-    if (B.phase !== 'selecting' && B.phase !== 'drinking') throw httpError(400, '现在不能用酒诡卡。');
-    const uid = u.id;
-    if (B.usedCards[uid]) throw httpError(400, '本轮已经用过酒诡卡了。');
-    const hand = B.hands[uid] || [];
-    if (!hand.length) throw httpError(400, '你没有酒诡卡。');
-    const card = hand[0];
-    const need = { peek: 0, double: 3, smash: 6, force: 10, sober: 13 }[card];
-    const seatIdx = seatOf(uid);
-    if (seatIdx < 0) throw httpError(400, '你不在对局中。');
-    if (B.seats[seatIdx].drunk < need) throw httpError(400, CARD_LABEL[card] + '需要醉酒值达到 ' + need + ' 点才能使用（越醉越强）。');
 
-    if (card === 'peek') {
-      /* 查验：揭示一杯的度数（不改动数值） */
-      const ti = Number(target);
-      if (!Number.isInteger(ti) || ti < 0 || ti >= 3) throw httpError(400, '请选择要查验的酒杯。');
-      B.hands[uid] = [];
-      B.extra[uid] = B.extra[uid] || [];
-      B.extra[uid].push({ kind: 'peek', value: 0, drink: ti });
-      log(nameOf(u) + ' 查验了第 ' + (ti + 1) + ' 杯：' + B.drinks[ti].value + ' 度。');
-    } else if (card === 'double') {
-      /* 恶魔的祝福：把一杯的度数翻倍 */
-      const ti = Number(target);
-      if (!Number.isInteger(ti) || ti < 0 || ti >= 3) throw httpError(400, '请选择要加倍的酒杯。');
-      const add = B.drinks[ti].value;
-      B.drinks[ti].value += add; B.drinks[ti].type = '祝福烈酒';
-      B.hands[uid] = [];
-      log(nameOf(u) + ' 让第 ' + (ti + 1) + ' 杯翻倍成 ' + B.drinks[ti].value + ' 度。');
-    } else if (card === 'smash') {
-      /* 破局：砸掉一杯，改喝 0 度 */
-      const ti = Number(target);
-      if (!Number.isInteger(ti) || ti < 0 || ti >= 3) throw httpError(400, '请选择要砸掉的酒杯。');
-      B.drinks[ti].value = 0; B.drinks[ti].type = '已砸碎';
-      B.hands[uid] = [];
-      log(nameOf(u) + ' 砸碎了第 ' + (ti + 1) + ' 杯。');
-    } else if (card === 'force') {
-      /* 迷乱之铃：对方本轮醉酒值 +3 */
-      const other = 1 - seatIdx;
-      const os = B.seats[other];
-      B.extra[os.id] = B.extra[os.id] || [];
-      B.extra[os.id].push({ kind: 'force', value: 3 });
-      B.hands[uid] = [];
-      log(nameOf(u) + ' 摇响迷乱之铃，对方额外 +3 醉意。');
-    } else if (card === 'sober') {
-      /* 醒酒：自己本轮醉酒值 -4（可能变负，按 0 结算由前端展示） */
-      B.extra[uid] = B.extra[uid] || [];
-      B.extra[uid].push({ kind: 'sober', value: -4 });
-      B.hands[uid] = [];
-      log(nameOf(u) + ' 喝了醒酒汤，本轮 -4 醉意。');
+  /* 打牌环节出牌 */
+  function useCard(u, b) {
+    refresh();
+    if (B.phase !== 'cards') throw httpError(400, '只能在打牌环节使用酒诡卡。');
+    const uid = u.id;
+    const hand = B.hands[uid] || [];
+    const key = String((b && b.key) || '');
+    const hi = hand.indexOf(key);
+    if (hi < 0) throw httpError(400, '你没有这张酒诡卡。');
+    const si = seatOf(uid);
+    if (si < 0) throw httpError(400, '你不在对局中。');
+    const target = Number(b && b.target);
+    const needT = !!NEED_TARGET[key];
+
+    if (needT) {
+      if (!Number.isInteger(target) || target < 0 || target >= B.drinks.length) throw httpError(400, '请选择一杯酒。');
     }
-    B.usedCards[uid] = true;
+    if (key === 'smash' && takenCup(target) !== -1) throw httpError(400, '这杯已经被喝掉了。');
+
+    if (key === 'peek') {
+      B.peeks[uid] = B.peeks[uid] || [];
+      if (B.peeks[uid].indexOf(target) === -1) B.peeks[uid].push(target);
+      log(nameOf(u) + ' 查验了第 ' + (target + 1) + ' 杯：' + B.drinks[target].value + ' 度。');
+    } else if (key === 'smash') {
+      B.drinks[target].value = 0; B.drinks[target].type = '已敲碎'; B.drinks[target].smashed = true;
+      B.effect[uid] = B.effect[uid] || {}; B.effect[uid].smash = true;
+      log(nameOf(u) + ' 敲碎了第 ' + (target + 1) + ' 杯，本轮跳过不喝。');
+    } else if (key === 'lower') {
+      B.seats[si].drunk = Math.max(0, B.seats[si].drunk - 6);
+      B.seats[si].deathLimit = Math.max(1, B.seats[si].deathLimit - 1);
+      log(nameOf(u) + ' 饮下醒酒汤：-6 醉意，死亡线降为 ' + B.seats[si].deathLimit + '。');
+    } else if (key === 'angel') {
+      const result = Number(b && b.result);
+      if (result !== -3 && result !== 9) throw httpError(400, '天使恶魔需要确定结果。');
+      B.drinks[target].value = result;
+      B.drinks[target].type = result === -3 ? '天使·白开水' : '恶魔酒';
+      B.drinks[target].smashed = false;
+      log(nameOf(u) + ' 转动命运之轮：第 ' + (target + 1) + ' 杯变成 ' + result + ' 度' + (result === -3 ? '（白开水）' : '（恶魔酒）') + '。');
+    } else if (key === 'doublecup') {
+      B.effect[uid] = B.effect[uid] || {}; B.effect[uid].doublecup = true;
+      log(nameOf(u) + ' 豪饮一口：本轮自己要喝两杯。');
+    } else if (key === 'charm') {
+      const other = 1 - si;
+      const hit = Math.random() < 0.5;
+      B.effect[uid] = B.effect[uid] || {}; B.effect[uid].charmUsed = true;
+      if (hit && B.seats[other]) {
+        B.effect[B.seats[other].id] = B.effect[B.seats[other].id] || {};
+        B.effect[B.seats[other].id].charmHit = true;
+      }
+      log(nameOf(u) + ' 施展魅惑：' + (hit ? B.seats[other].name + ' 被蛊惑，要多喝一杯！' : B.seats[other].name + ' 识破了魅惑。'));
+    } else if (key === 'doubleval') {
+      B.drinks[target].value *= 2;
+      B.drinks[target].type = '烈焰·' + B.drinks[target].type;
+      log(nameOf(u) + ' 点燃第 ' + (target + 1) + ' 杯：度数翻倍成 ' + B.drinks[target].value + '。');
+    } else {
+      throw httpError(400, '未知的酒诡卡。');
+    }
+
+    hand.splice(hi, 1);
+    B.hands[uid] = hand;
+    /* 魅惑：立刻结束打牌环节，进入喝酒 */
+    if (key === 'charm') {
+      B.phase = 'drinking';
+      log('魅惑生效，直接进入喝酒环节。');
+    }
   }
+
   function nextRound(u) {
-    /* 结算阶段由任一座位玩家推进（前端会自动，也可手动点） */
     refresh();
     if (B.phase !== 'reveal') return;
     if (seatOf(u.id) === -1) throw httpError(400, '只有桌上玩家能继续。');
@@ -325,7 +393,8 @@ module.exports = function installBar(deps) {
     if (seatOf(u.id) === -1) throw httpError(400, '只有桌上玩家能重开。');
     if (!seatFull()) throw httpError(400, '需要两位玩家。');
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
-    B.round = 0; B.winner = null;
+    B.seats[0].deathLimit = DEATH_LIMIT; B.seats[1].deathLimit = DEATH_LIMIT;
+    B.hands = {}; B.round = 0; B.winner = null;
     beginRound();
     log('再来一局！');
   }
@@ -340,61 +409,63 @@ module.exports = function installBar(deps) {
       case 'start': startGame(u); break;
       case 'reroll': reroll(u); break;
       case 'confirm': confirmDrinks(u); break;
+      case 'go': goDrink(u); break;
       case 'pick': pick(u, Number(b.drink)); break;
-      case 'card': useCard(u, b.target); break;
+      case 'card': useCard(u, b); break;
       case 'next': nextRound(u); break;
       case 'restart': restart(u); break;
       default: throw httpError(400, '未知操作。');
     }
   }
 
-  /* ---------- 视图：按 uid 裁剪信息（只有当事人看得到自己的牌） ---------- */
+  /* ---------- 视图：按 uid 裁剪信息（只有当事人看得到自己的牌与查验） ---------- */
   function view(uid) {
     refresh();
     const si = seatOf(uid);
-    const inGame = si !== -1 && playing();
     const seated = si !== -1;
+    const inGame = seated && playing();
     const seatView = B.seats.map(function (s) {
       if (!s) return null;
       return {
         id: s.id, name: s.name, avatar: s.avatar, drunk: s.drunk,
-        me: s.id === uid
+        deathLimit: s.deathLimit, me: s.id === uid
       };
     });
-    /* 三杯：喝之前只显示 ?，喝过/查验后揭示 */
-    const peekMap = {};
-    if (inGame && (B.extra[uid] || []).length) {
-      (B.extra[uid] || []).forEach(function (e) { if (e.kind === 'peek') peekMap[e.drink] = B.drinks[e.drink] && B.drinks[e.drink].value; });
-    }
+    const peekList = (inGame && (B.peeks[uid] || [])) || [];
     const cups = B.drinks.map(function (d, i) {
-      const taken = (B.picked[0] === i) ? 0 : (B.picked[1] === i ? 1 : -1);
-      const revealed = B.phase === 'reveal' || taken !== -1 || (peekMap[i] != null) || (inGame && B.phase === 'selecting' && si === B.selector);
+      let takenBy = -1;
+      for (let s = 0; s < 2; s++) if ((B.picked[s] || []).indexOf(i) !== -1) takenBy = s;
+      const revealed = B.phase === 'reveal' || takenBy !== -1 || peekList.indexOf(i) !== -1 ||
+        (inGame && (B.phase === 'selecting' || B.phase === 'cards') && si === B.selector);
       return {
-        index: i, takenBy: taken,
+        index: i, takenBy: takenBy, smashed: !!d.smashed,
         value: revealed ? d.value : null,
         type: revealed ? d.type : '?'
       };
     });
-    const hand = (seated && (B.hands[uid] || []).length)
-      ? [{ key: B.hands[uid][0], label: CARD_LABEL[B.hands[uid][0]], need: { peek: 0, double: 3, smash: 6, force: 10, sober: 13 }[B.hands[uid][0]], usable: B.seats[si].drunk >= { peek: 0, double: 3, smash: 6, force: 10, sober: 13 }[B.hands[uid][0]] && !B.usedCards[uid] && (B.phase === 'selecting' || B.phase === 'drinking') }]
-      : [];
+    const hand = seated ? (B.hands[uid] || []).map(function (k) {
+      return { key: k, label: CARD_LABEL[k], needTarget: !!NEED_TARGET[k] };
+    }) : [];
+    const cur = B.phase === 'drinking' ? currentDrinker() : -1;
     return {
       phase: B.phase, round: B.round,
-      seats: seatView,
-      mySeat: si,
+      seats: seatView, mySeat: si,
       selector: B.selector, drinker: drinker(),
       cups: cups,
       death: DEATH_LIMIT, overdrinkMargin: OVERDRINK_MARGIN,
+      need: [needCups(0), needCups(1)],
+      currentDrinker: cur,
       reveal: B.reveal,
       winner: B.winner,
-      hand: hand, usedCard: !!B.usedCards[uid],
+      hand: hand,
       can: {
         sit0: !B.seats[0] && !playing(),
         sit1: !B.seats[1] && !playing(),
         start: seated && seatFull() && B.phase === 'waiting',
         reroll: seated && si === B.selector && B.phase === 'selecting',
         confirm: seated && si === B.selector && B.phase === 'selecting',
-        pick: seated && B.phase === 'drinking' && si === (Object.keys(B.picked).length === 0 ? drinker() : B.selector) && !B.picked[si],
+        go: seated && B.phase === 'cards',
+        pick: seated && B.phase === 'drinking' && cur === si,
         next: seated && B.phase === 'reveal',
         restart: seated && B.phase === 'over'
       },
@@ -408,8 +479,6 @@ module.exports = function installBar(deps) {
     for (const uid of watchers) { try { broadcastTo(uid, 'bar', view(uid)); } catch (_) {} }
   }
 
-  /* 记录一次活跃：确保玩家在场名单里并刷新 lastSeen（坐下/操作时调用，
-     这样即使 SSE 连接尚未建立或短暂波动，在座玩家也不会被误判离线清座位） */
   function touch(u) {
     let m = B.members.find(function (x) { return x.id === u.id; });
     if (!m) {
