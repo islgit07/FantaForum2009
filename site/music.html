@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GR4VES 音像店 · 怪啖论坛</title>
+<link rel="stylesheet" href="/assets/forum.css">
+<style>
+:root { --store-red: #ed3828; --store-red-hot: #ff5940; --store-bg: #060708; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--store-bg); color: #dedede; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+a { color: inherit; }
+
+.store { max-width: 760px; margin: 0 auto; padding: 18px 16px 60px; position: relative; z-index: 1; }
+
+/* 播放时的飘音符：只在电脑端、只在页面两侧（中间播放区不挤），暂停即停 */
+.float-note { position: fixed; bottom: -7vh; z-index: 0; pointer-events: none; user-select: none;
+  color: var(--store-red); opacity: 0; line-height: 1;
+  animation: noteRise linear forwards;
+  text-shadow: 0 0 10px rgba(237,56,40,.35); }
+@keyframes noteRise {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  10% { opacity: var(--note-op, .4); }
+  72% { opacity: var(--note-op, .4); }
+  100% { transform: translateY(-112vh) translateX(var(--note-dx, 0)) rotate(var(--note-rot, 24deg)); opacity: 0; }
+}
+@media (max-width: 899px), (pointer: coarse) { .float-note { display: none !important; } }
+
+/* 门头：霓虹招牌 */
+.brand-card { display: flex; align-items: flex-end; gap: 14px; padding: 22px 18px 18px; border: 1px solid #2a1210;
+  border-radius: 12px; background: linear-gradient(160deg, #10080a 0%, #060708 65%); position: relative; overflow: hidden; }
+.brand-card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 12% 0%, rgba(237,56,40,.14), transparent 55%); }
+.brand-name { font-size: 30px; font-weight: 800; letter-spacing: .06em; color: #ff5940;
+  text-shadow: 0 0 14px rgba(237,56,40,.55), 0 0 40px rgba(237,56,40,.25); line-height: 1; }
+.brand-sub { color: #bec3c5; font-size: 12px; margin-top: 7px; letter-spacing: .12em; }
+.brand-badge { margin-left: auto; font-family: var(--mono, "Courier New", monospace); font-size: 11px; color: #7c8288;
+  border: 1px solid #2a2f33; border-radius: 6px; padding: 5px 9px; }
+
+/* 唱机 */
+.deck { margin-top: 14px; border: 1px solid #1d2024; border-radius: 12px;
+  background: #0a0c0e; padding: 16px; display: flex; gap: 18px; align-items: center; }
+.vinyl { width: 108px; height: 108px; flex: none; border-radius: 50%; position: relative;
+  background: repeating-radial-gradient(circle at 50% 50%, #101114 0 2px, #16181c 2px 4px);
+  box-shadow: 0 4px 18px rgba(0,0,0,.6), inset 0 0 0 1px #22262b; }
+.vinyl::before { content: ""; position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, #ed3828 0 42%, #060708 43% 100%); box-shadow: 0 0 12px rgba(237,56,40,.4); }
+.vinyl::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; background: #060708; }
+.vinyl.spin { animation: spin 3.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.deck-main { flex: 1; min-width: 0; }
+.np-name { font-size: 17px; font-weight: 700; color: #dedede; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-by { font-size: 11.5px; color: #7c8288; margin-top: 3px; }
+.seek { width: 100%; margin: 12px 0 4px; height: 5px; -webkit-appearance: none; appearance: none;
+  background: #1d2024; border-radius: 3px; cursor: pointer; }
+.seek::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--store-red); box-shadow: 0 0 8px rgba(237,56,40,.6); }
+.seek::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--store-red); }
+.time-row { display: flex; justify-content: space-between; font-size: 10.5px; color: #7c8288; font-family: var(--mono, "Courier New", monospace); }
+.ctrls { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ctrls button { background: #101114; border: 1px solid #23262b; border-radius: 8px; color: #bec3c5;
+  min-width: 34px; height: 32px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; font-size: 12px; }
+.ctrls button:hover { border-color: var(--store-red); color: #ff5940; }
+.ctrls .big { width: 44px; height: 40px; background: var(--store-red); border-color: var(--store-red); color: #fff; }
+.ctrls .big:hover { background: var(--store-red-hot); }
+.ctrls .on { color: #ff5940; border-color: var(--store-red); }
+.vol { flex: 1; min-width: 50px; height: 5px; -webkit-appearance: none; appearance: none; background: #1d2024; border-radius: 3px; cursor: pointer; }
+.vol::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #bec3c5; }
+.vol::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #bec3c5; }
+
+/* 货架 */
+.shelf { margin-top: 16px; border: 1px solid #1d2024; border-radius: 12px; background: #0a0c0e; overflow: hidden; }
+.shelf-head { display: flex; align-items: baseline; gap: 8px; padding: 11px 14px 9px; border-bottom: 1px solid #1d2024; }
+.shelf-title { font-size: 13.5px; font-weight: 700; letter-spacing: .08em; color: #ff5940; }
+.shelf-count { font-size: 11px; color: #7c8288; }
+.track { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #101114; }
+.track:last-child { border-bottom: 0; }
+.track:hover { background: rgba(237,56,40,.05); }
+.track.on { background: rgba(237,56,40,.1); }
+.t-idx { flex: none; width: 22px; text-align: center; font-family: var(--mono, "Courier New", monospace); font-size: 11px; color: #5c6267; }
+.track.on .t-idx { color: #ff5940; }
+.t-name { flex: 1; min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dedede; }
+.track.on .t-name { color: #ff5940; }
+.t-meta { flex: none; font-size: 10.5px; color: #7c8288; }
+.t-tag { flex: none; font-size: 10px; color: #08a8b8; border: 1px solid #083d44; border-radius: 4px; padding: 1px 5px; }
+.t-del { flex: none; background: none; border: 0; color: #5c6267; cursor: pointer; font-size: 11px; padding: 3px 4px; }
+.t-del:hover { color: #ff5940; }
+.empty { padding: 16px 14px; font-size: 12px; color: #7c8288; text-align: center; }
+
+/* 进货台 */
+.counter { margin-top: 16px; border: 1px dashed #2a2f33; border-radius: 12px; background: #0a0c0e; padding: 14px; }
+.counter.locked { text-align: center; color: #7c8288; font-size: 12.5px; padding: 20px 14px; }
+.counter.locked .login-link { color: #ff5940; cursor: pointer; text-decoration: underline; }
+.drop { border: 1px dashed #33393f; border-radius: 10px; padding: 18px 12px; text-align: center; color: #bec3c5;
+  font-size: 12.5px; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--store-red); background: rgba(237,56,40,.05); }
+.drop .hint { font-size: 10.5px; color: #7c8288; margin-top: 6px; }
+.pick-btn { margin-top: 10px; width: 100%; background: var(--store-red); border: 0; border-radius: 8px; color: #fff;
+  font-size: 13px; font-weight: 600; padding: 9px; cursor: pointer; }
+.pick-btn:hover { background: var(--store-red-hot); }
+.ups { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.up { font-size: 11.5px; color: #bec3c5; }
+.up .bar { margin-top: 4px; height: 4px; background: #1d2024; border-radius: 2px; overflow: hidden; }
+.up .bar i { display: block; height: 100%; width: 0; background: var(--store-red); transition: width .2s; }
+.up.done .bar i { background: #2e9e5b; }
+.up.fail .bar i { background: #b11d14; }
+.up .up-stat { font-size: 10px; color: #7c8288; margin-top: 3px; font-family: var(--mono, "Courier New", monospace); }
+.up.done .up-stat { color: #2e9e5b; }
+.up.fail .up-stat { color: #b11d14; }
+.drop.busy { opacity: .55; pointer-events: none; }
+.pick-btn:disabled { opacity: .55; cursor: wait; }
+/* 信箱：折叠留言本，免登录投递 */
+.mailbox { margin-top: 16px; border: 1px solid #2a1210; border-radius: 12px;
+  background: linear-gradient(160deg, #10080a 0%, #060708 70%); overflow: hidden; }
+.mb-body[hidden] { display: none !important; }
+.mb-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 15px;
+  background: none; border: 0; color: #ff5940; cursor: pointer; text-align: left;
+  font-size: 13.5px; font-weight: 700; letter-spacing: .08em; }
+.mb-head:hover { background: rgba(237,56,40,.05); }
+.mb-icon { font-size: 17px; line-height: 1; }
+.mb-count { font-size: 11px; font-weight: 400; color: #7c8288; letter-spacing: 0; }
+.mb-arrow { margin-left: auto; color: #7c8288; font-size: 12px; transition: transform .2s; }
+.mailbox.open .mb-arrow { transform: rotate(180deg); }
+.mb-body { padding: 0 15px 15px; border-top: 1px solid #1d2024; }
+.mb-list { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a1a16 transparent; padding: 12px 0 4px; }
+.mb-item { padding: 9px 0; border-bottom: 1px solid #16181c; }
+.mb-item:last-child { border-bottom: 0; }
+.mb-line { display: flex; align-items: baseline; gap: 9px; }
+.mb-who { color: #ff5940; font-size: 12.5px; font-weight: 700; word-break: break-all; }
+.mb-at { flex: none; color: #5c6267; font-size: 10px; font-family: var(--mono, "Courier New", monospace); }
+.mb-text { margin-top: 4px; color: #dedede; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.mb-empty { padding: 18px 0; text-align: center; color: #7c8288; font-size: 12px; }
+.mb-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #2a2f33; display: flex; flex-direction: column; gap: 8px; }
+.mb-form input, .mb-form textarea { width: 100%; background: #0a0c0e; border: 1px solid #23262b;
+  border-radius: 8px; color: #dedede; font-size: 13px; padding: 9px 11px; font-family: inherit; outline: none; }
+.mb-form input:focus, .mb-form textarea:focus { border-color: var(--store-red); }
+.mb-form textarea { resize: vertical; min-height: 62px; line-height: 1.6; }
+.mb-send { align-self: flex-end; background: var(--store-red); border: 0; border-radius: 8px;
+  color: #fff; font-size: 13px; font-weight: 600; padding: 9px 20px; cursor: pointer; }
+.mb-send:hover { background: var(--store-red-hot); }
+.mb-send:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 560px) { .mb-list { max-height: none; } }
+
+.store-note { margin-top: 14px; font-size: 10.5px; color: #5c6267; line-height: 1.7; }
+.backline { margin-top: 18px; text-align: center; font-size: 12px; }
+.backline a { color: #7c8288; text-decoration: none; }
+.backline a:hover { color: #ff5940; }
+@media (max-width: 560px) { .deck { flex-direction: column; text-align: center; } .deck-main { width: 100%; } .brand-name { font-size: 24px; } }
+</style>
+</head>
+<body data-section="music">
+<header id="site-header"></header>
+<div class="store">
+  <div class="brand-card">
+    <div>
+      <div class="brand-name">GR4VES</div>
+      <div class="brand-sub">音像店 · 怪啖论坛在线唱片行 · EST. 2009</div>
+    </div>
+    <div class="brand-badge">33⅓ RPM<br>OPEN ALL NIGHT</div>
+  </div>
+
+  <div class="deck">
+    <div class="vinyl" id="vinyl"></div>
+    <div class="deck-main">
+      <div class="np-name" id="np-name">店里还没放唱片</div>
+      <div class="np-by" id="np-by">点下面货架上的任意一张开始试听</div>
+      <input type="range" class="seek" id="seek" min="0" max="1000" value="0" />
+      <div class="time-row"><span id="t0">0:00</span><span id="t1">0:00</span></div>
+      <div class="ctrls">
+        <button id="btn-prev" title="上一首">⏮</button>
+        <button id="btn-play" class="big" title="播放 / 暂停">▶</button>
+        <button id="btn-next" title="下一首">⏭</button>
+        <input type="range" class="vol" id="vol" min="0" max="100" value="45" title="音量" />
+        <button id="btn-loop" class="on" title="循环模式">↻</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shelf">
+    <div class="shelf-head"><span class="shelf-title">唱片货架</span><span class="shelf-count" id="shelf-count"></span></div>
+    <div id="shelf"><div class="empty">正在翻箱盘点……</div></div>
+  </div>
+
+  <div class="counter" id="counter">
+    <div class="drop" id="drop">
+      把唱片拖进来，或点下方按钮选文件
+      <div class="hint">支持 mp3 / m4a / aac / ogg / opus / wav / flac · 单张上限 15MB</div>
+    </div>
+    <button class="pick-btn" id="pick-btn">进货 · 上传音乐</button>
+    <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden />
+    <div class="ups" id="ups"></div>
+  </div>
+
+  <div class="mailbox" id="mailbox">
+    <button class="mb-head" id="mb-head" aria-expanded="false" aria-controls="mb-body">
+      <span class="mb-icon">✉</span><span class="mb-title">信箱</span>
+      <span class="mb-count" id="mb-count"></span><span class="mb-arrow">▾</span>
+    </button>
+    <div class="mb-body" id="mb-body" hidden>
+      <div class="mb-list" id="mb-list"><div class="mb-empty">正在取信……</div></div>
+      <form class="mb-form" id="mb-form">
+        <input type="text" id="mb-id" maxlength="24" placeholder="你的 ID（随便填）" autocomplete="off" />
+        <textarea id="mb-text" maxlength="300" placeholder="留句话吧……"></textarea>
+        <button type="submit" class="mb-send" id="mb-send">投进信箱</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="store-note">[店藏唱片]由店长选品上架,大家也可以带自己喜欢的唱片来听哦</div>
+  <div class="backline"><a href="/">← 回到怪啖论坛</a></div>
+</div>
+
+<script src="/assets/forum.js"></script>
+<script>
+'use strict';
+(async () => {
+  /* FF 是 forum.js 顶层的全局绑定（不是 window 属性），直接用裸标识符 */
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = sec => { if (!Number.isFinite(sec) || sec < 0) return '0:00'; return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0'); };
+
+  await FF.renderHeader();
+
+  const audio = new Audio();
+  audio.preload = 'none';
+  const S = { list: [], cur: -1, loop: 'list', scrubbing: false, you: null, youId: null, admin: false, keeper: false, uploading: false, used: 0, quota: 0 };
+
+  /* parseFloat(null) = NaN，正好把「没存过」和「存了 0」区分开（Number(null) === 0 会把音量静音） */
+  try { const v = parseFloat(localStorage.getItem('gr4ves_vol')); if (Number.isFinite(v) && v >= 0 && v <= 1) audio.volume = v; } catch {}
+  try { const l = localStorage.getItem('gr4ves_loop'); if (l === 'list' || l === 'one' || l === 'none') S.loop = l; } catch {}
+  $('#vol').value = Math.round(audio.volume * 100);
+  const loopBtn = $('#btn-loop');
+  const loopHint = () => { loopBtn.classList.toggle('on', S.loop !== 'none'); loopBtn.title = { list: '列表循环', one: '单曲循环', none: '不循环' }[S.loop]; };
+  loopHint();
+
+  async function refresh() {
+    const data = await FF.api('/api/music');
+    S.list = Array.isArray(data.list) ? data.list : [];
+    S.you = data.you || null;
+    S.youId = data.youId || null;
+    S.admin = !!data.admin;
+    S.keeper = !!data.keeper;
+    S.used = Number(data.used) || 0;
+    S.quota = Number(data.quota) || 0;
+    /* 当前播放的还在货架上就保持指针 */
+    if (S.cur >= 0) {
+      const keep = S.list.findIndex(x => x.file === (S.list[S.cur] || {}).file);
+      S.cur = keep >= 0 ? keep : S.cur < S.list.length ? S.cur : -1;
+    }
+    renderShelf();
+    renderCounter();
+  }
+
+  function renderShelf() {
+    var _sz = function (n) { n = Number(n) || 0; if (n >= 1073741824) return (n / 1073741824).toFixed(2) + 'G'; if (n >= 1048576) return (n / 1048576).toFixed(1) + 'M'; return Math.round(n / 1024) + 'K'; };
+    $('#shelf-count').textContent = S.list.length
+      ? S.list.length + ' 张' + (S.quota ? ' · 已用 ' + _sz(S.used) + ' / ' + _sz(S.quota) : '')
+      : '';
+    const box = $('#shelf');
+    if (!S.list.length) { box.innerHTML = '<div class="empty">货架空着，等第一张唱片上架</div>'; return; }
+    box.innerHTML = S.list.map((t, i) => {
+      /* 店藏：店长才能下架；用户上架：本人、店长都可下架（管理后台同权） */
+      const boss = S.keeper || S.admin;
+      const canDel = t.builtin ? boss : (boss || (t.byId && t.byId === S.youId));
+      return `<div class="track${i === S.cur ? ' on' : ''}" data-i="${i}">
+        <span class="t-idx">${String(i + 1).padStart(2, '0')}</span>
+        <span class="t-name">${esc(t.name)}</span>
+        ${t.builtin ? '<span class="t-tag">店藏</span>' : ''}
+        <span class="t-meta">${Number(t.size) ? (Number(t.size) / 1048576).toFixed(1) + 'M · ' : ''}${esc(t.by || '')}</span>
+        ${canDel ? `<button class="t-del" data-del="${esc(t.file)}" title="下架">下架</button>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function renderCounter() {
+    const box = $('#counter');
+    if (S.youId && S.you) return; /* 已登入：保持进货台 */
+    box.classList.add('locked');
+    box.innerHTML = '试听随便听；<span class="login-link" id="go-login">登入论坛</span>并通过审核后才能进货上架。';
+    const link = $('#go-login');
+    if (link) link.onclick = () => FF.openLogin ? FF.openLogin() : (location.href = '/');
+  }
+
+  function setCur(i, autoplay = true) {
+    const t = S.list[i];
+    if (!t) return;
+    S.cur = i;
+    audio.src = '/music-files/' + encodeURIComponent(t.file);
+    if (autoplay) audio.play().catch(() => {});
+    renderShelf();
+    renderNow();
+  }
+
+  function renderNow() {
+    const t = S.list[S.cur];
+    $('#np-name').textContent = t ? t.name : '店里还没放唱片';
+    $('#np-by').textContent = t ? `${t.builtin ? '店藏' : '上架人：' + (t.by || '匿名')}` : '点下面货架上的任意一张开始试听';
+    markPlaying(!audio.paused && S.cur >= 0);
+  }
+
+  function markPlaying(on) {
+    $('#vinyl').classList.toggle('spin', on);
+    $('#btn-play').textContent = on ? '⏸' : '▶';
+  }
+
+  function syncSeek() {
+    if (S.scrubbing) return;
+    const d = audio.duration;
+    $('#seek').value = d ? Math.round(audio.currentTime / d * 1000) : 0;
+    $('#t0').textContent = fmt(audio.currentTime);
+    $('#t1').textContent = fmt(d);
+  }
+
+  function step(d) {
+    if (!S.list.length) return;
+    let i = S.cur + d;
+    if (i >= S.list.length) i = 0;
+    if (i < 0) i = S.list.length - 1;
+    setCur(i);
+  }
+
+  function toggle() {
+    if (!S.list.length) return;
+    if (S.cur < 0) { setCur(0); return; }
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+  }
+
+  $('#btn-play').onclick = toggle;
+  $('#btn-prev').onclick = () => step(-1);
+  $('#btn-next').onclick = () => step(1);
+  $('#btn-loop').onclick = () => {
+    S.loop = S.loop === 'list' ? 'one' : S.loop === 'one' ? 'none' : 'list';
+    try { localStorage.setItem('gr4ves_loop', S.loop); } catch {}
+    loopHint();
+  };
+  $('#seek').addEventListener('input', e => {
+    S.scrubbing = true;
+    if (audio.duration) $('#t0').textContent = fmt(e.target.value / 1000 * audio.duration);
+  });
+  $('#seek').addEventListener('change', e => {
+    if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration;
+    S.scrubbing = false;
+  });
+  $('#vol').addEventListener('input', e => {
+    audio.volume = e.target.value / 100;
+    try { localStorage.setItem('gr4ves_vol', String(audio.volume)); } catch {}
+  });
+  $('#shelf').addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) { delTrack(del.dataset.del); return; }
+    const row = e.target.closest('[data-i]');
+    if (row) setCur(Number(row.dataset.i));
+  });
+  audio.addEventListener('play', () => { markPlaying(true); startNotes(); });
+  audio.addEventListener('pause', () => { markPlaying(false); stopNotes(); });
+  audio.addEventListener('ended', () => {
+    if (S.loop === 'one') { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+    if (S.loop === 'list') step(1); else markPlaying(false);
+    stopNotes();
+  });
+  audio.addEventListener('timeupdate', syncSeek);
+  audio.addEventListener('error', () => { if (S.cur >= 0) FF.toast ? FF.toast('这张读不出来，换一张试试') : alert('这张读不出来，换一张试试'); });
+
+  /* ---- 彩蛋：连点唱片 7 次 → 只换一行吐槽文字（不动动画） ---- */
+  let spinTaps = 0;
+  let spinTapTimer = null;
+  const byEl = $('#np-by');
+  $('#vinyl').addEventListener('click', () => {
+    spinTaps++;
+    clearTimeout(spinTapTimer);
+    spinTapTimer = setTimeout(() => { spinTaps = 0; }, 1600);
+    if (spinTaps < 7) return;
+    spinTaps = 0;
+    const saved = byEl.textContent;
+    byEl.textContent = '别戳了，盘都戳糊了';
+    setTimeout(() => { byEl.textContent = saved; }, 3000);
+    /* 成就「搓碟」：连点七次解锁，服务端按账号去重 */
+    FF.api('/api/achievements/unlock', { body: { id: 'vinyl_scratch' } })
+      .then(r => { if (r && r.unlocked && r.achievement) FF.notifyAchievement(r.achievement); })
+      .catch(() => {});
+  });
+
+  /* ---- 飘音符：播放中持续从两侧底部往上飘、渐隐消失；暂停就不再生成 ----
+     电脑端限定（精细指针 + 足够宽度）；横坐标只落在左右两侧，不遮中间播放区。 */
+  const NOTE_CHARS = ['♪', '♫', '♬', '♩'];
+  let noteTimer = null;
+  const canNotes = () => window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
+  function spawnNote() {
+    if (!canNotes() || document.querySelectorAll('.float-note').length > 16) return;
+    const el = document.createElement('span');
+    el.className = 'float-note';
+    el.textContent = NOTE_CHARS[Math.floor(Math.random() * NOTE_CHARS.length)];
+    /* 两侧各留 2%~22% 的出生带，中间 22%~78% 不生成 */
+    const side = Math.random() < 0.5 ? 2 + Math.random() * 20 : 78 + Math.random() * 20;
+    el.style.left = side.toFixed(1) + 'vw';
+    el.style.fontSize = (14 + Math.random() * 18).toFixed(0) + 'px';
+    el.style.setProperty('--note-op', (0.22 + Math.random() * 0.34).toFixed(2));
+    el.style.setProperty('--note-dx', Math.round(Math.random() * 90 - 45) + 'px');
+    el.style.setProperty('--note-rot', Math.round(Math.random() * 56 - 28) + 'deg');
+    el.style.animationDuration = (5.5 + Math.random() * 4).toFixed(2) + 's';
+    el.addEventListener('animationend', () => el.remove());
+    document.body.appendChild(el);
+  }
+  function startNotes() {
+    if (!canNotes()) return;
+    if (!noteTimer) noteTimer = setInterval(spawnNote, 520);
+    spawnNote();
+  }
+  function stopNotes() {
+    if (noteTimer) { clearInterval(noteTimer); noteTimer = null; }
+  }
+  window.addEventListener('resize', () => { if (!canNotes()) stopNotes(); else if (!audio.paused) startNotes(); });
+
+  /* ---- 进货 ---- */
+  const drop = $('#drop');
+  const input = $('#file-input');
+  $('#pick-btn').onclick = () => { if (!S.youId) { renderCounter(); return; } input.click(); };
+  drop.onclick = () => { if (S.youId) input.click(); };
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { if (S.youId && e.dataTransfer.files.length) upload(Array.from(e.dataTransfer.files)); });
+  input.addEventListener('change', () => { if (input.files.length) upload(Array.from(input.files)); input.value = ''; });
+
+  function uploadRow(name) {
+    const box = $('#ups');
+    const row = document.createElement('div');
+    row.className = 'up';
+    row.innerHTML = `${esc(name)}<div class="bar"><i></i></div><div class="up-stat"></div>`;
+    box.appendChild(row);
+    return row;
+  }
+
+  /* 顺序队列上传：跨境带宽就一条，并行只会互相挤；每一行有百分比 + 已传/总量 + 实时速度 */
+  async function upload(files) {
+    const list = Array.from(files || []);
+    if (!list.length || S.uploading) return;
+    S.uploading = true;
+    const pick = $('#pick-btn');
+    pick.disabled = true;
+    pick.textContent = '进货中…';
+    drop.classList.add('busy');
+    let done = 0;
+    let failed = 0;
+    for (let idx = 0; idx < list.length; idx++) {
+      const f = list[idx];
+      const row = uploadRow(`${f.name}（${idx + 1}/${list.length}）`);
+      const bar = row.querySelector('.bar i');
+      const stat = row.querySelector('.up-stat');
+      if (f.size > 15 * 1024 * 1024) {
+        row.classList.add('fail');
+        stat.textContent = '超过 15MB，拒收';
+        failed++;
+        continue;
+      }
+      const okUp = await new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/music/upload?name=' + encodeURIComponent(f.name));
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        const t0 = Date.now();
+        xhr.upload.onprogress = e => {
+          if (!e.lengthComputable) return;
+          const pct = Math.round(e.loaded / e.total * 100);
+          const mb = n => (n / 1048576).toFixed(1) + 'M';
+          const speed = (e.loaded / 1048576) / Math.max(0.2, (Date.now() - t0) / 1000);
+          bar.style.width = pct + '%';
+          stat.textContent = `${pct}% · ${mb(e.loaded)}/${mb(e.total)} · ${speed.toFixed(2)}M/s`;
+        };
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+          if (xhr.status === 200 && !data.error) {
+            row.classList.add('done');
+            bar.style.width = '100%';
+            stat.textContent = '已上架';
+            resolve(true);
+          } else {
+            row.classList.add('fail');
+            stat.textContent = data.error || ('上传失败（' + xhr.status + '）');
+            resolve(false);
+          }
+        };
+        xhr.onerror = () => { row.classList.add('fail'); stat.textContent = '网络错误，上传中断'; resolve(false); };
+        xhr.send(f);
+      });
+      okUp ? done++ : failed++;
+    }
+    S.uploading = false;
+    pick.disabled = false;
+    pick.textContent = '进货 · 上传音乐';
+    drop.classList.remove('busy');
+    if (done) toast(`上架完成 ${done} 张${failed ? '，失败 ' + failed + ' 张' : ''}`);
+    await refresh();
+    if (S.cur < 0 && done) setCur(S.list.length - 1);
+  }
+
+  async function delTrack(file) {
+    if (!confirm('把这张唱片下架？')) return;
+    try {
+      const data = await FF.api('/api/music/delete', { body: { file } });
+      const cur = S.list[S.cur];
+      S.list = Array.isArray(data.list) ? data.list : [];
+      if (cur && cur.file === file) { audio.pause(); audio.removeAttribute('src'); S.cur = -1; }
+      renderShelf(); renderNow();
+    } catch (err) { alert(err.message || '下架失败'); }
+  }
+
+  /* ---- 信箱：免登录留言本，折叠展示，展开才拉取 ---- */
+  const mbBox = $('#mailbox');
+  const mbHead = $('#mb-head');
+  const mbBody = $('#mb-body');
+  const mbList = $('#mb-list');
+  const mbForm = $('#mb-form');
+  const mbId = $('#mb-id');
+  const mbText = $('#mb-text');
+  const mbSend = $('#mb-send');
+  let mbLoaded = false;
+
+  const mbTime = ts => {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear() - 17}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+
+  function renderMailbox(list) {
+    $('#mb-count').textContent = list.length ? `· ${list.length} 封留言` : '· 暂无留言';
+    if (!list.length) { mbList.innerHTML = '<div class="mb-empty">信箱空着，写第一封吧。</div>'; return; }
+    mbList.innerHTML = list.map(m => `<div class="mb-item">
+      <div class="mb-line"><span class="mb-who">${esc(m.id)}</span><span class="mb-at">${esc(mbTime(m.at))}</span></div>
+      <div class="mb-text">${esc(m.text)}</div>
+    </div>`).join('');
+  }
+
+  async function loadMailbox() {
+    mbList.innerHTML = '<div class="mb-empty">正在取信……</div>';
+    try {
+      const data = await FF.api('/api/music/mailbox');
+      renderMailbox(Array.isArray(data.list) ? data.list : []);
+      mbLoaded = true;
+    } catch {
+      mbList.innerHTML = '<div class="mb-empty">信箱暂时取不出来，稍后再试。</div>';
+    }
+  }
+
+  mbHead.onclick = () => {
+    const open = mbBody.hidden;
+    mbBody.hidden = !open;
+    mbBox.classList.toggle('open', open);
+    mbHead.setAttribute('aria-expanded', String(open));
+    if (open && !mbLoaded) loadMailbox();
+  };
+
+  mbForm.onsubmit = async e => {
+    e.preventDefault();
+    const id = mbId.value.trim();
+    const text = mbText.value.trim();
+    if (!id) { (FF.toast ? FF.toast('填个 ID（随便填）') : alert('填个 ID（随便填）')); mbId.focus(); return; }
+    if (!text) { (FF.toast ? FF.toast('写点什么再投') : alert('写点什么再投')); mbText.focus(); return; }
+    mbSend.disabled = true;
+    try {
+      await FF.api('/api/music/mailbox', { body: { id, text } });
+      mbText.value = '';
+      await loadMailbox();
+      (FF.toast ? FF.toast('已投进信箱') : alert('已投进信箱'));
+    } catch (err) {
+      (FF.toast ? FF.toast(err.message || '投递失败') : alert(err.message || '投递失败'));
+    } finally { mbSend.disabled = false; }
+  };
+
+  refresh();
+})();
+</script>
+</body>
+</html>
