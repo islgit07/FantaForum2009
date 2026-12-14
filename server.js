@@ -17,6 +17,7 @@ const installQuests = require('./server-quest');
 const installRoot = require('./server-root');
 const installMap = require('./server-map');
 const installMusic = require('./server-music');
+const installBar = require('./server-bar');
 
 const ROOT = __dirname;
 const SITE = path.join(ROOT, 'site');
@@ -3542,6 +3543,11 @@ route('GET', /^\/api\/events$/, async (req, res, m, url) => {
     res.__spyUid = su.id;
     spyPresenceOpen(su.id);
   }
+  /* bar.html 专用连接：酒吧在场只认这条连接，关页即离开 */
+  if (url.searchParams.get('bar') === '1' && su && su.status === 'approved') {
+    res.__barUid = su.id;
+    barGame.watcherOpen(su.id);
+  }
   sseClients.add(res);
   res.write('event: online\ndata: ' + JSON.stringify(onlineSnapshot()) + '\n\n');
   req.on('close', () => {
@@ -3549,6 +3555,7 @@ route('GET', /^\/api\/events$/, async (req, res, m, url) => {
     if (res.__wolfUid) wolfPresenceClose(res.__wolfUid);
     if (res.__soupUid) soupPresenceClose(res.__soupUid);
     if (res.__spyUid) spyPresenceClose(res.__spyUid);
+    if (res.__barUid) barGame.watcherClose(res.__barUid);
     broadcastOnline();
   });
   broadcastOnline();
@@ -3937,6 +3944,12 @@ const musicStore = installMusic({
   httpError, sendJSON, readJSON,
   DATA, SITE, path, fs, fsp,
 });
+
+/* ---------- 酒吧「酒诡」双人 PVP（页面 /bar.html，见 server-bar.js） ---------- */
+const barGame = installBar({
+  DB, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo,
+});
+void barGame;
 
 /* ---------- 大体积单文件应用（/apps/） ----------
  * 这些是自包含的单页应用（几十 MB，字体图片全内嵌），与普通站点资源不同：

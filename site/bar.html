@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>酒吧 · 怪啖论坛</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-spy.svg">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg0: #0b0510;
+    --bg1: #170a1c;
+    --panel: rgba(28, 12, 34, .88);
+    --panel-2: rgba(40, 16, 46, .78);
+    --line: rgba(244, 150, 214, .28);
+    --line-2: rgba(244, 150, 214, .5);
+    --pink: #ff77c8;
+    --pink-hot: #ff4fb0;
+    --violet: #a24dff;
+    --gold: #ffcf6b;
+    --blood: #ff4d6d;
+    --text: #ffe9f6;
+    --mute: #b98cae;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0; color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg0);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  a { color: var(--pink); }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ---------- 背景：霓虹地狱酒吧 ---------- */
+  .scene { position: fixed; inset: -40px; z-index: 0; overflow: hidden; pointer-events: none; }
+  .scene svg { width: 100%; height: 100%; display: block; }
+  .glow-a { animation: glowPulse 7s ease-in-out infinite; transform-origin: 50% 50%; }
+  .glow-b { animation: glowPulse 9s ease-in-out infinite reverse; transform-origin: 50% 50%; }
+  .flicker { animation: flick 4.5s steps(1) infinite; }
+  @keyframes glowPulse { 0%,100% { opacity: .55; } 50% { opacity: .9; } }
+  @keyframes flick { 0%,97%,100% { opacity: 1; } 98% { opacity: .35; } 99% { opacity: .8; } }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    position: relative; z-index: 5;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 12px; padding: 12px 20px;
+    background: linear-gradient(180deg, rgba(20,7,26,.96), rgba(20,7,26,.72));
+    border-bottom: 1px solid var(--line-2);
+    box-shadow: 0 6px 30px rgba(255,79,176,.12);
+  }
+  .topbar .left, .topbar .right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .topbar .right { justify-content: flex-end; }
+  .toolEntry {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; color: var(--pink); text-decoration: none;
+    border: 1px solid var(--line-2); border-radius: 3px; font-size: 13px;
+    background: rgba(255,79,176,.06); transition: .15s;
+  }
+  .toolEntry:hover { background: rgba(255,79,176,.16); box-shadow: 0 0 14px rgba(255,79,176,.3); }
+  .toolEntry svg { width: 15px; height: 15px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand b {
+    font-family: var(--serif); font-size: 22px; letter-spacing: .5em; text-indent: .5em;
+    color: var(--pink-hot); text-shadow: 0 0 16px rgba(255,79,176,.7), 0 0 3px #fff;
+  }
+  .brand .vi { width: 20px; height: 20px; color: var(--gold); filter: drop-shadow(0 0 8px rgba(255,207,107,.7)); }
+  .roleBadge {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
+    padding: 5px 11px; border: 1px solid var(--line); border-radius: 20px;
+    background: rgba(162,77,255,.1); color: #f0d4ea;
+  }
+  .roleBadge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+
+  /* ---------- 公告 / 错误 ---------- */
+  .notice {
+    position: relative; z-index: 4; margin: 12px auto 0; max-width: 1000px;
+    padding: 9px 16px; font-size: 12.5px; line-height: 1.6; color: #f4d7e9;
+    background: linear-gradient(90deg, rgba(255,79,176,.12), rgba(162,77,255,.06));
+    border: 1px solid var(--line); border-radius: 4px;
+  }
+  .notice b { color: var(--gold); margin-right: 6px; }
+  .err {
+    position: relative; z-index: 4; margin: 8px auto 0; max-width: 1000px;
+    padding: 8px 16px; font-size: 12.5px; color: #ffe4ea;
+    background: rgba(255,77,109,.16); border: 1px solid rgba(255,77,109,.5); border-radius: 4px;
+  }
+
+  /* ---------- 未登录 ---------- */
+  .lobby { position: relative; z-index: 4; display: grid; place-items: center; min-height: 62vh; }
+  .lobby .box {
+    max-width: 420px; padding: 30px 34px; text-align: center;
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px;
+    box-shadow: 0 0 40px rgba(255,79,176,.15);
+  }
+  .lobby h3 { margin: 0 0 12px; font-family: var(--serif); color: var(--pink-hot); letter-spacing: .1em; }
+
+  /* ---------- 房间主区 ---------- */
+  .room {
+    position: relative; z-index: 4; max-width: 1080px; margin: 16px auto 90px; padding: 0 16px;
+  }
+  .stage {
+    display: grid; grid-template-columns: 116px 1fr 116px; gap: 14px; align-items: stretch;
+  }
+  .col-audience, .col-side { display: flex; flex-direction: column; gap: 10px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    box-shadow: inset 0 0 24px rgba(255,79,176,.05), 0 8px 30px rgba(0,0,0,.5);
+  }
+  .panel h4 {
+    margin: 0; padding: 8px 10px; font-size: 11px; font-weight: 600; letter-spacing: .18em;
+    color: var(--pink); border-bottom: 1px solid var(--line);
+    text-transform: uppercase;
+  }
+  .panel .body { padding: 8px; }
+  .aud-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+  .aud {
+    display: flex; align-items: center; gap: 7px; font-size: 11px; color: #e6c9dd;
+    padding: 4px; border-radius: 4px; background: rgba(255,255,255,.03);
+  }
+  .aud img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line-2); flex: 0 0 auto; }
+  .aud .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hint { font-size: 11px; color: var(--mute); line-height: 1.5; }
+
+  /* 中间桌面 */
+  .table-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+  /* 座位：上/下 */
+  .seat-row { display: flex; align-items: center; gap: 12px; }
+  .seat-row.bottom { flex-direction: row-reverse; }
+  .seat {
+    position: relative; flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    background: linear-gradient(135deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 10px;
+    transition: .18s;
+  }
+  .seat.me { border-color: var(--pink-hot); box-shadow: 0 0 18px rgba(255,79,176,.35), inset 0 0 20px rgba(255,79,176,.08); }
+  .seat.active { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,207,107,.4); }
+  .seat.empty { justify-content: center; color: var(--mute); }
+  .seat .avatar {
+    width: 52px; height: 52px; flex: 0 0 auto; border-radius: 50%; object-fit: cover;
+    border: 2px solid var(--violet); box-shadow: 0 0 12px rgba(162,77,255,.6); background: #2a1030;
+  }
+  .seat .who { min-width: 0; flex: 1 1 auto; }
+  .seat .who .nm {
+    font-family: var(--serif); font-size: 16px; color: #fff0f9;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .seat .who .sub { font-size: 11px; color: var(--mute); margin-top: 3px; }
+  .seat .eye { width: 26px; height: 26px; color: var(--pink); flex: 0 0 auto; opacity: .8; cursor: pointer; }
+  .seat .eye:hover { opacity: 1; filter: drop-shadow(0 0 6px var(--pink)); }
+  .seat .tag-role {
+    font-size: 10px; padding: 2px 7px; border-radius: 10px; letter-spacing: .1em;
+    background: rgba(255,207,107,.14); color: var(--gold); border: 1px solid rgba(255,207,107,.4);
+  }
+
+  /* 醉酒计分板：FEMME / YOU */
+  .score {
+    min-width: 150px; padding: 10px 14px; border-radius: 8px; text-align: center;
+    background: linear-gradient(180deg, rgba(60,20,64,.9), rgba(28,10,32,.92));
+    border: 1px solid var(--line-2);
+  }
+  .score .who { font-size: 10px; letter-spacing: .24em; color: var(--mute); }
+  .score .nums { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 2px; }
+  .score .cur { font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--pink-hot); text-shadow: 0 0 14px rgba(255,79,176,.6); line-height: 1; }
+  .score .sep { color: var(--mute); font-size: 15px; }
+  .score .max { font-size: 15px; color: var(--gold); }
+  .score .bar { height: 5px; margin-top: 7px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .score .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--pink-hot), var(--blood)); transition: width .5s; }
+  .score.danger .cur { color: var(--blood); text-shadow: 0 0 16px var(--blood); animation: flick 1.6s steps(1) infinite; }
+
+  /* 桌子 */
+  .table {
+    position: relative; padding: 18px 18px 16px;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(120,30,90,.35), rgba(20,7,26,.95) 70%);
+    border: 1px solid var(--line-2); border-radius: 14px;
+    box-shadow: inset 0 -20px 40px rgba(0,0,0,.5), 0 0 30px rgba(255,79,176,.12);
+  }
+  .table::before {
+    content: ''; position: absolute; left: 8%; right: 8%; bottom: -6px; height: 14px;
+    background: radial-gradient(ellipse, rgba(255,79,176,.22), transparent 70%);
+  }
+  .table-label { text-align: center; font-size: 10px; letter-spacing: .3em; color: var(--mute); margin-bottom: 12px; }
+  .cups { display: flex; justify-content: center; gap: clamp(14px, 5vw, 46px); }
+  .cup {
+    position: relative; width: 92px; cursor: default; user-select: none;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 10px 6px 12px; border-radius: 10px;
+    background: rgba(255,255,255,.03); border: 1px solid transparent;
+    transition: .16s;
+  }
+  .cup.pickable { cursor: pointer; border-color: var(--line); }
+  .cup.pickable:hover { border-color: var(--pink); transform: translateY(-3px); box-shadow: 0 8px 22px rgba(255,79,176,.25); }
+  .cup.chosen { border-color: var(--gold); box-shadow: 0 0 18px rgba(255,207,107,.4); }
+  .cup .glass { width: 66px; height: 76px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .cup .glass .liquid { transition: fill .4s; }
+  .cup .val {
+    font-family: var(--serif); font-size: 20px; font-weight: 700; color: var(--gold);
+    text-shadow: 0 0 10px rgba(255,207,107,.5);
+  }
+  .cup .val.q { color: var(--pink); }
+  .cup .typ { font-size: 10px; color: var(--mute); letter-spacing: .1em; }
+  .cup .by { position: absolute; top: -6px; right: 2px; font-size: 9px; padding: 1px 6px; border-radius: 8px; background: var(--violet); color: #fff; }
+  .cup .by.me { background: var(--pink-hot); }
+
+  .table-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btn {
+    padding: 9px 20px; font-size: 13px; font-weight: 600; letter-spacing: .05em;
+    color: var(--text); background: rgba(255,255,255,.06);
+    border: 1px solid var(--line-2); border-radius: 4px; transition: .15s;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,79,176,.18); border-color: var(--pink); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.primary {
+    color: #1a0512; background: linear-gradient(135deg, var(--pink), var(--pink-hot));
+    border-color: var(--pink-hot); box-shadow: 0 0 18px rgba(255,79,176,.5);
+  }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn.gold { color: #2a1500; background: linear-gradient(135deg, var(--gold), #ffb347); border-color: var(--gold); box-shadow: 0 0 16px rgba(255,207,107,.45); }
+  .btn.ghost { background: transparent; }
+  .btn.danger { color: #fff; background: rgba(255,77,109,.2); border-color: var(--blood); }
+
+  .phase-tip { text-align: center; font-size: 12px; color: #e7c4dc; line-height: 1.7; }
+  .phase-tip b { color: var(--gold); }
+
+  /* 卡牌 */
+  .hand { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+  .card {
+    position: relative; width: 132px; padding: 12px 10px; text-align: center;
+    background: linear-gradient(160deg, rgba(162,77,255,.22), rgba(28,10,32,.9));
+    border: 1px solid var(--violet); border-radius: 8px; cursor: default;
+  }
+  .card.usable { cursor: pointer; box-shadow: 0 0 16px rgba(162,77,255,.4); }
+  .card.usable:hover { transform: translateY(-3px); }
+  .card .k { font-family: var(--serif); font-size: 16px; color: #f6d9ff; }
+  .card .need { font-size: 10px; color: var(--mute); margin-top: 5px; }
+  .card.locked { opacity: .5; }
+
+  /* 奖励 / 结果 */
+  .winner {
+    text-align: center; padding: 20px; margin-top: 14px;
+    background: radial-gradient(circle at 50% 0%, rgba(255,207,107,.18), transparent 70%);
+    border: 1px solid var(--line-2); border-radius: 10px;
+  }
+  .winner .big { font-family: var(--serif); font-size: 30px; color: var(--gold); text-shadow: 0 0 18px rgba(255,207,107,.6); letter-spacing: .1em; }
+  .winner .why { font-size: 12.5px; color: #e7c4dc; margin-top: 8px; }
+
+  .logline { font-size: 11px; color: var(--mute); text-align: center; margin-top: 10px; line-height: 1.6; }
+
+  /* 侧栏：状态 */
+  .side-note { font-size: 11px; color: #e0bdd4; line-height: 1.7; padding: 10px; }
+  .side-note b { color: var(--pink); }
+  .coin { display: inline-flex; align-items: center; gap: 6px; }
+  .coin i { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9a12e); box-shadow: 0 0 8px rgba(255,207,107,.6); display: inline-block; }
+
+  /* ---------- 弹幕 ---------- */
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  .danmuItem {
+    position: absolute; white-space: nowrap; font-size: 15px; font-weight: 600;
+    color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 10px var(--pink-hot);
+    will-change: transform;
+  }
+  .danmuItem.danmuEmoji { display: flex; align-items: center; gap: 6px; background: none; border: 0; box-shadow: none; padding: 0; }
+  .danmuEmoji img { width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.8)); }
+  .danmuEmoji .emojiName { font-size: 12px; color: #fff; background: rgba(28,10,32,.9); border: 1px solid var(--line-2); padding: 1px 8px; border-radius: 3px; }
+  .danmuBar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 25;
+    display: flex; align-items: center; gap: 8px; width: min(560px, calc(100vw - 24px));
+    padding: 8px 10px; background: rgba(20,7,26,.94);
+    border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 0 24px rgba(255,79,176,.2);
+  }
+  .danmuBar .field {
+    flex: 1 1 auto; min-width: 0; padding: 8px 11px; font-size: 13px;
+    color: var(--text); background: rgba(255,255,255,.06);
+    border: 1px solid var(--line); border-radius: 4px;
+  }
+  .danmuBar .field::placeholder { color: #8f6d86; }
+  .danmuBar .field:focus { outline: none; border-color: var(--pink); }
+  .emojiBtn {
+    flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center;
+    color: var(--pink); background: rgba(255,79,176,.08);
+    border: 1px solid var(--line-2); border-radius: 4px;
+  }
+  .emojiBtn svg { width: 19px; height: 19px; }
+
+  /* 表情弹窗 */
+  .modal {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: rgba(6,2,9,.78);
+  }
+  .modal .sheet {
+    width: min(440px, calc(100vw - 24px)); max-height: 76vh; overflow: auto;
+    padding: 16px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px;
+  }
+  .modal h3 { margin: 0 0 12px; font-family: var(--serif); color: var(--pink); }
+  .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .emoji-grid button {
+    padding: 8px 4px; background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    border-radius: 6px; color: var(--text); font-size: 11px;
+  }
+  .emoji-grid button img { width: 46px; height: 46px; object-fit: contain; display: block; margin: 0 auto 4px; }
+
+  @media (max-width: 860px) {
+    .stage { grid-template-columns: 1fr; }
+    .col-audience, .col-side { order: 3; }
+    .aud-list { flex-direction: row; flex-wrap: wrap; max-height: none; }
+    .score { min-width: 120px; }
+    .seat .avatar { width: 44px; height: 44px; }
+    .brand b { font-size: 18px; letter-spacing: .3em; text-indent: .3em; }
+    .toolEntry span { display: none; }
+  }
+  @media (max-width: 520px) {
+    .topbar { padding: 10px 12px; }
+    .cup { width: 78px; }
+    .cup .glass { width: 54px; height: 62px; }
+    .seat { padding: 10px; gap: 8px; }
+    .seat .who .nm { font-size: 14px; }
+    .score { min-width: 96px; padding: 8px; }
+    .score .cur { font-size: 24px; }
+    .card { width: 112px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .glow-a, .glow-b, .flicker, .score.danger .cur { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 背景：紫红霓虹地狱酒吧 -->
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="neonA" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#ff4fb0" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#ff4fb0" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="neonB" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#a24dff" stop-opacity=".5"/>
+        <stop offset="1" stop-color="#a24dff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3a1040" stop-opacity=".5"/>
+        <stop offset="1" stop-color="#0b0510" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <rect width="1440" height="900" fill="#0b0510"/>
+    <ellipse class="glow-a" cx="330" cy="240" rx="440" ry="320" fill="url(#neonA)"/>
+    <ellipse class="glow-b" cx="1140" cy="620" rx="480" ry="360" fill="url(#neonB)"/>
+    <path d="M0 560 H1440 V900 H0 Z" fill="url(#floorG)"/>
+    <!-- 吧台竖线 -->
+    <g stroke="#ff4fb0" stroke-opacity=".14" stroke-width="2">
+      <path d="M120 900 V520"/><path d="M360 900 V520"/><path d="M600 900 V520"/>
+      <path d="M840 900 V520"/><path d="M1080 900 V520"/><path d="M1320 900 V520"/>
+    </g>
+    <g stroke="#a24dff" stroke-opacity=".12" stroke-width="1">
+      <path d="M0 620 H1440"/><path d="M0 700 H1440"/><path d="M0 790 H1440"/>
+    </g>
+    <!-- 霓虹字牌（抽象笔画，不写死文字） -->
+    <g class="flicker" fill="none" stroke="#ff77c8" stroke-width="5" stroke-linecap="round" stroke-opacity=".5">
+      <path d="M980 150 h120"/><path d="M980 172 h80"/><path d="M1010 120 l60 90"/>
+    </g>
+    <g fill="none" stroke="#ffcf6b" stroke-width="3" stroke-opacity=".35">
+      <circle cx="240" cy="170" r="46"/><path d="M240 124 v92 M194 170 h92"/>
+    </g>
+  </svg>
+</div>
+
+<header class="topbar">
+  <div class="left">
+    <a class="toolEntry" href="/" title="返回论坛">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+      <span>返回论坛</span>
+    </a>
+  </div>
+  <div class="brand">
+    <svg class="vi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C7 2 3 6 3 11c0 4 3 7 7 8-1 1-2 2-3 2 4 1 9 1 13 0-1 0-2-1-3-2 4-1 7-4 7-8 0-5-4-9-9-9zm0 3c3 0 5 2 5 5 0 2-1 3-2 4-1-1-2-1-3-1s-2 0-3 1c-1-1-2-2-2-4 0-3 2-5 5-5z"/></svg>
+    <b>酒吧</b>
+  </div>
+  <div class="right">
+    <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
+  </div>
+</header>
+
+<div class="notice">
+  <b>公告</b> <span id="noticeText">酒吧「酒诡」· 双人真人对战：每轮一人选酒、一人先喝，醉酒值先到 20 者吐魂出局。喝得越醉，酒诡卡越强。</span>
+</div>
+<div class="err" id="err" hidden></div>
+
+<section class="lobby" id="lobby" hidden>
+  <div class="box">
+    <h3>需要先登入论坛</h3>
+    <p>酒吧使用怪啖论坛现有账号和头像，不需要另外注册。<br><a href="/">回到怪啖论坛登入</a></p>
+  </div>
+</section>
+
+<div class="room" id="game" hidden>
+  <div class="stage">
+    <!-- 左侧：观众 -->
+    <aside class="col-audience">
+      <div class="panel">
+        <h4>旁听 <span id="specCount"></span></h4>
+        <div class="body"><div class="aud-list" id="spectators"></div></div>
+      </div>
+    </aside>
+
+    <!-- 中间桌 -->
+    <div class="table-wrap">
+      <!-- 上方座位 -->
+      <div class="seat-row top">
+        <div class="score" id="score0">
+          <div class="who">上 桌</div>
+          <div class="nums"><span class="cur">0</span><span class="sep">/</span><span class="max">20</span></div>
+          <div class="bar"><i style="width:0%"></i></div>
+        </div>
+        <div class="seat" id="seat0"></div>
+      </div>
+
+      <div class="table" id="table">
+        <div class="table-label" id="tableLabel">— 酒 桌 —</div>
+        <div class="cups" id="cups"></div>
+        <div class="table-actions" id="actions"></div>
+        <div class="phase-tip" id="phaseTip"></div>
+        <div class="hand" id="hand"></div>
+        <div class="winner" id="winner" hidden></div>
+        <div class="logline" id="logline"></div>
+      </div>
+
+      <!-- 下方座位 -->
+      <div class="seat-row bottom">
+        <div class="score" id="score1">
+          <div class="who">下 桌</div>
+          <div class="nums"><span class="cur">0</span><span class="sep">/</span><span class="max">20</span></div>
+          <div class="bar"><i style="width:0%"></i></div>
+        </div>
+        <div class="seat" id="seat1"></div>
+      </div>
+    </div>
+
+    <!-- 右侧：状态 -->
+    <aside class="col-side">
+      <div class="panel">
+        <h4>酒 单</h4>
+        <div class="side-note" id="sideNote">
+          <div class="coin"><i></i> <span>酒吧 · 酒诡</span></div>
+          <div>淡酒 <b>1–3</b> 度<br>烈酒 <b>4–6</b> 度<br>地狱酒 <b>7–9</b> 度</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h4>规 则</h4>
+        <div class="side-note">
+          每轮换人：上桌先选酒、下桌先喝；下一轮反过来。醉酒值达 <b>20</b> 出局，超出 <b>30</b> 算「超醉」。
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="danmuBar" id="danmuBar" hidden>
+  <button class="emojiBtn" type="button" id="emojiOpen" title="发表情包" aria-label="发表情包">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+  </button>
+  <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，给酒客助兴~">
+  <button class="btn" type="button" id="danmuSend">发送</button>
+</div>
+
+<div id="danmuLayer" aria-hidden="true"></div>
+
+<div class="modal" id="emojiModal" hidden>
+  <div class="sheet">
+    <h3>发表情包</h3>
+    <div class="emoji-grid" id="emojiGrid"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var view = null;
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function showError(msg) { var n = $('err'); n.textContent = msg || ''; n.hidden = !msg; }
+  function avatar(m) {
+    var img = el('img');
+    img.className = 'avatar'; img.src = m.avatar || '/assets/banned.svg'; img.alt = ''; img.loading = 'lazy';
+    return img;
+  }
+  function act(payload) {
+    return fetch('/api/bar/act', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '操作失败'); return null; }
+        showError(''); return out.j;
+      }).catch(function () { showError('网络错误，请重试。'); return null; });
+  }
+  function refresh() {
+    return fetch('/api/bar/state', { credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) {
+          $('game').hidden = true; $('danmuBar').hidden = true; $('lobby').hidden = false;
+          $('roleText').textContent = out.status === 401 ? '未登入' : '暂不可用';
+          return null;
+        }
+        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
+        render(out.j);
+        return out.j;
+      }).catch(function () { showError('无法连接论坛服务。'); });
+  }
+
+  var PHASE_LABEL = {
+    waiting: '等待上桌', selecting: '选 酒', drinking: '喝 酒', reveal: '亮 牌', over: '终 局'
+  };
+
+  function cupSVG(cup, revealed) {
+    var v = cup.value;
+    var color = (v == null) ? '#7a4a72' : (v <= 3 ? '#ff77c8' : (v <= 6 ? '#a24dff' : '#ff4d6d'));
+    var lvl = (v == null) ? 0.5 : Math.min(1, 0.28 + v / 14);
+    var lidY = 24 + (1 - lvl) * 34;
+    return '<svg class="glass" viewBox="0 0 66 76">' +
+      '<path d="M14 14 H52 L46 66 Q45 70 40 70 H26 Q21 70 20 66 Z" fill="rgba(255,255,255,.06)" stroke="#f4d7e9" stroke-opacity=".55" stroke-width="2"/>' +
+      '<path class="liquid" d="M18 ' + lidY.toFixed(1) + ' H48 L46 66 Q45 70 40 70 H26 Q21 70 20 66 Z" fill="' + color + '" fill-opacity=".82"/>' +
+      '<rect x="12" y="12" width="42" height="4" rx="2" fill="#ffcf6b" fill-opacity=".8"/>' +
+      '<path d="M22 30 q6 4 12 0" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>' +
+      '</svg>';
+  }
+
+  function btn(label, cls, onClick, disabled) {
+    var b = el('button', 'btn ' + (cls || ''), label);
+    b.type = 'button';
+    if (disabled) b.disabled = true;
+    if (onClick) b.onclick = onClick;
+    return b;
+  }
+
+  function renderSeat(idx, v) {
+    var s = v.seats[idx];
+    var box = $('seat' + idx);
+    box.textContent = '';
+    box.className = 'seat';
+    var isMe = s && s.me;
+    var isActive = false;
+    if (v.phase === 'selecting' && idx === v.selector) isActive = true;
+    if (v.phase === 'drinking' && v.can && idx === v.drinker) isActive = true;
+    if (isMe) box.classList.add('me');
+    if (isActive) box.classList.add('active');
+
+    if (!s) {
+      box.classList.add('empty');
+      var canSit = (idx === 0 && v.can.sit0) || (idx === 1 && v.can.sit1);
+      if (canSit) {
+        box.appendChild(btn('坐上' + (idx === 0 ? '上' : '下') + '桌', 'primary', function () { act({ type: 'sit', seat: idx }); }));
+      } else {
+        box.appendChild(el('span', 'hint', (v.phase === 'waiting' ? '座位空着' : '对局进行中')));
+      }
+      return;
+    }
+    box.appendChild(avatar(s));
+    var who = el('div', 'who');
+    who.appendChild(el('div', 'nm', s.name + (s.me ? '（我）' : '')));
+    var sub = el('div', 'sub');
+    var role = '';
+    if (v.phase === 'selecting') role = (idx === v.selector ? '本轮选酒' : '本轮先喝');
+    else if (v.phase === 'drinking') role = (idx === v.selector ? '选酒方 · 后喝' : '先喝方');
+    sub.textContent = role || (idx === 0 ? '上桌' : '下桌');
+    who.appendChild(sub);
+    box.appendChild(who);
+    if (isMe && (v.phase === 'waiting' || v.phase === 'over')) {
+      box.appendChild(btn('离席', 'ghost', function () { act({ type: 'stand' }); }));
+    } else {
+      var eye = el('span', 'eye'); eye.innerHTML = EYE; box.appendChild(eye);
+    }
+  }
+
+  function renderScore(idx, v) {
+    var s = v.seats[idx];
+    var box = $('score' + idx);
+    var cur = s ? s.drunk : 0;
+    box.querySelector('.cur').textContent = String(cur);
+    box.querySelector('.max').textContent = String(v.death);
+    box.querySelector('.bar i').style.width = Math.min(100, cur / v.death * 100) + '%';
+    if (cur >= v.death - 6) box.classList.add('danger');
+    else box.classList.remove('danger');
+  }
+
+  function render(v) {
+    view = v;
+    $('roleText').textContent = v.mySeat >= 0
+      ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
+      : '旁听';
+    renderSeat(0, v); renderSeat(1, v);
+    renderScore(0, v); renderScore(1, v);
+
+    // 观众
+    var sp = $('spectators'); sp.textContent = '';
+    $('specCount').textContent = '(' + v.spectators.length + ')';
+    if (!v.spectators.length) sp.appendChild(el('div', 'hint', '还没人旁听。'));
+    v.spectators.forEach(function (m) {
+      var row = el('div', 'aud');
+      var im = el('img'); im.src = m.avatar || '/assets/banned.svg'; im.alt = '';
+      row.appendChild(im); row.appendChild(el('span', 'nm', m.name));
+      sp.appendChild(row);
+    });
+
+    // 杯子：等待阶段显示三只装饰空杯
+    var cupsBox = $('cups'); cupsBox.textContent = '';
+    var canPickNow = v.can.pick;
+    var cupList = v.cups && v.cups.length ? v.cups
+      : [{ index: 0, value: null, type: '?', takenBy: -1 },
+         { index: 1, value: null, type: '?', takenBy: -1 },
+         { index: 2, value: null, type: '?', takenBy: -1 }];
+    cupList.forEach(function (c) {
+      var cup = el('div', 'cup');
+      var revealed = c.value != null;
+      cup.innerHTML = cupSVG(c, revealed);
+      var val = el('div', 'val' + (revealed ? '' : ' q'), revealed ? String(c.value) : '?');
+      cup.appendChild(val);
+      cup.appendChild(el('div', 'typ', c.type || '?'));
+      if (c.takenBy !== -1) {
+        var by = el('div', 'by' + (v.seats[c.takenBy] && v.seats[c.takenBy].me ? ' me' : ''),
+          c.takenBy === v.mySeat ? '我' : (v.seats[c.takenBy] ? v.seats[c.takenBy].name.slice(0,4) : ''));
+        cup.appendChild(by);
+        cup.classList.add('chosen');
+      }
+      if (canPickNow && c.takenBy === -1) {
+        cup.classList.add('pickable');
+        (function (i) { cup.onclick = function () { act({ type: 'pick', drink: i }); }; })(c.index);
+      }
+      cupsBox.appendChild(cup);
+    });
+
+    // 动作区
+    var actions = $('actions'); actions.textContent = '';
+    var tip = $('phaseTip'); tip.innerHTML = '';
+    $('tableLabel').textContent = '— ' + (PHASE_LABEL[v.phase] || '酒 桌') + ' · 第 ' + v.round + ' 轮 —';
+
+    if (v.phase === 'waiting') {
+      if (v.can.start) {
+        actions.appendChild(btn('开 始 游 戏', 'primary', function () { act({ type: 'start' }); }));
+        tip.innerHTML = '两位都已上桌。<b>点开始</b>发牌。';
+      } else if (v.mySeat < 0) {
+        tip.innerHTML = '点空座位入座，先到的坐<b>上桌</b>。';
+      } else {
+        tip.innerHTML = '等待另一位玩家上桌……';
+      }
+    } else if (v.phase === 'selecting') {
+      if (v.can.confirm) {
+        actions.appendChild(btn('换一组酒', 'ghost', function () { act({ type: 'reroll' }); }));
+        actions.appendChild(btn('就是它了', 'gold', function () { act({ type: 'confirm' }); }));
+        tip.innerHTML = '你<b>选酒</b>：三杯度数你可见。选好点「就是它了」，对手先喝。';
+      } else {
+        tip.innerHTML = '<b>' + (v.seats[v.selector] ? v.seats[v.selector].name : '对手') + '</b> 正在选酒，稍候……';
+      }
+    } else if (v.phase === 'drinking') {
+      if (v.can.pick) {
+        tip.innerHTML = '轮到<b>你</b>喝：从三杯里选一杯。' + (v.mySeat === v.drinker ? '（你先喝）' : '（你后喝）');
+      } else {
+        tip.innerHTML = '等待对手选杯……';
+      }
+    } else if (v.phase === 'reveal') {
+      var r = v.reveal || {};
+      tip.innerHTML = '亮牌：上桌 <b>' + (r.totals ? r.totals[0] : '—') + '</b> · 下桌 <b>' + (r.totals ? r.totals[1] : '—') + '</b> 醉意。';
+      if (v.can.next) actions.appendChild(btn('继 续', 'primary', function () { act({ type: 'next' }); }));
+    } else if (v.phase === 'over') {
+      var w = v.winner || {};
+      var win = $('winner'); win.hidden = false; win.textContent = '';
+      var big = el('div', 'big', w.seat != null ? ((w.seat === 0 ? '上桌' : '下桌') + ' 胜！') : '终局');
+      win.appendChild(big);
+      win.appendChild(el('div', 'why', w.reason || ''));
+      if (w.overdrink) win.appendChild(el('div', 'why', '（超醉！把对手灌到爆表）'));
+      if (v.can.restart) actions.appendChild(btn('再 来 一 局', 'primary', function () { act({ type: 'restart' }); }));
+    }
+    if (v.phase !== 'over') $('winner').hidden = true;
+
+    // 酒诡卡
+    var hand = $('hand'); hand.textContent = '';
+    if (v.hand && v.hand.length) {
+      v.hand.forEach(function (c) {
+        var card = el('div', 'card' + (c.usable ? ' usable' : ' locked'));
+        card.appendChild(el('div', 'k', c.label));
+        card.appendChild(el('div', 'need', c.usable ? '点击使用' : ('需 ' + c.need + ' 醉意')));
+        if (c.usable) {
+          card.onclick = function () {
+            if (c.key === 'peek' || c.key === 'double' || c.key === 'smash') {
+              var i = window.prompt('选择酒杯编号（1/2/3）：', '1');
+              var n = Number(i) - 1;
+              if (n >= 0 && n <= 2) act({ type: 'card', target: n });
+            } else {
+              act({ type: 'card' });
+            }
+          };
+        }
+        hand.appendChild(card);
+      });
+    }
+
+    // 日志
+    $('logline').textContent = (v.logs || []).slice(-3).join('　·　');
+  }
+
+  /* ---------- 弹幕 ---------- */
+  var flySeq = 0;
+  function fly(node) {
+    var h = window.innerHeight;
+    var top = 60 + (flySeq % 6) * 46;
+    node.style.top = top + 'px';
+    node.style.left = window.innerWidth + 'px';
+    $('danmuLayer').appendChild(node);
+    var dur = 8500 + Math.random() * 2500;
+    node.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-window.innerWidth - node.offsetWidth - 40) + 'px)' }], { duration: dur, easing: 'linear', fill: 'forwards' })
+      .onfinish = function () { node.remove(); };
+    flySeq++;
+  }
+  function spawnDanmu(text) { fly(el('div', 'danmuItem', text)); }
+  function spawnEmoji(em) {
+    var n = el('div', 'danmuItem danmuEmoji');
+    var img = el('img'); img.src = em.url; img.alt = '';
+    n.appendChild(img); n.appendChild(el('span', 'emojiName', em.name));
+    fly(n);
+  }
+  function sendDanmu() {
+    var input = $('danmuText');
+    var t = input.value.trim();
+    if (!t) return;
+    fetch('/api/bar/danmu', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t })
+    }).then(function (r) { if (r.ok) input.value = ''; });
+  }
+  $('danmuSend').onclick = sendDanmu;
+  $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
+
+  /* 表情包弹窗 */
+  var emojis = [];
+  fetch('/api/emojis', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (d) { emojis = Array.isArray(d) ? d : (d.emojis || []); }).catch(function () {});
+  $('emojiOpen').onclick = function () {
+    var grid = $('emojiGrid'); grid.textContent = '';
+    emojis.forEach(function (em) {
+      var b = el('button'); b.type = 'button';
+      var im = el('img'); im.src = em.file || em.url || ''; im.alt = '';
+      b.appendChild(im); b.appendChild(el('span', '', em.name || '表情'));
+      b.onclick = function () {
+        fetch('/api/bar/danmu', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emojiId: em.id })
+        });
+        $('emojiModal').hidden = true;
+      };
+      grid.appendChild(b);
+    });
+    $('emojiModal').hidden = false;
+  };
+  $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
+
+  /* ---------- SSE ---------- */
+  var es = new EventSource('/api/events?bar=1');
+  es.addEventListener('bar', function (e) { try { render(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener('bar_danmu', function (e) {
+    try {
+      var d = JSON.parse(e.data);
+      if (d.kind === 'emoji') spawnEmoji(d.emoji); else spawnDanmu(d.text);
+    } catch (_) {}
+  });
+  window.addEventListener('pagehide', function () { try { es.close(); } catch (_) {} });
+  refresh();
+})();
+</script>
+<script src="/assets/store-player.js?v=3"></script>
+</body>
+</html>
