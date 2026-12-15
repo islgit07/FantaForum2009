@@ -40,9 +40,16 @@
   button { font-family: inherit; cursor: pointer; }
 
   body{font-family:var(--serif);background:#090307}
-  .scene{position:fixed;inset:0;background:linear-gradient(180deg,#05000890,transparent 16% 65%,#060108f5 99%),url(bar-night.webp) center top/100% 100% no-repeat;pointer-events:none}
+  .scene{position:absolute;inset:0;min-height:540px;pointer-events:none;--edge:59%;--width:100%;background:#130611}
+  .scene:before,.scene:after{content:'';position:absolute;left:0;right:0}
+  .scene:before{top:0;height:var(--edge);background:linear-gradient(#05000890,transparent 40%,#18010c55),url(bar-cellar.webp) center/cover}
+  .scene:after{top:calc(var(--edge) - 1px);height:calc(var(--edge)*.695 + 1px);background:linear-gradient(transparent 25%,#060108ed),url(bar-counter.webp) center top/var(--width) 100% no-repeat;box-shadow:0 -4px 14px #15010ba6}
+  #opponent{position:absolute;inset:9% 0 auto;height:calc(var(--edge) - 9%);display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
+  #opponent figure{position:relative;margin:0;filter:drop-shadow(0 0 12px #ec157c55)}#opponent img{display:block;width:100%;height:auto}#opponent i{position:absolute;background:#120a10}
+  #opponent .fallback{align-self:center;width:min(27vw,24vh);aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2px #e9b38d,0 0 28px #ed196e88}
+  @media(max-aspect-ratio:6/5){.scene{--edge:50.74%;--width:max(100%,150vh)}}
   .topbar{position:absolute;top:2%;left:2%;z-index:10;display:flex;align-items:center;gap:12px;text-shadow:1px 2px 3px black}
-  .brand,.toolEntry span,.dot{display:none}.toolEntry svg{width:24px;color:white}.roleBadge{font-size:13px}
+  .brand,.toolEntry span,.dot{display:none}.toolEntry svg{width:24px;color:white}.roleBadge{font-size:13px}.topbar .right{opacity:.9;gap:10px}.barWallet{display:flex;align-items:center;gap:7px;padding:5px 9px;color:#fff0d9;background:#12050eaa;border:1px solid #e7a69b66;font:13px Georgia,serif}.barWallet b{color:#ffd887}.barWallet i{font-style:normal}.barXp{width:66px;height:5px;background:#2d1325;display:inline-block;overflow:hidden}.barXp i{display:block;width:0;height:100%;background:#ff2a9b;box-shadow:0 0 8px #ff2a9b}
   .err{position:fixed;top:10%;left:50%;transform:translateX(-50%);z-index:50;background:#79002b;padding:6px 12px}.hint{font-size:12px}
   /* ---------- 未登录 ---------- */
   .lobby { position: relative; z-index: 4; display: grid; place-items: center; min-height: 62vh; }
@@ -168,7 +175,7 @@
 </head>
 <body>
 
-<div class="scene" aria-hidden="true"></div>
+<div class="scene" aria-hidden="true"><div id="opponent"></div></div>
 <header class="topbar">
   <div class="left">
     <a class="toolEntry" href="/" title="返回论坛">
@@ -182,6 +189,7 @@
   </div>
   <div class="right">
     <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
+    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div>
   </div>
 </header>
 
@@ -455,11 +463,43 @@
     };
   }
 
+  var artKey = '', artLayer = $('opponent');
+  function fitArt(){
+    const img = artLayer.querySelector('figure img');
+    if (!img || !img.naturalWidth) return;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    img.parentNode.style.width = Math.min(artLayer.clientWidth * .74, artLayer.clientHeight * Math.min(1.7 * ratio, Math.max(1.08, ratio))) + 'px';
+  }
+  new ResizeObserver(fitArt).observe(artLayer);
+  function renderOpponent(v){
+    const p = v.mySeat >= 0 ? v.seats[1-v.mySeat] : null;
+    const key = p ? JSON.stringify([p.id,p.portrait,p.portraitMasks,p.avatar]) : '';
+    if (artKey === key) return;
+    artKey = key; artLayer.replaceChildren();
+    if (!p) return;
+    function fallback(){
+      if (key !== artKey) return;
+      artLayer.replaceChildren();
+      if(!p.avatar) return;
+      const img = el('img','fallback'); img.onerror = () => img.remove(); img.src=p.avatar; artLayer.append(img);
+    }
+    if(!p.portrait) return fallback();
+    const frame=el('figure'), img=el('img'); frame.hidden=true;frame.append(img);
+    for(const r of p.portraitMasks || []){
+      if(!r || ![r.x,r.y,r.w,r.h].every(Number.isFinite)) return fallback();
+      const mask=el('i'); Object.assign(mask.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});frame.append(mask);
+    }
+    artLayer.append(frame);
+    img.onload=()=>{if(frame.isConnected){fitArt();frame.hidden=false;}};
+    img.onerror=fallback;img.src=p.portrait;
+  }
   function render(v) {
+    renderOpponent(v);
     view = v;
     if(!v.can.go){clearInterval(wheelTimer);$('wheelModal').hidden=true;}
     document.querySelectorAll('.seat-row').forEach(function(row,i){row.style.order=i;});
     if (v.phase !== 'cards') clearPending();
+    var ba=v.bar||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
     $('roleText').textContent = v.mySeat >= 0
       ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
       : '旁听';
@@ -539,7 +579,7 @@
       var ct = el('div', 'cards-tip');
       if (v.can.go) {
         actions.appendChild(btn('喝 酒', 'primary', function () { act({ type: 'go' }); }));
-        ct.innerHTML = '' + (v.hand.length ? '出牌，还是直接喝？' : '来吧，干杯！') + '';
+        ct.innerHTML = '' + (v.hand.length ? '酒杯已打乱。出牌，还是直接喝？' : '酒杯已打乱，干杯！') + '';
       } else {
         ct.innerHTML = '两位酒客正在出牌。';
       }

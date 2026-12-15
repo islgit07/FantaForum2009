@@ -14,9 +14,45 @@
 'use strict';
 
 module.exports = function installBar(deps) {
-  const { route, sessionUser, httpError, sendJSON, readJSON, broadcastTo } = deps;
+  const { DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo } = deps;
 
   const BAR_MAX_SEATS = 2;
+  const BAR_MAX_LEVEL = 10;
+  const BAR_BASE_LIMIT = 20;
+  const BAR_LEVEL_LIMIT_STEP = 2;
+  const BAR_XP_CURVE = [0, 80, 220, 440, 740, 1140, 1650, 2260, 3000, 3900, 5000];
+  const BAR_START_COINS = 100;
+  function barAccount(uid) {
+    if (!DB.barAccounts || typeof DB.barAccounts !== 'object') DB.barAccounts = {};
+    let a = DB.barAccounts[uid];
+    if (!a || typeof a !== 'object') {
+      a = { level: 1, xp: 0, coins: BAR_START_COINS, games: 0, wins: 0, rounds: 0, updatedAt: now() };
+      DB.barAccounts[uid] = a; save();
+    }
+    a.level = Math.max(1, Math.min(BAR_MAX_LEVEL, Number(a.level) || 1));
+    a.xp = Math.max(0, Number(a.xp) || 0);
+    a.coins = Math.max(0, Number(a.coins) || 0);
+    a.limit = BAR_BASE_LIMIT + (a.level - 1) * BAR_LEVEL_LIMIT_STEP;
+    return a;
+  }
+  function barLimit(uid) { return barAccount(uid).limit; }
+  function xpToNext(level) { return level >= BAR_MAX_LEVEL ? BAR_XP_CURVE[BAR_MAX_LEVEL] : BAR_XP_CURVE[level]; }
+  function addBarXp(uid, amount) {
+    const a = barAccount(uid); const before = a.level;
+    a.xp += Math.max(0, Math.round(amount));
+    while (a.level < BAR_MAX_LEVEL && a.xp >= BAR_XP_CURVE[a.level]) a.level += 1;
+    a.limit = BAR_BASE_LIMIT + (a.level - 1) * BAR_LEVEL_LIMIT_STEP;
+    if (a.level !== before) log('一名酒客的酒吧等级提升至 Lv.' + a.level + '！');
+    save(); return a;
+  }
+  function awardRoundXp() {
+    for (const s of B.seats) if (s) { const a = barAccount(s.id); a.rounds += 1; addBarXp(s.id, 18 + Math.min(12, B.round)); }
+  }
+  function awardGameXp(winSeat) {
+    for (let i = 0; i < B.seats.length; i++) if (B.seats[i]) {
+      const a = barAccount(B.seats[i].id); a.games += 1; if (i === winSeat) { a.wins += 1; a.coins += 25; } addBarXp(B.seats[i].id, i === winSeat ? 80 : 45);
+    }
+  }
   const DEATH_LIMIT = 20;          /* 初始死亡线：醉酒值达到即出局 */
   const OVERDRINK_MARGIN = 10;     /* 超醉：超出死亡线 10 点及以上 */
   const GRACE_MS = 10000;
@@ -136,6 +172,7 @@ module.exports = function installBar(deps) {
     const loser = B.seats[1 - winSeat];
     B.winner = { seat: winSeat, reason: reason, overdrink: !!overdrink, loserName: loser ? loser.name : '' };
     B.phase = 'over';
+    awardGameXp(winSeat);
     log(B.seats[winSeat].name + ' 获胜：' + reason);
   }
 
@@ -206,6 +243,7 @@ module.exports = function installBar(deps) {
     const leftover = Math.max(0, 3 - takenCount);
     drawCards(leftover);
     B.reveal.drawn = leftover;
+    awardRoundXp();
     if (leftover > 0) log('桌上剩 ' + leftover + ' 杯未喝，两人各抽 ' + leftover + ' 张酒诡卡。');
 
     const lim0 = B.seats[0].deathLimit, lim1 = B.seats[1].deathLimit;
@@ -254,7 +292,8 @@ module.exports = function installBar(deps) {
     if (B.seats[seatIdx]) throw httpError(400, '这个座位已经有人了。');
     if (playing()) throw httpError(400, '对局进行中，不能换座位。');
     if (seatOf(u.id) !== -1) throw httpError(400, '你已经在桌上了。');
-    B.seats[seatIdx] = { id: u.id, name: nameOf(u), avatar: u.avatar || null, drunk: 0, deathLimit: DEATH_LIMIT };
+    const account = barAccount(u.id);
+    B.seats[seatIdx] = { id: u.id, name: nameOf(u), avatar: u.avatar || null, drunk: 0, deathLimit: account.limit };
     log(B.seats[seatIdx].name + ' 坐上' + (seatIdx === 0 ? '上' : '下') + '桌。');
   }
   function stand(u) {
@@ -271,7 +310,7 @@ module.exports = function installBar(deps) {
     if (!seatFull()) throw httpError(400, '需要两位玩家上桌才能开始。');
     if (playing()) throw httpError(400, '对局已经开始。');
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
-    B.seats[0].deathLimit = DEATH_LIMIT; B.seats[1].deathLimit = DEATH_LIMIT;
+    B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
     log('对局开始！');
     beginRound();
@@ -289,6 +328,13 @@ module.exports = function installBar(deps) {
     refresh();
     if (B.phase !== 'selecting') throw httpError(400, '现在不是选酒阶段。');
     if (seatOf(u.id) !== B.selector) throw httpError(400, '只有本轮选酒方能确认。');
+    // 仅确认时洗一次；六种排列等概率，不保留原始位置编号。
+    const { randomInt } = require('node:crypto');
+    for (let i = B.drinks.length - 1; i > 0; --i) {
+      const j = randomInt(i + 1);
+      [B.drinks[i], B.drinks[j]] = [B.drinks[j], B.drinks[i]];
+    }
+    B.drinks.forEach((cup, index) => { cup.id = index; });
     B.phase = 'cards';
     log(B.seats[B.selector].name + ' 选定了这组酒，进入打牌环节。');
   }
@@ -337,7 +383,7 @@ module.exports = function installBar(deps) {
     if (key === 'peek') {
       B.peeks[uid] = B.peeks[uid] || [];
       if (B.peeks[uid].indexOf(target) === -1) B.peeks[uid].push(target);
-      log(nameOf(u) + ' 查验了第 ' + (target + 1) + ' 杯：' + B.drinks[target].value + ' 度。');
+      log(nameOf(u) + ' 查验了一杯酒。');
     } else if (key === 'smash') {
       B.drinks[target].value = 0; B.drinks[target].type = '已敲碎'; B.drinks[target].smashed = true;
       B.effect[uid] = B.effect[uid] || {}; B.effect[uid].smash = true;
@@ -368,7 +414,7 @@ module.exports = function installBar(deps) {
     } else if (key === 'doubleval') {
       B.drinks[target].value *= 2;
       B.drinks[target].type = '烈焰·' + B.drinks[target].type;
-      log(nameOf(u) + ' 点燃第 ' + (target + 1) + ' 杯：度数翻倍成 ' + B.drinks[target].value + '。');
+      log(nameOf(u) + ' 让第 ' + (target + 1) + ' 杯度数翻倍。');
     } else {
       throw httpError(400, '未知的酒诡卡。');
     }
@@ -393,7 +439,7 @@ module.exports = function installBar(deps) {
     if (seatOf(u.id) === -1) throw httpError(400, '只有桌上玩家能重开。');
     if (!seatFull()) throw httpError(400, '需要两位玩家。');
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
-    B.seats[0].deathLimit = DEATH_LIMIT; B.seats[1].deathLimit = DEATH_LIMIT;
+    B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
     beginRound();
     log('再来一局！');
@@ -419,6 +465,12 @@ module.exports = function installBar(deps) {
   }
 
   /* ---------- 视图：按 uid 裁剪信息（只有当事人看得到自己的牌与查验） ---------- */
+  function opponentArt(uid, other) {
+    if (uid === other || seatOf(uid) < 0) return {};
+    const user = deps.DB.users.find(u => u.id === other);
+    if (!user || user.banned || user.status !== 'approved') return { avatar: null };
+    return { portrait: user.portrait || null, portraitMasks: Array.isArray(user.masks?.portrait) ? user.masks.portrait.slice(0,30) : [] };
+  }
   function view(uid) {
     refresh();
     const si = seatOf(uid);
@@ -426,9 +478,12 @@ module.exports = function installBar(deps) {
     const inGame = seated && playing();
     const seatView = B.seats.map(function (s) {
       if (!s) return null;
+      const a = barAccount(s.id);
       return {
         id: s.id, name: s.name, avatar: s.avatar, drunk: s.drunk,
-        deathLimit: s.deathLimit, me: s.id === uid
+        deathLimit: s.deathLimit, me: s.id === uid,
+        bar: { level: a.level, xp: a.xp, nextXp: xpToNext(a.level), coins: a.coins, limit: a.limit, games: a.games, wins: a.wins },
+        ...opponentArt(uid, s.id)
       };
     });
     const peekList = (inGame && (B.peeks[uid] || [])) || [];
@@ -436,7 +491,7 @@ module.exports = function installBar(deps) {
       let takenBy = -1;
       for (let s = 0; s < 2; s++) if ((B.picked[s] || []).indexOf(i) !== -1) takenBy = s;
       const revealed = B.phase === 'reveal' || takenBy !== -1 || peekList.indexOf(i) !== -1 ||
-        (inGame && (B.phase === 'selecting' || B.phase === 'cards') && si === B.selector);
+        (inGame && B.phase === 'selecting' && si === B.selector) || (B.phase === 'over' && !!B.reveal);
       return {
         index: i, takenBy: takenBy, smashed: !!d.smashed,
         value: revealed ? d.value : null,
@@ -449,6 +504,7 @@ module.exports = function installBar(deps) {
     const cur = B.phase === 'drinking' ? currentDrinker() : -1;
     return {
       phase: B.phase, round: B.round,
+      bar: seated ? (() => { const a = barAccount(uid); return { level:a.level, xp:a.xp, nextXp:xpToNext(a.level), coins:a.coins, games:a.games, wins:a.wins, rounds:a.rounds, limit:a.limit }; })() : null,
       seats: seatView, mySeat: si,
       selector: B.selector, drinker: drinker(),
       cups: cups,
