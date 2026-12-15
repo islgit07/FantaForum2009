@@ -76,6 +76,10 @@ module.exports = function installBar(deps) {
   const watchers = new Set();      /* 在 bar 页面的 uid */
   const presence = new Map();      /* uid -> SSE 连接计数 */
   const goneAt = new Map();        /* uid -> 离开时刻 */
+  const chatLast = new Map();
+  function scheduleRoomReset() {
+    setTimeout(function () { if (B.phase === 'over') { resetRoom(); broadcast(); } }, 9000).unref();
+  }
 
   const B = {
     phase: 'waiting', round: 0,
@@ -161,6 +165,9 @@ module.exports = function installBar(deps) {
 
   function resetRoom() {
     B.phase = 'waiting'; B.round = 0; B.selector = 0;
+    B.members = []; B.seats = [null, null]; B.drinks = []; B.picked = {}; B.effect = {}; B.peeks = {}; B.reveal = null; B.hands = {}; B.winner = null;
+    for (const uid of watchers) goneAt.set(uid, now());
+    log('酒吧已清场，等待新的一局。');
     B.drinks = []; B.picked = {}; B.effect = {}; B.peeks = {};
     B.reveal = null; B.hands = {};
     B.winner = null; B.lastRound = 0;
@@ -174,6 +181,7 @@ module.exports = function installBar(deps) {
     B.phase = 'over';
     awardGameXp(winSeat);
     log(B.seats[winSeat].name + ' 获胜：' + reason);
+    scheduleRoomReset();
   }
 
   function clearRoundFlags() {
@@ -563,6 +571,15 @@ module.exports = function installBar(deps) {
     act(u, b);
     broadcast();
     sendJSON(res, 200, view(u.id));
+  });
+  route('POST', /^\/api\/bar\/chat$/, async (req, res) => {
+    const u = sessionUser(req); if (!u) throw httpError(401, '请先登入怪啖论坛。');
+    if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能聊天。');
+    const t = String((await readJSON(req)).text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+    if (!t) throw httpError(400, '对话不能为空。');
+    const last = chatLast.get(u.id) || 0; if (now() - last < 900) throw httpError(429, '说慢一点。'); chatLast.set(u.id, now());
+    for (const uid of watchers) broadcastTo(uid, 'bar_chat', { from: u.id, name: nameOf(u), text: t, at: now() });
+    sendJSON(res, 200, { ok: true });
   });
   route('POST', /^\/api\/bar\/danmu$/, async (req, res) => {
     const u = sessionUser(req);
