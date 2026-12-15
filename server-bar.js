@@ -183,7 +183,14 @@ module.exports = function installBar(deps) {
     arr.forEach((d, i) => { d.id = i; });
     return arr;
   }
-  function randomCard() { return CARDS[Math.floor(Math.random() * CARDS.length)]; }
+  /* 抽牌权重：降低敲碎、提高查验，其余保持不变（总和 100） */
+  const CARD_WEIGHT = { peek: 30, smash: 4, lower: 14, angel: 14, doublecup: 13, charm: 12, doubleval: 13 };
+  const CARD_TOTAL = CARDS.reduce(function (t, k) { return t + (CARD_WEIGHT[k] || 1); }, 0);
+  function randomCard() {
+    let r = Math.random() * CARD_TOTAL;
+    for (const k of CARDS) { r -= (CARD_WEIGHT[k] || 1); if (r < 0) return k; }
+    return CARDS[CARDS.length - 1];
+  }
   function drawCards(n) {
     for (let i = 0; i < 2; i++) {
       const s = B.seats[i];

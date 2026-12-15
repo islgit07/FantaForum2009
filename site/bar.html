@@ -138,12 +138,12 @@
   .aud-row .aud-vbtn.on{background:#ee006e;border-color:#ffd887;color:#fff}
   .watchHint{font-size:10px;color:#d9a8c4;line-height:1.5;margin-bottom:4px}
   /* 商店入口：只在出牌阶段出现，带弹入/滑出动画 */
-  .shopFloat{position:absolute;left:50%;bottom:30%;z-index:12;transform-origin:50% 100%;opacity:0;pointer-events:none;visibility:hidden;
-    transform:translateX(-50%) translateY(26px) rotate(-2deg) scale(.72);transition:opacity .22s ease,transform .3s cubic-bezier(.2,1.6,.45,1),visibility 0s linear .3s}
-  .shopFloat.show{opacity:1;pointer-events:auto;visibility:visible;transform:translateX(-50%) translateY(0) rotate(-2deg) scale(1);transition:opacity .2s ease,transform .34s cubic-bezier(.2,1.7,.45,1),visibility 0s;animation:shopWob 2.4s ease-in-out .4s infinite}
+  .shopFloat{position:absolute;right:3%;bottom:calc(22% + 84px + 78px);z-index:12;transform-origin:100% 100%;opacity:0;pointer-events:none;visibility:hidden;
+    transform:translateY(22px) rotate(-2deg) scale(.72);transition:opacity .22s ease,transform .3s cubic-bezier(.2,1.6,.45,1),visibility 0s linear .3s}
+  .shopFloat.show{opacity:1;pointer-events:auto;visibility:visible;transform:translateY(0) rotate(-2deg) scale(1);transition:opacity .2s ease,transform .34s cubic-bezier(.2,1.7,.45,1),visibility 0s;animation:shopWob 2.4s ease-in-out .4s infinite}
   @keyframes shopWob{0%,100%{margin-top:0}50%{margin-top:-4px}}
-  .shopFloat:hover{filter:brightness(1.08);transform:translateX(-50%) translateY(-3px) rotate(-3deg) scale(1.06)}
-  @media(max-aspect-ratio:6/5){.shopFloat{left:38%;bottom:34%;font-size:11px;padding:5px 10px}}
+  .shopFloat:hover{filter:brightness(1.08);transform:translateY(-3px) rotate(-3deg) scale(1.06)}
+  @media(max-aspect-ratio:6/5){.shopFloat{right:2%;bottom:auto;top:calc(7% + 60px + 60px);font-size:11px;padding:5px 10px}}
   /* 桌上道具栏（买下的道具摆在桌上，本回合生效） */
   .tableItems{position:absolute;left:50%;top:11%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:min(70vw,560px);padding:0;pointer-events:none}
   .tableItems:empty{display:none}
