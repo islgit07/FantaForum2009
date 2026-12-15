@@ -281,13 +281,25 @@ module.exports = function installBar(deps) {
     log('第 ' + B.round + ' 轮：' + B.seats[B.selector].name + ' 选酒，' + B.seats[drinker()].name + ' 先喝。');
   }
 
-  /* 某人本轮该喝几杯：默认 1；敲碎 -1、同时喝两杯 +1、被魅惑命中 +1 */
+  /* 某人本轮该喝几杯：默认 1；敲碎 -1、同时喝两杯 +1、被魅惑命中 +1；上限 2 杯 */
   function needCups(si) {
     const s = B.seats[si];
     if (!s) return 0;
     const e = B.effect[s.id] || {};
     let n = 1 + (e.doublecup ? 1 : 0) + (e.charmHit ? 1 : 0) - (e.smash ? 1 : 0);
-    return Math.max(0, Math.min(3, n));
+    return Math.max(0, Math.min(2, n));   /* 每人每轮最多喝 2 杯 */
+  }
+  /* 杯数构成（给前端显示「为什么是 N 杯」） */
+  function needBreakdown(si) {
+    const s = B.seats[si];
+    if (!s) return null;
+    const e = B.effect[s.id] || {};
+    const out = { base: 1 };
+    if (e.doublecup) out.doublecup = 1;
+    if (e.charmHit) out.charm = 1;
+    if (e.smash) out.smash = -1;
+    out.total = needCups(si);
+    return out;
   }
   /* 喝酒阶段当前轮到谁选杯：先喝方选够，再选酒方选够 */
   function currentDrinker() {
@@ -915,6 +927,7 @@ module.exports = function installBar(deps) {
       cups: cups,
       death: DEATH_LIMIT, overdrinkMargin: OVERDRINK_MARGIN,
       need: [needCups(0), needCups(1)],
+      needDetail: [needBreakdown(0), needBreakdown(1)],
       currentDrinker: cur,
       reveal: B.reveal,
       winner: B.winner,

@@ -771,7 +771,16 @@
         var need = v.need && v.need[v.mySeat] ? v.need[v.mySeat] : 1;
         var got = 0;
         (v.cups || []).forEach(function (c) { if (c.takenBy === v.mySeat) got++; });
-        tip.innerHTML = '轮到<b>你</b>选杯' + (need > 1 ? '（本轮要喝 <b>' + need + '</b> 杯，已喝 ' + got + '）' : '') + '：点一杯喝掉。';
+        var nd = (v.needDetail && v.needDetail[v.mySeat]) || null;
+        var why = '';
+        if (nd) {
+          var parts = ['基础 ' + nd.base];
+          if (nd.doublecup) parts.push('同时喝两杯 +' + nd.doublecup);
+          if (nd.charm) parts.push('被魅惑 +' + nd.charm);
+          if (nd.smash) parts.push('敲碎 ' + nd.smash);
+          why = '（' + parts.join(' · ') + '）';
+        }
+        tip.innerHTML = '轮到<b>你</b>选杯' + (need > 1 ? '（本轮要喝 <b>' + need + '</b> 杯，已喝 ' + got + '）' : '') + why + '：点一杯喝掉。';
       } else {
         var who = v.currentDrinker >= 0 && v.seats[v.currentDrinker] ? v.seats[v.currentDrinker].name : '对手';
         tip.innerHTML = '等待 <b>' + who + '</b> 选杯……';
