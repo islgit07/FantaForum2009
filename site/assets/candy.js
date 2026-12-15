@@ -74,13 +74,11 @@
   /* ---------- 布局 ---------- */
   function resize() {
     const card = canvas.parentElement;
-    /* 布局改成单列后棋盘可以更大：上限从 520 提到 720，跟随容器宽度 */
-    const maxW = Math.max(240, Math.min(card.clientWidth - 20, 720));
-    /* 高度也放宽：页面下方还有关卡列表/排行，棋盘放大后整页滚动即可（不再强制一屏放下） */
-    const cRect = canvas.getBoundingClientRect();
-    const below = Math.max(0, card.getBoundingClientRect().bottom - cRect.bottom);
-    const maxH = Math.max(360, window.innerHeight - below - (cRect.top || 100) - 12 + 120);
-    cell = Math.max(36, Math.floor(Math.min(maxW, maxH) / COLS));
+    const style = getComputedStyle(card);
+    const landscape = style.display === 'flex';
+    const available = card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (landscape ? 60 : 0);
+    const limit = landscape ? Math.max(200, window.innerHeight - 32) : 720;
+    cell = Math.max(1, Math.floor(Math.min(available, limit) / COLS));
     boardPx = cell * COLS;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = boardPx * dpr; canvas.height = boardPx * dpr;
@@ -637,6 +635,10 @@
     $('start-modal').classList.remove('show');
     $('res-modal').classList.remove('show');
     resize();
+    const game = canvas.closest('.main');
+    if (game.getBoundingClientRect().top < 0 || game.getBoundingClientRect().bottom > innerHeight) {
+      game.scrollIntoView({ block: 'start' });
+    }
     buildBoard();
     updateHud(); renderLevels(); renderProps(); loadBoard();
     await animate(320, k => {
@@ -706,7 +708,8 @@
   }
 
   function renderMe() {
-    $('me-chip').textContent = login ? ('已登入：' + myName) : '未登入 · 点此登入';
+    $('me-chip').textContent = login ? myName || '已登入' : '登入';
+    $('me-chip').title = login ? myName : '登入论坛';
   }
 
   function refreshSession() {
@@ -744,7 +747,11 @@
       d.className = 'goal' + (left <= 0 ? ' done' : '');
       d.dataset.k = k;
       const c = document.createElement('canvas'); c.width = 76; c.height = 76;
-      CC.drawTargetIcon(c, type);
+      if (type === 'score') {
+        const g = c.getContext('2d');
+        g.font = 'bold 58px sans-serif'; g.fillStyle = '#ba416a';
+        g.fillText('分', 8, 58);
+      } else CC.drawTargetIcon(c, type);
       d.appendChild(c);
       const b = document.createElement('b'); b.textContent = left <= 0 ? '√' : String(left); d.appendChild(b);
       d.title = label;

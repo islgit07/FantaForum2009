@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>猫薄荷糖店</title>
 <link rel="icon" type="image/png" href="/assets/candy/candy-eye.png">
 <link rel="apple-touch-icon" href="/assets/candy/candy-eye.png">
@@ -37,7 +37,7 @@
   a { color:inherit; }
 
   /* 顶栏 */
-  .topbar { position:sticky; top:8px; z-index:30; display:flex; align-items:center; gap:10px; margin:8px auto 0; width:min(1000px, calc(100% - 16px)); padding:7px 12px; border-radius:999px; background:#ffffffee; border:3px solid #fff; box-shadow:0 4px 0 var(--cream-shadow), 0 10px 20px #00000022; }
+  .topbar { display:flex; align-items:center; }
   .logo { width:34px; height:34px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center; font-size:18px; background:radial-gradient(circle at 35% 30%, #fff, #ffd24a 55%, #ff9d2e); box-shadow:inset 0 -3px 0 #00000022; }
   .room-name { font-weight:900; font-size:17px; letter-spacing:1px; }
   .topbar .spacer { flex:1; }
@@ -181,9 +181,105 @@
   .mx-t.on .nm, .mx-t.on .idx { color:var(--pink-dark) !important; }
   .mx-t .by, .mx-t .idx { color:var(--ink-soft) !important; }
 
-  @media (max-width: 900px) {
-    .wrap { grid-template-columns:minmax(0,1fr); padding:10px 6px 6px; }
-    .bottom-row { grid-template-columns:minmax(0,1fr); }
+  /* 以棋盘为基准，页头和下方两栏共用边线 */
+  body { --game: min(750px, max(524px, calc(100svh - 245px))); padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right),env(safe-area-inset-left)) calc(76px + env(safe-area-inset-bottom)); background:linear-gradient(170deg,#a1e6f8,#e5f8fc 48%,#fff2e1 76%,#ffdee9); }
+  .rainbow { opacity:.18; }
+  .topbar,.wrap,.bottom-row { width:100%; max-width:var(--game); margin:0 auto; }
+  .topbar { position:static; padding:12px 0; gap:8px; background:none; border:0; box-shadow:none; }
+  .topbar::before { content:''; width:40px; height:40px; flex:none; background:url('/assets/candy/candy-eye.png') center/contain no-repeat; transform:rotate(-12deg); }
+  .topbar .logo { display:none; }
+  .room-name { font-size:22px; color:#364269; text-shadow:0 2px white; white-space:nowrap; }
+  .chip { background:#ffffffbf; border:1px solid white; color:#354365; font-family:inherit; font-weight:700; font-size:14px; min-height:38px; }
+  #me-chip { min-width:0; display:block; max-width:34%; overflow:hidden; text-overflow:ellipsis; line-height:30px; }
+  .wrap { padding:0; }
+  .main { gap:0; background:#fff7e8; border:4px solid white; border-radius:26px; box-shadow:0 5px #efcc97,0 12px 26px #30537720; }
+  .board-card,.hud { box-shadow:none; background:none; border:0; padding:10px; }
+  .board-card { padding-top:0; }
+  #board { max-width:100%; aspect-ratio:1; }
+  .hud-badge { border:0; background:none; padding:0 4px; min-width:0; }
+  .hud-badge .v { color:#bc3869; font-size:24px; }
+  .hud-cap { writing-mode:horizontal-tb; margin-left:auto; }
+  .hud-goals { flex:0 1 auto; margin-right:auto; gap:8px; }
+  .goal { display:flex; align-items:center; width:auto; height:42px; border:1px solid #f5daad; padding:2px 8px 2px 3px; gap:3px; background:white; }
+  .goal canvas { width:32px; height:32px; margin:0; }
+  .goal b,.goal.done b { position:static; color:#763c34; background:none; padding:0; border:0; box-shadow:none; min-width:0; height:auto; }
+  .moves { width:68px; height:60px; border-radius:19px; border:0; background:linear-gradient(#ffa651,#f37542); box-shadow:0 3px #d95a36; }
+  .moves .n { font-size:24px; }
+  .props { gap:clamp(12px,5vw,28px); margin:12px auto 5px; }
+  .prop,.st-prop { width:52px; height:52px; border-width:3px; box-shadow:0 3px #81430e44; }
+  .bottom-row { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; margin-top:22px; }
+  .bottom-row > div:nth-child(2) { grid-area:2/1; padding:0!important; }
+  .bottom-row > div:last-child { grid-area:1/2/3/3; align-self:stretch; }
+  .panel { min-width:0; background:#fffdf6ed; border-width:2px; border-radius:19px; box-shadow:0 3px #efd6b0,0 8px 18px #30537710; }
+  .panel h3 { color:#494064; margin-bottom:12px; }
+  .levels { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .lv { min-height:44px; border:1px solid #f4d6a3; border-radius:12px; box-shadow:0 2px #f0d19f; }
+  .lv .st { letter-spacing:0; color:#965619; font:600 10px/13px sans-serif; }
+  .lv .st:empty { display:none; }
+  .rank li { min-height:34px; border-bottom:1px dashed #eadac0; }
+  .rank li:last-child { border:none; }
+  .rank .n:last-child { color:#b83466; font-weight:bold; }
+  .stars { font-size:clamp(22px,5vw,30px); letter-spacing:0; color:#ce406e; text-shadow:none; }
+  .modal { padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom)); background:#31325380; }
+  .sheet { overscroll-behavior:contain; padding:16px; border-width:4px; }
+  .sheet .row button { min-height:44px; }
+  .st-prop.hammer { background:#ffab3d; } .st-prop.shuffle { background:#49b6ea; } .st-prop.plus { background:#ff7aa6; }
+  @media(max-width:620px) {
+    .topbar { gap:5px; padding:6px 0; }
+    .topbar::before { width:30px; height:30px; }
+    .room-name { font-size:clamp(15px,4.5vw,19px); letter-spacing:0; }
+    .chip { font-size:12px; padding:4px 9px; }
+    #me-chip { max-width:24vw; }
+    .main { border-width:3px; border-radius:21px; }
+    .hud { padding:9px; gap:6px; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1.5fr) auto; }
+    .hud-badge { padding:0; } .hud-badge .t { max-width:100%; }
+    .hud-badge .v { font-size:18px; } .hud-cap { font-size:11px; letter-spacing:0; }
+    .moves { width:56px; height:49px; border-radius:15px; } .moves .n { font-size:21px; }
+    .hud-goals { margin:0; gap:4px; justify-content:center; }
+    .goal { height:34px; padding:2px 5px; border-radius:11px; gap:1px; }
+    .goal canvas { width:24px; height:24px; }
+    .hud:has(.goal:nth-child(3)) { grid-template-columns:auto 1fr auto; }
+    .hud:has(.goal:nth-child(3)) .hud-cap { display:none; }
+    .board-card { padding:0 5px 6px; }
+    #board { border-radius:14px; }
+    .prop { width:46px; height:46px; font-size:20px; }
+    .bottom-row { grid-template-columns:minmax(0,1fr); gap:15px; margin-top:18px; }
+    .bottom-row > div:last-child { grid-area:auto; }
+    .bottom-row a { min-height:44px; }
+    .panel { padding:12px; }
+    .sheet { padding:12px; border-radius:22px; }
+    .sheet .mascot { width:64px; height:64px; border-width:3px; }
+    .lv-title { font-size:26px; }
+    .lv-sub:empty { display:none; }
+    .st-block { margin-top:8px; padding:8px; border-width:2px; border-radius:16px; }
+    .st-goals { gap:6px; } .st-goal { width:72px; padding:4px; }
+    .st-goal canvas { width:35px; height:35px; }
+    .sheet .row { gap:10px; margin:12px 0 6px; }
+    body .mx-root { --mx-size:40px; }
+  }
+  .bottom-row { grid-template-rows:auto 1fr; }
+  @media(max-width:620px), (max-height:600px) {
+    .bottom-row { grid-template-rows:auto; }
+    .sheet .row { position:sticky; bottom:-12px; padding:10px 0 14px; margin-bottom:-12px; background:var(--cream); z-index:2; }
+    .sheet .row .btn { padding:8px 16px; font-size:17px; }
+    .sheet .mascot { width:48px; height:48px; }
+    .sheet { padding:12px; }
+    .modal.show { align-items:center; }
+    body:has(.modal.show) { overflow:hidden; }
+  }
+  @media(max-width:365px) {
+    .hud { grid-template-columns:74px 1fr auto; } .hud-cap { display:none; }
+    .lv .st { font-size:9px; }
+    .topbar::before { width:24px; }
+  }
+  @media(max-height:500px) and (orientation:landscape) {
+    body { --game:min(92vw,690px); }
+    .main { display:grid; grid-template-columns:115px minmax(0,1fr); }
+    .hud { display:flex; flex-direction:column; justify-content:center; text-align:center; }
+    .hud-goals,.hud-cap { margin:0; }
+    .board-card { display:flex; align-items:center; padding:6px; gap:10px; }
+    .props { flex-direction:column; margin:0 auto; gap:10px; }
+    .prop { width:44px; height:44px; }
   }
 </style>
 </head>
@@ -196,7 +292,7 @@
     <div class="room-name">猫薄荷糖店</div>
   </div>
   <span class="spacer"></span>
-  <span class="chip" id="me-chip">未登入 · 点此登入</span>
+  <button type="button" class="chip" id="me-chip">登入</button>
   <a class="chip" href="/">回论坛</a>
 </header>
 
@@ -288,7 +384,7 @@
 </div>
 
 <script src="/assets/candy-common.js"></script>
-<script src="/assets/candy.js"></script>
+<script src="/assets/candy.js?v=20261216-layout"></script>
 <script src="/assets/store-player.js?v=3"></script>
 </body>
 </html>
