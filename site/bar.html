@@ -119,8 +119,10 @@
 
   /* ---------- 弹幕 ---------- */
   #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
-  .chatField{max-width:180px}.chatSend{color:#ffd887!important}.chatBubble{position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:40;max-width:min(420px,80vw);padding:12px 18px;background:#fff3dc;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
-  .chatBubble:after{content:'';position:absolute;bottom:-18px;left:38%;border:10px solid transparent;border-top-color:#fff3dc;transform:rotate(12deg)}
+  .chatField{max-width:180px}.chatSend{color:#ffd887!important}
+  /* 对话气泡：靠左显示，避开顶部居中的角色立绘；白色漫画框 */
+  .chatBubble{position:fixed;top:26%;left:3%;transform:none;z-index:40;max-width:min(320px,30vw);padding:12px 18px;background:#fff;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);line-height:1.35;clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
+  .chatBubble:after{content:'';position:absolute;bottom:-18px;right:22%;border:10px solid transparent;border-top-color:#fff;transform:rotate(-10deg)}
   .chatSent{position:fixed;top:17%;left:50%;transform:translateX(-50%);z-index:41;color:#fff3dc;font-size:13px;background:#170510bb;padding:4px 11px;opacity:0;transition:opacity .25s}.chatSent.on{opacity:1}
   .danmuItem {
     position: absolute; white-space: nowrap; font-size: 15px; font-weight: 600;
@@ -168,6 +170,7 @@
   .emoji-grid button img { width: 46px; height: 46px; object-fit: contain; display: block; margin: 0 auto 4px; }
 
   .danmuBar{bottom:6px;width:min(420px,68vw);padding:2px 7px;border:0;border-bottom:1px solid #ddabb8a6;background:#09030bc9;box-shadow:none;border-radius:0}.danmuBar .field,.emojiBtn,.danmuBar .btn{border:none;background:none;padding:5px;color:#ffe5ef}.danmuBar .btn{font-size:13px}.wheel .face{height:140px;width:min(240px,72vw)}
+  @media(max-aspect-ratio:6/5){.chatBubble{top:auto;bottom:23%;left:3%;max-width:70vw;font-size:15px;padding:10px 14px}.chatBubble:after{bottom:auto;top:-16px;right:auto;left:22%;border-top-color:transparent;border-bottom-color:#fff;transform:none}}
   @media(max-aspect-ratio:6/5){.scene{background-size:100% 100%,auto 86%;background-position:center top}.cups{bottom:42%}.seat-row{top:10%;right:1%;width:135px;padding:4px}.seat-row.bottom{top:calc(10% + 64px)}.seat .avatar{width:22px;height:22px}.seat{gap:3px;font-size:12px}.score{min-width:26px;font-size:15px}.score .cur{font-size:24px}.seat .btn{font-size:14px;padding:8px}.seat .btn.ghost{right:0;top:100%;z-index:6}.top:has(.me) .btn.ghost{top:auto;bottom:100%;right:100%}.table-label{top:2%;right:1%;font-size:13px;padding:4px 11px}.phase-tip{top:60%;left:3%;width:94%;font-size:14px}.hand{bottom:7%;width:100%;left:0}.table-actions{bottom:27%}.col-audience{width:23vw;top:14%}.aud{font-size:10px}.aud img{width:20px;height:20px}h4{font-size:11px}.card{width:min(97px,12.5vh);aspect-ratio:auto;min-height:106px}.card .ic{font-size:24px}.card .desc{font-size:9px}.cup .glass{height:9vh}.danmuBar{left:56%;width:76vw}}
   @media(max-height:650px){.hand{bottom:43px}.card{width:92px;min-height:90px;aspect-ratio:auto;gap:1px}.card .ic{font-size:21px}.table-actions{bottom:26%}.seat-row{top:13%}.seat-row.bottom{top:calc(13% + 78px)}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
