@@ -1303,8 +1303,15 @@
       else if (d.text) spawnDanmu(String(d.text));
     } catch (_) {}
   });
-  window.addEventListener('pagehide', function () { try { es.close(); } catch (_) {} });
-  setInterval(function () { if (!document.hidden) refresh(); }, 10000);
+  /* 自愈同步：常态 10 秒兜底；SSE 断线时加速到 3.5 秒，重连成功/回前台立即补拉，
+     避免手机切后台或网络抖动后，对方的操作必须手动刷新才看得到。 */
+  var pollMs = 10000, pollTimer = null;
+  function armPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = setInterval(function () { if (!document.hidden) refresh(); }, pollMs); }
+  es.addEventListener('open', function () { pollMs = 10000; armPoll(); refresh(); });
+  es.addEventListener('error', function () { pollMs = 3500; armPoll(); if (!document.hidden) refresh(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('pagehide', function () { if (pollTimer) clearInterval(pollTimer); try { es.close(); } catch (_) {} });
+  armPoll();
 })();
 </script>
 <script src="/assets/store-player.js?v=3"></script>

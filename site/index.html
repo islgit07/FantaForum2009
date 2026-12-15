@@ -313,7 +313,7 @@ input.addEventListener('keydown', e => {
     emojis: d => FF.applyEmojiData(d),
     online: setOnline,
     config: c => renderMotd(c.motd)
-  });
+  }, loadMessages);
 })().catch(err => { gate.hidden = false; gateNote.textContent = err.message; });
 </script>
 </body>

@@ -324,8 +324,10 @@ const FF = (() => {
     btn.onclick = () => { location.href = '/music'; };
   }
 
-  /* SSE */
-  function sse(handlers) {
+  /* SSE。resync 为可选的「补拉」回调：手机切后台/网络抖动会让 SSE 静默断线，
+     断开期间服务端不会补发事件，所以 error 时降级轮询、open 与回前台时补拉一次，
+     避免必须手动刷新才能看到最新数据。 */
+  function sse(handlers, resync) {
     const es = new EventSource('/api/events');
     /* 成就解锁：服务端只推给本人。所有页面共用这条连接，不必各自再开一条 */
     es.addEventListener('achievement', e => {
@@ -333,6 +335,14 @@ const FF = (() => {
     });
     for (const [name, fn] of Object.entries(handlers)) {
       es.addEventListener(name, e => { try { fn(JSON.parse(e.data)); } catch (err) { console.error(err); } });
+    }
+    if (typeof resync === 'function') {
+      let poll = null;
+      const stop = () => { if (poll) { clearInterval(poll); poll = null; } };
+      const safe = () => { try { resync(); } catch (err) { console.error(err); } };
+      es.addEventListener('open', () => { stop(); safe(); });
+      es.addEventListener('error', () => { if (!poll) poll = setInterval(() => { if (!document.hidden) safe(); }, 4000); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) safe(); });
     }
     return es;
   }

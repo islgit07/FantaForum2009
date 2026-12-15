@@ -717,7 +717,15 @@
   es.addEventListener('bar_chat', function (e) {
     try { var d = JSON.parse(e.data); if (d.from !== (view && view.seats[view.mySeat] && view.seats[view.mySeat].id)) showChat(d); } catch (_) {}
   });
-  window.addEventListener('pagehide', function () { try { es.close(); } catch (_) {} });
+  /* 自愈同步：SSE 正常时纯推送；断线/手机后台会漏事件，故 error 时降级轮询兜底、
+     open（含重连成功）与切回前台时各补拉一次，避免必须手动刷新才看到对方操作。 */
+  var syncPoll = null;
+  function startSyncPoll() { if (!syncPoll) syncPoll = setInterval(function () { if (!document.hidden) refresh(); }, 4000); }
+  function stopSyncPoll() { if (syncPoll) { clearInterval(syncPoll); syncPoll = null; } }
+  es.addEventListener('open', function () { stopSyncPoll(); refresh(); });
+  es.addEventListener('error', startSyncPoll);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('pagehide', function () { stopSyncPoll(); try { es.close(); } catch (_) {} });
   refresh();
 })();
 </script>

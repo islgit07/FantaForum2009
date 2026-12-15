@@ -186,7 +186,10 @@ function renderHome(d) {
   await FF.renderHeader();
   try { renderHome(await FF.api('/api/home')); }
   catch (err) { announce.innerHTML = '<p class="status">' + FF.esc(err.message) + '</p>'; }
-  FF.sse({ announcement: () => FF.api('/api/home').then(renderHome), thread: () => FF.api('/api/home').then(renderHome), like: () => FF.api('/api/home').then(renderHome) });
+  FF.sse(
+    { announcement: () => FF.api('/api/home').then(renderHome), thread: () => FF.api('/api/home').then(renderHome), like: () => FF.api('/api/home').then(renderHome) },
+    () => FF.api('/api/home').then(renderHome)
+  );
 })();
 
 /* 距离新的一天倒计时 + 跨夜彩蛋 */
