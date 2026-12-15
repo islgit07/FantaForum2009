@@ -24,7 +24,6 @@
   let propChoice = { hammer: true, shuffle: true, plus: true };
   let save = { levels: {} };
   let login = false, myName = '';
-  let customLevels = [];
   let hint = null, idleAt = 0;
   let drag = null;
   let hover = null;
@@ -788,33 +787,6 @@
     }
   }
 
-  function renderCustom() {
-    const box = $('custom-list');
-    box.textContent = '';
-    if (!customLevels.length) { box.innerHTML = '<div class="empty">还没有人投稿，去当第一个吧！</div>'; return; }
-    for (const l of customLevels) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'custom';
-      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = l.name;
-      const au = document.createElement('span'); au.className = 'au'; au.textContent = l.author;
-      const rec = (save.levels || {})[l.id];
-      const st = document.createElement('span'); st.className = 'st'; st.textContent = rec && rec.stars ? '★'.repeat(rec.stars) : '';
-      b.appendChild(nm); b.appendChild(au); b.appendChild(st);
-      b.addEventListener('click', () => { if (!busy) openCustom(l.id); });
-      box.appendChild(b);
-    }
-  }
-
-  async function openCustom(id) {
-    try {
-      const r = await CC.api('/api/candy/levels/' + id);
-      openStart(CC.normalizeLevel(r.level));
-    } catch (e) {
-      say('关卡载入失败', '#ff4d4d');
-    }
-  }
-
   /* 排行榜：侧栏、准备页、结算页共用同一套渲染 */
   function renderBoard(list, elId, limit) {
     const ul = $(elId || 'board-list');
@@ -839,14 +811,6 @@
     return CC.api('/api/candy/board?level=' + encodeURIComponent(level.id))
       .then(r => { renderBoard(r && r.board, target, limit); return r && r.board; })
       .catch(() => { renderBoard([], target, limit); return []; });
-  }
-
-  async function loadCustomLevels() {
-    try {
-      const r = await CC.api('/api/candy/levels');
-      customLevels = (r && r.list) || [];
-    } catch (e) { customLevels = []; }
-    renderCustom();
   }
 
   /* ---------- 绘制 ---------- */
@@ -1126,7 +1090,6 @@
     props.plus--; state.moves += 5; renderProps(); updateHud(); say('步数 +5', '#ff7aa6');
   });
   $('btn-sound').addEventListener('click', () => { soundOn = !soundOn; $('btn-sound').textContent = soundOn ? '🔊' : '🔇'; });
-  $('btn-refresh').addEventListener('click', loadCustomLevels);
   $('st-go').addEventListener('click', startLevel);
   $('st-back').addEventListener('click', () => { $('start-modal').classList.remove('show'); });
   $('res-retry').addEventListener('click', () => { if (level) openStart(level); });
@@ -1157,9 +1120,7 @@
     } catch (e) { /* 访客模式 */ }
     if (document.fonts && document.fonts.load) document.fonts.load('900 20px "CandyFont"').catch(() => {});
     renderMe();
-    $('save-tip').textContent = login ? '已登入：成绩自动存档并参与排行。' : '未登入：可以试玩，登入后成绩才会存档。';
     renderLevels();
-    loadCustomLevels();
     requestAnimationFrame(loop);
 
     /* 编辑器草稿试玩：/candy.html?draft=1 */
