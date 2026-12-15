@@ -1149,6 +1149,15 @@ const FF = (() => {
        只滚一下根本看不见，所以改成持续演；程序造成的滚动不算「用户动了」。 */
     let idleTimer = null, scrollTimer = null, ghostLoop = null, ghostDir = 1;
     let idleShown = false, scrollDone = false;
+    /* 翻页之手一天只演出一次：按本地日期记在 localStorage，换浏览器/清缓存才会重置 */
+    function ghostDayKey() {
+      const d = new Date();
+      return 'ff_ghost_scroll_' + d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function ghostTodayDone() {
+      try { return !!localStorage.getItem(ghostDayKey()); } catch (e) { return false; }
+    }
     const idle = document.createElement('div');
     idle.className = 'ff-idle-note';
     idle.textContent = '你似乎没在动？我来帮你……';
@@ -1185,14 +1194,17 @@ const FF = (() => {
       clearTimeout(scrollTimer);
       stopGhost();
       scrollDone = false;
-      idleTimer = setTimeout(() => { if (!document.hidden) showIdle(); }, 66000);
+      /* 今天已经演出过就彻底不再排队，避免频繁触发 */
+      if (ghostTodayDone()) return;
+      idleTimer = setTimeout(() => { if (!document.hidden && !ghostTodayDone()) showIdle(); }, 66000);
       scrollTimer = setTimeout(() => {
-        if (document.hidden || scrollDone) return;
+        if (document.hidden || scrollDone || ghostTodayDone()) return;
         scrollDone = true;
-        showIdle();                       // 先把这句插进来，让人知道是「它」在动
         const root = document.scrollingElement || document.documentElement;
         const max = Math.max(0, (root && root.scrollHeight || 0) - window.innerHeight);
-        if (max < 80) return;             // 页面太短，只留提示，不空滚
+        if (max < 80) return;             // 页面太短，不演出也不占用当天的次数
+        try { localStorage.setItem(ghostDayKey(), '1'); } catch (e) {}  // 记下今天已演出
+        showIdle();                       // 先给提示，让人知道是「它」在动
         ffGhostScrolling = true;
         ghostDir = 1;
         ghostStep();
