@@ -72,7 +72,7 @@ function renderSheet(me) {
       '<div class="ps-top"><span>个人主页 / PROFILE</span><span class="ps-tag">' + FACTION_TEXT(faction, me) + '</span></div>' +
       '<div class="ps-body">' +
         '<div class="ps-identity">' +
-          '<img class="ps-avatar" src="' + FF.esc(me.avatar || '') + '" alt="头像">' +
+          '<img class="ps-avatar" src="' + FF.esc(me.avatar || '') + '" alt="头像" data-shade-user="' + FF.esc(me.id) + '">' +
           '<div><h1>' + FF.esc(me.nickname) + '</h1>' +
           '<div class="kicker cool">PLAYER / ' + FF.esc(me.playerName || '（匿名）') + '</div>' +
           '<p class="ps-status">' + FF.statusText(me) + '</p></div>' +
@@ -130,6 +130,10 @@ function openEdit(me) {
         '<button type="button" class="pf-upload-box card" id="up-card-box"><img id="up-card-img" src="' + FF.esc(me.card || '') + '"' + (me.card ? '' : ' hidden') + ' alt="设卡预览"><span>点击上传人设卡</span></button>' +
         '<input type="file" id="up-card-file" accept="image/png,image/jpeg,image/webp" hidden>' +
         '<div class="pf-upload-tip">可在制卡工具导出 PNG 后上传</div></div>' +
+      '<div class="pf-upload-item"><div class="pf-upload-label">个人形象</div>' +
+        '<button type="button" class="pf-upload-box card" id="up-portrait-box"><img id="up-portrait-img" src="' + FF.esc(me.portrait || '') + '"' + (me.portrait ? '' : ' hidden') + ' alt="形象预览"><span>点击上传个人形象</span></button>' +
+        '<input type="file" id="up-portrait-file" accept="image/png,image/jpeg,image/webp" hidden>' +
+        '<div class="pf-upload-tip">建议透明底 PNG（立绘）</div></div>' +
     '</div>' +
     '<div class="pf-edit-grid">' +
       '<label class="lab">公开性别<input class="field" id="em-gender" maxlength="12" value="' + FF.esc(p.gender || '') + '"></label>' +
@@ -147,7 +151,7 @@ function openEdit(me) {
     '<p class="status" id="em-status" role="status"></p>', true);
   const g = id => back.querySelector('#' + id).value;
   const status = () => back.querySelector('#em-status');
-  const staged = { avatar: null, card: null };
+  const staged = { avatar: null, card: null, portrait: null };
 
   function bindUpload(slot, boxId, fileId, imgId, maxEdge) {
     const box = back.querySelector('#' + boxId), file = back.querySelector('#' + fileId);
@@ -155,7 +159,7 @@ function openEdit(me) {
     box.onclick = () => file.click();
     file.onchange = async () => {
       if (!file.files[0]) return;
-      status.textContent = '正在读取' + (slot === 'avatar' ? '头像' : '人设卡') + '…';
+      status.textContent = '正在读取' + ({ avatar: '头像', card: '人设卡', portrait: '个人形象' }[slot] || '图片') + '…';
       try {
         const dataUrl = await readImage(file.files[0], maxEdge);
         staged[slot] = dataUrl;
@@ -167,6 +171,7 @@ function openEdit(me) {
   }
   bindUpload('avatar', 'up-avatar-box', 'up-avatar-file', 'up-avatar-img', 1024);
   bindUpload('card', 'up-card-box', 'up-card-file', 'up-card-img', 4800);
+  bindUpload('portrait', 'up-portrait-box', 'up-portrait-file', 'up-portrait-img', 4800);
 
   back.querySelector('#em-save').onclick = async () => {
     const btn = back.querySelector('#em-save');
@@ -178,13 +183,13 @@ function openEdit(me) {
         public: { gender: g('em-gender'), age: g('em-age'), signature: g('em-signature'), intro: g('em-intro') },
         archive: { realName: g('em-realName'), realGender: g('em-realGender'), realAge: g('em-realAge'), species: g('em-species'), height: g('em-height'), history: g('em-history') }
       } });
-      for (const slot of ['avatar', 'card']) {
+      for (const slot of ['avatar', 'card', 'portrait']) {
         if (staged[slot]) res = await FF.api('/api/me/image', { body: { slot, dataUrl: staged[slot] } });
       }
       const fresh = await FF.api('/api/me');
       renderSheet(fresh);
       me = fresh;
-      staged.avatar = staged.card = null;
+      staged.avatar = staged.card = staged.portrait = null;
       status.textContent = '已保存。';
     } catch (err) { status.textContent = err.message; }
     finally { btn.disabled = false; }

@@ -139,6 +139,8 @@ module.exports = function installBar(deps) {
     lastRound: 0,
     /* ---- 酒吧道具（买下即上桌，效果只作用于当前回合） ---- */
     candyUntil: 0,                 /* 薄荷糖生效到第几回合（含）；0=未生效 */
+    readyGo: {},                   /* {uid:true} 本轮已点「喝酒」的玩家（双方都点才真正进入喝酒） */
+    viewers: {},                   /* {uid: seatIndex} 观众/旁听选择观战的座位视角（0/1） */
     roundItems: [],                /* 本轮桌上的道具 [{id, by, byName, at, last}] */
     nextBan: {},                   /* {uid: true} 下回合禁出牌（炸鸡）待触发 */
     banActive: {},                 /* {uid: true} 本回合正在禁出牌（炸鸡生效中） */
@@ -219,7 +221,7 @@ module.exports = function installBar(deps) {
     B.drinks = []; B.picked = {}; B.effect = {}; B.peeks = {};
     B.reveal = null; B.hands = {};
     B.winner = null; B.lastRound = 0;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {}; B.readyGo = {};
     B.seats = [null, null];
     log('房间已重置，等待两位玩家上桌。');
   }
@@ -239,7 +241,7 @@ module.exports = function installBar(deps) {
   /* 回合清理：清空本回合喝酒/出牌状态与所有「只生效一回合」的道具；
      跨回合的蟑螂（桌上那只一直留着直到有人喝到 5 度）与炸鸡的禁出牌标记（下回合才生效）保留。 */
   function clearRoundFlags() {
-    B.picked = {}; B.effect = {}; B.peeks = {};
+    B.picked = {}; B.effect = {}; B.peeks = {}; B.readyGo = {};
     B.mods = {};
     const keep = [];
     if (B.roach && B.roach.count > 0) keep.push({ id: 'roach', by: -1, byName: '蟑螂', permanent: true });
@@ -337,6 +339,14 @@ module.exports = function installBar(deps) {
     });
     return sum;
   }
+  /* 醉酒值与酒量上限都不允许为负（最低 0） */
+  function clampSeats() {
+    for (let i = 0; i < 2; i++) {
+      const s = B.seats[i]; if (!s) continue;
+      if (!(s.drunk >= 0)) s.drunk = 0;
+      if (!(s.deathLimit >= 0)) s.deathLimit = 0;
+    }
+  }
   function drunkOf(si) {
     const s = B.seats[si];
     if (!s) return 0;
@@ -368,7 +378,7 @@ module.exports = function installBar(deps) {
       /* 玉米肠：全场双方度数 -10（至少 0），死亡线上限 -5 */
       for (let i = 0; i < 2; i++) if (B.seats[i]) {
         B.seats[i].drunk = Math.max(0, B.seats[i].drunk - 10);
-        B.seats[i].deathLimit = Math.max(1, B.seats[i].deathLimit - 5);
+        B.seats[i].deathLimit = Math.max(0, B.seats[i].deathLimit - 5);
       }
       B.mods.sausage = { by: si };
       log(nameOf(u) + ' 吃下玉米肠：双方度数 -10，死亡线上限 -5。');
@@ -466,6 +476,7 @@ module.exports = function installBar(deps) {
       endGame(0, '对方喝到 ' + B.seats[1].drunk + ' 点，超过死亡线 ' + lim1 + '，吐魂出局。', over1);
       return;
     }
+    clampSeats();
     log('第 ' + B.round + ' 轮结算：上桌 ' + B.seats[0].drunk + '/' + lim0 + '，下桌 ' + B.seats[1].drunk + '/' + lim1 + ' 醉意。');
   }
 
@@ -488,6 +499,7 @@ module.exports = function installBar(deps) {
   /* ---------- 操作 ---------- */
   function sit(u, seatIdx) {
     refresh();
+    delete B.viewers[u.id];   /* 上桌后不再是观众视角 */
     if (seatIdx !== 0 && seatIdx !== 1) throw httpError(400, '座位不合法。');
     if (B.seats[seatIdx]) throw httpError(400, '这个座位已经有人了。');
     if (playing()) throw httpError(400, '对局进行中，不能换座位。');
@@ -512,7 +524,7 @@ module.exports = function installBar(deps) {
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
     B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {}; B.readyGo = {};
     log('对局开始！');
     beginRound();
   }
@@ -541,14 +553,21 @@ module.exports = function installBar(deps) {
     if (hasMod('candy')) rerollCandyValues();
     log(B.seats[B.selector].name + ' 选定了这组酒，进入打牌环节。');
   }
-  /* 任一方点「喝酒」→ 结束打牌环节，进入喝酒 */
+  /* 双方都点「喝酒」→ 才结束打牌环节进入喝酒（一方点了只是准备，继续打牌） */
   function goDrink(u) {
     refresh();
     if (B.phase !== 'cards') throw httpError(400, '现在不是打牌环节。');
     const si = seatOf(u.id);
-    if (si === -1) throw httpError(400, '只有桌上的玩家能advance。');
+    if (si === -1) throw httpError(400, '只有桌上的玩家能喊喝。');
+    if (B.readyGo[u.id]) throw httpError(400, '你已经喊过「喝」了，等对方也喊喝。');
+    B.readyGo[u.id] = true;
+    const both = seatFull() && B.readyGo[B.seats[0].id] && B.readyGo[B.seats[1].id];
+    if (!both) {
+      log(B.seats[si].name + ' 喊了一声「喝」，等对方也喊喝才开喝。');
+      return;
+    }
     B.phase = 'drinking';
-    log(B.seats[si].name + ' 喊了一声「喝」，进入喝酒环节。');
+    log('双方都喊了「喝」，进入喝酒环节。');
     /* 两人都敲碎（或都无需喝）时没人能选杯，直接结算，避免卡在喝酒阶段 */
     if (currentDrinker() === -1) {
       log('两人都无需喝酒，本轮直接结算。');
@@ -638,7 +657,7 @@ module.exports = function installBar(deps) {
       }
     } else if (playKey === 'lower') {
       B.seats[si].drunk = Math.max(0, B.seats[si].drunk - 6);
-      B.seats[si].deathLimit = Math.max(1, B.seats[si].deathLimit - 1);
+      B.seats[si].deathLimit = Math.max(0, B.seats[si].deathLimit - 1);
       log(nameOf(u) + ' 饮下醒酒汤：-6 醉意，死亡线降为 ' + B.seats[si].deathLimit + '。');
     } else if (playKey === 'angel') {
       let result = Number(b && b.result);
@@ -734,9 +753,25 @@ module.exports = function installBar(deps) {
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
     B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {}; B.readyGo = {};
     beginRound();
     log('再来一局！');
+  }
+
+  /* 观众选观战视角：seat 0/1 指定，null 取消（退出观战视角） */
+  function setView(u, seat) {
+    if (seat === null || seat === undefined || seat === '' || seat === -1) { delete B.viewers[u.id]; return; }
+    const n = Number(seat);
+    if (n !== 0 && n !== 1) throw httpError(400, '观战视角不合法。');
+    if (B.seats[n]) B.viewers[u.id] = n; else delete B.viewers[u.id];
+  }
+  /* 观众实际观战的座位：自己选过的优先；否则默认 0 号座（上桌）；都不在座则 null */
+  function viewSeatOf(uid) {
+    const chosen = B.viewers[uid];
+    if ((chosen === 0 || chosen === 1) && B.seats[chosen]) return chosen;
+    if (B.seats[0]) return 0;
+    if (B.seats[1]) return 1;
+    return null;
   }
 
   function act(u, b) {
@@ -750,6 +785,7 @@ module.exports = function installBar(deps) {
       case 'reroll': reroll(u); break;
       case 'confirm': confirmDrinks(u); break;
       case 'go': goDrink(u); break;
+      case 'setView': setView(u, b && b.seat); break;
       case 'pick': pick(u, Number(b.drink)); break;
       case 'card': useCard(u, b); break;
       case 'buyItem': buyItem(u, b && b.item); break;
@@ -772,6 +808,8 @@ module.exports = function installBar(deps) {
     const si = seatOf(uid);
     const seated = si !== -1;
     const inGame = seated && playing();
+    /* 观众/旁听在 playing() 期间也走「游戏中」视角（按观战座位），只是看不到手牌 */
+    const inPlaying = playing();
     const seatView = B.seats.map(function (s) {
       if (!s) return null;
       const a = barAccount(s.id);
@@ -783,16 +821,23 @@ module.exports = function installBar(deps) {
       };
     });
     const peekList = (inGame && (B.peeks[uid] || [])) || [];
-    /* 喝酒过程中：自己喝的杯自己可见；对方喝的杯要等两人都喝过才亮牌（数论在场则全场可见） */
+    /* 观众/旁听：可自选观战座位视角（看该座位玩家的杯值/状态），但看不到任何人的手牌 */
+    const isSeat = si !== -1;
+    const vs = isSeat ? null : viewSeatOf(uid);        /* 观众观战的座位号（或 null） */
+    const vsId = (vs === 0 || vs === 1) && B.seats[vs] ? B.seats[vs].id : null;
+    const viewPeekList = (!isSeat && inGame && vsId) ? (B.peeks[vsId] || []) : peekList;
+    /* 喝酒过程中：自己喝的杯自己可见；对方喝的杯要等两人都喝过才亮牌（数论在场则全场可见）；
+       观众按所观战座位的人的视角（自己喝的那杯可见，其它仍按规则） */
     const bothDrank = (B.picked[0] || []).length > 0 && (B.picked[1] || []).length > 0;
-    const candied = inGame && hasMod('candy'); /* 薄荷糖：度数随机（不泄露真实值） */
-    const showAll = inGame && hasMod('ss') && !candied;   /* 数论：显示所有度数（薄荷糖时一律随机显示） */
+    const viewerSeat = isSeat ? si : vs;
+    const candied = (inPlaying || inGame) && hasMod('candy'); /* 薄荷糖：度数随机（不泄露真实值） */
+    const showAll = (inPlaying || inGame) && hasMod('ss') && !candied;   /* 数论：显示所有度数（薄荷糖时一律随机显示） */
     const cups = B.drinks.map(function (d, i) {
       let takenBy = -1;
       for (let s = 0; s < 2; s++) if ((B.picked[s] || []).indexOf(i) !== -1) takenBy = s;
-      const mine = inGame && takenBy === si;
-      const revealed = B.phase === 'reveal' || peekList.indexOf(i) !== -1 || showAll ||
-        (inGame && B.phase === 'selecting' && si === B.selector) || (B.phase === 'over' && !!B.reveal) ||
+      const mine = (inPlaying || inGame) && takenBy === viewerSeat;
+      const revealed = B.phase === 'reveal' || viewPeekList.indexOf(i) !== -1 || showAll ||
+        ((inPlaying || inGame) && B.phase === 'selecting' && (viewerSeat === B.selector)) || (B.phase === 'over' && !!B.reveal) ||
         (takenBy !== -1 && (mine || bothDrank));
       let val = null, typ = '?';
       const snakeOn = inGame && hasMod('snake') && !d.smashed;
@@ -818,6 +863,7 @@ module.exports = function installBar(deps) {
       }
       return { index: i, takenBy: takenBy, smashed: !!d.smashed, value: val, type: typ };
     });
+    /* 观众看不到任何人的手牌；只有自己上桌时才下发自己的手牌 */
     const hand = seated ? (B.hands[uid] || []).map(function (k) {
       return { key: k, label: CARD_LABEL[k], needTarget: !!NEED_TARGET[k] };
     }) : [];
@@ -841,6 +887,10 @@ module.exports = function installBar(deps) {
         hit5: B.mods.hit5 ? { seat: B.mods.hit5.seat, count: B.mods.hit5.count } : null
       },
       seats: seatView, mySeat: si,
+      watchSeat: vs === 0 || vs === 1 ? vs : null,
+      watchName: vsId && B.seats[vs] ? B.seats[vs].name : null,
+      readyGo: { mine: seated ? !!B.readyGo[uid] : false,
+                 other: seated && B.seats[1 - si] ? !!B.readyGo[B.seats[1 - si].id] : false },
       selector: B.selector, drinker: drinker(),
       cups: cups,
       death: DEATH_LIMIT, overdrinkMargin: OVERDRINK_MARGIN,
@@ -855,8 +905,9 @@ module.exports = function installBar(deps) {
         start: seated && seatFull() && B.phase === 'waiting',
         reroll: seated && si === B.selector && B.phase === 'selecting',
         confirm: seated && si === B.selector && B.phase === 'selecting',
-        go: seated && B.phase === 'cards',
+        go: seated && B.phase === 'cards' && !B.readyGo[uid],
         pick: seated && B.phase === 'drinking' && cur === si,
+        watch: !seated && !!seatFull(),
         buy: seated && B.phase === 'cards',
         playCard: seated && B.phase === 'cards' && !(B.banActive && B.banActive[uid]) && !B.nextBan[uid],
         next: seated && B.phase === 'reveal',
