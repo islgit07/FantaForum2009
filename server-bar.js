@@ -85,6 +85,8 @@ module.exports = function installBar(deps) {
       desc: '一回合：显示全场所有酒的度数。' },
     { id: 'roach', name: '蟑螂', price: 100, img: '/assets/bar/roach.png',
       desc: '每回合多一只，直到有人喝到 5 点——那人喝到的就是 5 + 蟑螂数量，然后蟑螂消失。' },
+    { id: 'snake', name: '蛇草水', price: 110, img: '/assets/bar/snakejuice.png',
+      desc: '一回合：全场酒变成蛇草水（度数不变），喝下时 50% 减相应度数、50% 加相应度数。' },
     { id: 'candy', name: '薄荷糖', price: 120, img: '/assets/bar/candy.png',
       desc: '一回合：全场进入随机效果——所有酒诡卡效果随机、所有酒杯点数随机。' }
   ];
@@ -142,7 +144,8 @@ module.exports = function installBar(deps) {
     banActive: {},                 /* {uid: true} 本回合正在禁出牌（炸鸡生效中） */
     roach: null,                   /* {count, since} 蟑螂累积（跨回合直到触发） */
     roachSeen: 0,                  /* 已结算到的回合数，用于每回合 +1 */
-    mods: {}                       /* {candy:{by}, ice:{by}, ss:{by}, sausage:{by}, milk:{by}, hit5:{seat}} 本轮生效中的道具 */
+    mods: {},                      /* {candy:{by}, ice:{by}, ss:{by}, sausage:{by}, milk:{by}, snake:{by}, hit5:{seat}} 本轮生效中的道具 */
+    snakeFlip: {}                  /* {cupIndex: +1 | -1} 蛇草水对每杯的翻面结果（喝到时定） */
   };
 
   const now = () => Date.now();
@@ -216,7 +219,7 @@ module.exports = function installBar(deps) {
     B.drinks = []; B.picked = {}; B.effect = {}; B.peeks = {};
     B.reveal = null; B.hands = {};
     B.winner = null; B.lastRound = 0;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0;
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
     B.seats = [null, null];
     log('房间已重置，等待两位玩家上桌。');
   }
@@ -225,7 +228,7 @@ module.exports = function installBar(deps) {
     const loser = B.seats[1 - winSeat];
     B.winner = { seat: winSeat, reason: reason, overdrink: !!overdrink, loserName: loser ? loser.name : '' };
     B.phase = 'over';
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.mods = {}; B.candyUntil = 0;
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
     awardGameXp(winSeat);
     log(B.seats[winSeat].name + ' 获胜：' + reason);
     const xa = B.winner.xpAwards || [];
@@ -304,9 +307,19 @@ module.exports = function installBar(deps) {
     if (hasMod('ice')) {
       if (v === 1) v = 5; else if (v === 5) v = 9;
     }
+    /* 蛇草水：度数不变、但喝下时 50% 减相应度数 / 50% 加相应度数（翻面在喝到时才定） */
+    if (hasMod('snake')) {
+      const flip = B.snakeFlip && B.snakeFlip[di] != null ? B.snakeFlip[di] : 1;
+      v = flip < 0 ? -v : v;
+    }
     /* 蟑螂命中：这杯被标了 roachBonus 就按 5 + 数量 记（不论是否被冰改过） */
     if (d.roachBonus != null) v = 5 + Math.min(ROACH_MAX, d.roachBonus);
     return v;
+  }
+  /* 蛇草水翻面：这杯第一次被喝到时定下 +/-（一回合内只翻一次） */
+  function snakeRoll(di) {
+    if (!hasMod('snake')) return;
+    if (B.snakeFlip[di] == null) B.snakeFlip[di] = (Math.random() < 0.5 ? -1 : 1);
   }
   /* 杯面度数：不含蟑螂加成的面值（用于金币/展示，与“喝下去的量”区分） */
   function cupFaceValue(di) {
@@ -318,7 +331,10 @@ module.exports = function installBar(deps) {
   /* 座位最终醉酒值（本轮喝下的酒；冰/蟑螂会改变实际度数） */
   function roundDrunkOf(si) {
     let sum = 0;
-    (B.picked[si] || []).forEach(function (di) { sum += (si>=0 ? cupDrinkValue(di) : 0); });
+    (B.picked[si] || []).forEach(function (di) {
+      const v = cupDrinkValue(di);
+      sum += Math.max(0, v);   /* 蛇草水翻成负的度数不扣醉意，按 0 计 */
+    });
     return sum;
   }
   function drunkOf(si) {
@@ -376,10 +392,15 @@ module.exports = function installBar(deps) {
       /* 买入当回合立刻多 1 只，并且从这一回合起按回合递增 */
       if (B.roachSeen < B.round) { B.roach.count += 1; B.roachSeen = B.round; }
       log(nameOf(u) + ' 放出蟑螂：现在桌上有 ' + B.roach.count + ' 只，每回合还会多一只。');
+    } else if (id === 'snake') {
+      /* 蛇草水：全场所有酒变成蛇草水，度数不变；喝下时 50% 减 / 50% 加相应度数 */
+      B.mods.snake = { by: si };
+      B.snakeFlip = {};
+      log(nameOf(u) + ' 摆上蛇草水：全场酒都变成了蛇草水（度数不变，喝下时随机加减）。');
     } else if (id === 'milk') {
       /* 清除全场道具：桌上道具全清（含蟑螂），所有道具带来的本回合效果一并撤销 */
       B.roundItems = [];
-      B.roach = null; B.roachSeen = 0; B.nextBan = {}; B.banActive = {}; B.candyUntil = 0;
+      B.roach = null; B.roachSeen = 0; B.nextBan = {}; B.banActive = {}; B.candyUntil = 0; B.snakeFlip = {};
       B.mods = { milk: { by: si } };
       /* 薄荷糖随机化过的杯，记录在 candyShow 里；清场时撤掉标记（类型文本保持原样，避免乱码式“恢复”） */
       B.drinks.forEach(function (d) { d.candyShow = undefined; });
@@ -400,6 +421,7 @@ module.exports = function installBar(deps) {
       let rv = cupDrinkValue(i);
       let rt = d.type;
       if (hasMod('candy') && !d.smashed) rt = rv === -3 ? '天使·白开水' : (rv === 1 ? '淡酒' : (rv === 5 ? '烈酒' : '恶魔酒'));
+      else if (hasMod('snake') && !d.smashed) rt = '蛇草水';
       return { value: d.smashed ? 0 : d.value, type: rt, smashed: !!d.smashed, takenBy: takenBy,
                real: (d.smashed ? 0 : rv) };
     });
@@ -489,7 +511,7 @@ module.exports = function installBar(deps) {
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
     B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0;
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
     log('对局开始！');
     beginRound();
   }
@@ -542,6 +564,7 @@ module.exports = function installBar(deps) {
     if (B.drinks[drinkIdx].smashed) throw httpError(400, '这杯已经敲碎了。');
     if (takenCup(drinkIdx) !== -1) throw httpError(400, '这杯已经被喝掉了。');
     B.picked[si].push(drinkIdx);
+    snakeRoll(drinkIdx);   /* 蛇草水：喝到时才翻面（50% 加 / 50% 减） */
     /* 蟑螂：只要这一杯基础值正好是 5 度，就触发 5 + 蟑螂数量，蟑螂随即消散 */
     if (B.roach && B.roach.count > 0) {
       const d = B.drinks[drinkIdx];
@@ -710,7 +733,7 @@ module.exports = function installBar(deps) {
     B.seats[0].drunk = 0; B.seats[1].drunk = 0;
     B.seats[0].deathLimit = barLimit(B.seats[0].id); B.seats[1].deathLimit = barLimit(B.seats[1].id);
     B.hands = {}; B.round = 0; B.winner = null;
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0;
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.roach = null; B.roachSeen = 0; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
     beginRound();
     log('再来一局！');
   }
@@ -771,7 +794,15 @@ module.exports = function installBar(deps) {
         (inGame && B.phase === 'selecting' && si === B.selector) || (B.phase === 'over' && !!B.reveal) ||
         (takenBy !== -1 && (mine || bothDrank));
       let val = null, typ = '?';
+      const snakeOn = inGame && hasMod('snake') && !d.smashed;
       if (d.smashed) { val = 0; typ = '已敲碎'; }
+      else if (snakeOn && !candied) {
+        /* 蛇草水：全场酒都变了，度数还是原来的（没喝到/没亮牌时仍是 ?，亮牌后看到度数） */
+        if (revealed) {
+          if (B.phase === 'reveal') { val = cupDrinkValue(i); typ = '蛇草水'; }
+          else { val = cupFaceValue(i); typ = '蛇草水'; }
+        } else { typ = '蛇草水'; }
+      }
       else if (revealed) {
         if (candied) {
           val = Number(d.value);
@@ -803,7 +834,7 @@ module.exports = function installBar(deps) {
       }),
       effects: {
         candy: !!hasMod('candy'), ice: !!hasMod('ice'), ss: !!hasMod('ss'),
-        milk: !!hasMod('milk'), sausage: !!hasMod('sausage'),
+        milk: !!hasMod('milk'), sausage: !!hasMod('sausage'), snake: !!hasMod('snake'),
         roach: B.roach ? B.roach.count : 0,
         nextBan: !!(B.seats[si] && (B.nextBan[B.seats[si].id] || (B.banActive && B.banActive[B.seats[si].id]))),
         hit5: B.mods.hit5 ? { seat: B.mods.hit5.seat, count: B.mods.hit5.count } : null
