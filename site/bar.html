@@ -123,20 +123,33 @@
 
   /* ---------- 弹幕 ---------- */
   #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
-  /* 道具商店入口与弹窗 */
-  .barShopBtn{font:12px var(--serif);color:#ffe9c7;background:#1a0a18cc;border:1px solid #e7a69b66;padding:5px 9px;cursor:pointer}
-  .barShopBtn:hover{filter:brightness(1.4)}
-  .shopHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .shopSheet{width:min(520px,calc(100vw - 24px))}
-  .shopCoins{font-size:13px;color:#ffd887;margin:2px 0 6px}
-  .shopCoins b{color:#fff3c7}
-  .shopNote{font-size:12px;color:#d9a8c4;line-height:1.6;padding:8px 0 4px}
-  .shopList{display:grid;gap:8px;margin-top:8px}
-  .shopItem{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:6px}
-  .shopItem .si-name{font-weight:700;color:#ffe9c7}
-  .shopItem .si-desc{font-size:11px;color:#d9a8c4;margin-top:2px}
-  .shopItem .si-buy{margin-left:auto;flex:none}
-  .shopEmpty{font-size:12px;color:#b98cae;padding:10px 0}
+  /* ---------- 酒吧道具商店：沿用游戏原风格（撕纸标题 / 霓虹粉金 / 粗斜按钮 / 酒诡卡质感） ---------- */
+  .barShopBtn{font:bold 13px var(--serif);color:#170513;background:#fff2df;border:none;padding:6px 14px;cursor:pointer;text-shadow:none;transform:rotate(-2deg);clip-path:polygon(0 8%,4% 2%,46% 5%,50% 0,95% 4%,100% 7%,98% 45%,100% 92%,72% 96%,68% 100%,24% 95%,0 98%,3% 50%);box-shadow:0 4px 0 #3a0a22}
+  .barShopBtn:hover{filter:brightness(1.08);transform:rotate(-3deg) scale(1.04)}
+  #shopModal{background:radial-gradient(circle at 50% 42%,rgba(58,6,40,.55),rgba(6,2,9,.94) 70%)}
+  #shopModal .shopSheet{position:relative;width:min(560px,calc(100vw - 24px));max-height:82vh;overflow:visible;padding:0;background:none;border:none;border-radius:0;box-shadow:none}
+  .shopPanel{position:relative;max-height:80vh;overflow:auto;padding:20px 22px 18px;background:radial-gradient(ellipse at 50% 0%,#34102c 0%,#1a0616 55%,#0d020b 100%);border:1px solid #e7a69b66;outline:1px solid #00000099;box-shadow:inset 0 0 0 1px #ffffff10,inset 0 0 60px #00000099,0 0 46px #ff138440;clip-path:polygon(0 2%,30% .3%,48% 1.5%,71% .2%,100% 1.5%,99.4% 30%,100% 46%,99.6% 70%,100% 98.5%,70% 99.5%,52% 98.4%,29% 99.7%,0 98.5%,.5% 70%,0 48%,.6% 26%)}
+  .shopPanel:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(118deg,transparent 0 14px,#000 14px 16px)}
+  .shopPanel>*{position:relative}
+  .shopTitle{position:relative;margin:-2px auto 6px;width:max-content;max-width:100%;text-align:center;padding:9px 30px;color:#170513;background:#fff2df;font-family:var(--serif);font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:.12em;transform:rotate(-1.6deg);text-shadow:none;box-shadow:4px 5px 0 #11020c;clip-path:polygon(0 14%,3% 9%,22% 12%,44% 5%,52% 10%,72% 4%,92% 9%,100% 2%,97% 34%,100% 58%,95% 90%,78% 94%,56% 88%,34% 94%,14% 88%,0 95%,3% 64%,1% 38%)}
+  .shopClose{position:absolute;right:10px;top:10px;z-index:3;width:36px;height:36px;padding:0;font-size:15px;line-height:36px;text-align:center;background:#ee006e!important;color:#fff!important}
+  .shopCoinBar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;font-size:14px;color:#ffd887}
+  .shopCoinBar b{display:flex;align-items:center;gap:6px;font:700 20px Amarante,Georgia,serif;color:#fff6d5}
+  .shopCoinBar b:before{content:'';width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#d9a12e);box-shadow:0 0 8px #ffcf6baa;display:inline-block}
+  .shopNote{font-size:12px;color:#d9a8c4;margin-left:12px}
+  .shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:6px;padding:6px 4px}
+  .shopItem{position:relative;display:flex;flex-direction:column;gap:4px;min-height:130px;padding:10px 12px;color:#fff3ce;background:repeating-conic-gradient(from 25deg,#250e2700 0 10deg,#0004 11deg 18deg),radial-gradient(ellipse,var(--ink,#ff408b),#1a0017 62%);border:4px double #dea150;outline:2px solid #77032b;box-shadow:inset 0 0 0 3px #250015,inset 0 0 0 4px #a97037;transform:rotate(-2deg);text-align:center}
+  .shopItem:nth-child(even){transform:rotate(2deg)}
+  .shopItem .si-ic{font:26px Georgia;line-height:1}
+  .shopItem .si-name{font-weight:700;font-size:14px}
+  .shopItem .si-desc{font-size:11px;line-height:1.4;color:#ffe9d9}
+  .shopItem .si-buy{margin-top:auto;font-size:13px;padding:6px 10px}
+  .shopEmpty{grid-column:1/-1;display:grid;place-items:center;gap:8px;padding:24px 10px;color:#e0bdd4;font-size:13px;text-align:center;border:1px dashed #e7a69b55;background:#12050e88}
+  .shopEmpty .si-ic{font:34px Georgia;opacity:.7}
+  .shopEmpty b{display:block;font-size:15px;color:#fff3c7;letter-spacing:.08em;margin-bottom:4px}
+  .shopEmpty .e1{color:#ffd887}
+  .shopEmpty .e2{font-size:11px;color:#b98cae}
+  @media(max-aspect-ratio:6/5){.barShopBtn{font-size:11px;padding:4px 9px}.shopPanel{padding:14px 12px 12px}.shopTitle{font-size:18px;padding:7px 18px}.shopList{grid-template-columns:1fr;gap:10px}.shopCoinBar{font-size:12px;flex-wrap:wrap}.shopCoinBar b{font-size:17px}}
   .chatField{max-width:180px}.chatSend{color:#ffd887!important}
   /* 对话气泡：靠左显示，避开顶部居中的角色立绘；白色漫画框 */
   .chatBubble{position:fixed;top:26%;left:3%;transform:none;z-index:40;max-width:min(320px,30vw);padding:12px 18px;background:#fff;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);line-height:1.35;clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
@@ -286,11 +299,13 @@
 <div id="danmuLayer" aria-hidden="true"></div><div id="chatSent" class="chatSent">消息已发送</div>
 
 <div class="modal" id="shopModal" hidden>
-  <div class="sheet shopSheet">
-    <div class="shopHead"><h3>酒吧道具商店</h3><button class="btn ghost shopX" type="button" id="shopClose">关闭</button></div>
-    <div class="shopCoins">我的金币：<b>¥<i id="shopCoins">0</i></b></div>
-    <div class="shopNote" id="shopNote">特色玩法道具正在准备中，敬请期待。</div>
-    <div class="shopList" id="shopList"></div>
+  <div class="shopSheet">
+    <div class="shopPanel">
+      <button class="btn ghost shopClose" type="button" id="shopClose" aria-label="关闭">✕</button>
+      <div class="shopTitle">酒吧道具商店</div>
+      <div class="shopCoinBar"><span>我的金币 <b id="shopCoins">0</b></span><span class="shopNote" id="shopNote"></span></div>
+      <div class="shopList" id="shopList"></div>
+    </div>
   </div>
 </div>
 
@@ -758,26 +773,33 @@
     var list = $('shopList'); list.textContent = '';
     var items = d.items || [];
     if (!items.length) {
-      list.appendChild(el('div', 'shopEmpty', '货架空空如也，暂时没有可买的道具。'));
+      var emp = el('div', 'shopEmpty');
+      emp.appendChild(el('div', 'si-ic', '✦'));
+      emp.appendChild(el('div', '', ''));
+      emp.lastChild.innerHTML = '<b>今夜货架空空</b><span class="e1">特色玩法道具正在筹备中</span><span class="e2">先打几局攒些金币吧~</span>';
+      emp.lastChild.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+      list.appendChild(emp);
       return;
     }
+    var ICONS = { peek: '👁', smash: '💥', lower: '🍵', angel: '✦', doublecup: '🍻', charm: '💕', doubleval: '🔥' };
+    var INKS = { peek: '#643ba4', smash: '#b12233', lower: '#087777', angel: '#9762ae', doublecup: '#ba571a', charm: '#e71266', doubleval: '#c02511' };
     items.forEach(function (it) {
-      var row = el('div', 'shopItem');
-      var info = el('div', 'si-info');
-      info.appendChild(el('div', 'si-name', it.name || '道具'));
-      info.appendChild(el('div', 'si-desc', (it.desc || '') + '　¥' + it.price));
-      row.appendChild(info);
-      var b = btn('购 买', 'gold si-buy', function () {
+      var card = el('div', 'shopItem');
+      card.style.setProperty('--ink', it.ink || INKS[it.id] || '#ff408b');
+      card.appendChild(el('div', 'si-ic', it.ic || ICONS[it.id] || '✦'));
+      card.appendChild(el('div', 'si-name', it.name || '道具'));
+      card.appendChild(el('div', 'si-desc', it.desc || ''));
+      card.appendChild(btn('购 买 ¥' + it.price, 'gold si-buy', function () {
         fetch('/api/bar/shop/buy', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) })
           .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '购买失败'); return j; }); })
           .then(function (j) { renderShop(j); })
           .catch(function (e) { var n = $('shopNote'); n.textContent = e.message || '购买失败'; });
-      });
-      row.appendChild(b);
-      list.appendChild(row);
+      }));
+      list.appendChild(card);
     });
   }
   $('shopOpen').onclick = function () {
+    $('shopNote').textContent = '';
     fetch('/api/bar/shop', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { renderShop(d || (view && view.shop) || {}); $('shopModal').hidden = false; })
