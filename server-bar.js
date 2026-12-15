@@ -882,7 +882,9 @@ module.exports = function installBar(deps) {
       return { index: i, takenBy: takenBy, smashed: !!d.smashed, value: val, type: typ };
     });
     /* 观众看不到任何人的手牌；只有自己上桌时才下发自己的手牌 */
-    const hand = seated ? (B.hands[uid] || []).map(function (k) {
+    /* 手牌：自己上桌时看自己的；观众按观战座位看「那位玩家」的手牌（纯展示，不能操作） */
+    const handUid = seated ? uid : vsId;
+    const hand = handUid ? (B.hands[handUid] || []).map(function (k) {
       return { key: k, label: CARD_LABEL[k], needTarget: !!NEED_TARGET[k] };
     }) : [];
     const cur = B.phase === 'drinking' ? currentDrinker() : -1;
