@@ -42,17 +42,37 @@ module.exports = function installBar(deps) {
     a.xp += Math.max(0, Math.round(amount));
     while (a.level < BAR_MAX_LEVEL && a.xp >= BAR_XP_CURVE[a.level]) a.level += 1;
     a.limit = BAR_BASE_LIMIT + (a.level - 1) * BAR_LEVEL_LIMIT_STEP;
-    if (a.level !== before) log('一名酒客的酒吧等级提升至 Lv.' + a.level + '！');
-    save(); return a;
+    save(); return { acc: a, levelUp: a.level - before };
   }
-  function awardRoundXp() {
-    for (const s of B.seats) if (s) { const a = barAccount(s.id); a.rounds += 1; addBarXp(s.id, 18 + Math.min(12, B.round)); }
+  /* 金币：选酒方按本轮三杯点数之和获得；每点 2 金，和越高越多 */
+  const COIN_PER_POINT = 2;
+  function coinsForSum(sum) { return Math.max(0, Math.round(Number(sum) || 0) * COIN_PER_POINT); }
+  function awardSelectorCoins(si, sum) {
+    const s = B.seats[si]; if (!s) return 0;
+    const a = barAccount(s.id); const gain = coinsForSum(sum);
+    a.coins += gain; save();
+    B.reveal.coins = gain;
+    B.reveal.coinSeat = si;
+    if (gain > 0) log(s.name + ' 选酒点数之和 ' + sum + '，获得 ' + gain + ' 金币。');
+    return gain;
   }
+  /* 等级只在整局结束后结算：赢的人多涨，输的人也涨 */
+  const XP_WIN_BASE = 90, XP_LOSE_BASE = 40;
   function awardGameXp(winSeat) {
+    const out = [];
     for (let i = 0; i < B.seats.length; i++) if (B.seats[i]) {
-      const a = barAccount(B.seats[i].id); a.games += 1; if (i === winSeat) { a.wins += 1; a.coins += 25; } addBarXp(B.seats[i].id, i === winSeat ? 80 : 45);
+      const s = B.seats[i], a = barAccount(s.id);
+      a.games += 1; if (i === winSeat) a.wins += 1;
+      const gain = (i === winSeat ? XP_WIN_BASE : XP_LOSE_BASE) + Math.min(30, B.round * 3);
+      const r = addBarXp(s.id, gain);
+      out.push({ seat: i, uid: s.id, name: s.name, win: i === winSeat, xp: gain, levelUp: r.levelUp, level: r.acc.level });
     }
+    save();
+    B.winner.xpAwards = out;
   }
+  /* 酒吧道具商店（占位：后续特色玩法在此扩展） */
+  const SHOP_ITEMS = [];
+  function barShop() { return { items: SHOP_ITEMS }; }
   const DEATH_LIMIT = 20;          /* 初始死亡线：醉酒值达到即出局 */
   const OVERDRINK_MARGIN = 10;     /* 超醉：超出死亡线 10 点及以上 */
   const GRACE_MS = 10000;
@@ -178,6 +198,8 @@ module.exports = function installBar(deps) {
     B.phase = 'over';
     awardGameXp(winSeat);
     log(B.seats[winSeat].name + ' 获胜：' + reason);
+    const xa = B.winner.xpAwards || [];
+    for (const x of xa) log(x.name + ' 结算经验 +' + x.xp + (x.levelUp > 0 ? '，升到 Lv.' + x.level + '！' : ''));
     scheduleRoomReset();
   }
 
@@ -248,7 +270,10 @@ module.exports = function installBar(deps) {
     const leftover = Math.max(0, 3 - takenCount);
     drawCards(leftover);
     B.reveal.drawn = leftover;
-    awardRoundXp();
+    /* 金币：本轮选酒方按所选三杯点数之和获得（和越高越多，敲碎的杯计 0） */
+    const selectSum = B.drinks.reduce(function (t, d) { return t + Math.max(0, Number(d.value) || 0); }, 0);
+    B.reveal.selectSum = selectSum;
+    awardSelectorCoins(sel, selectSum);
     if (leftover > 0) log('桌上剩 ' + leftover + ' 杯未喝，两人各抽 ' + leftover + ' 张酒诡卡。');
 
     const lim0 = B.seats[0].deathLimit, lim1 = B.seats[1].deathLimit;
@@ -524,6 +549,7 @@ module.exports = function installBar(deps) {
     return {
       phase: B.phase, round: B.round,
       bar: seated ? (() => { const a = barAccount(uid); return { level:a.level, xp:a.xp, nextXp:xpToNext(a.level), coins:a.coins, games:a.games, wins:a.wins, rounds:a.rounds, limit:a.limit }; })() : null,
+      shop: (function () { const a = barAccount(uid); return { items: SHOP_ITEMS, coins: a.coins, owned: Array.isArray(a.items) ? a.items : [] }; })(),
       seats: seatView, mySeat: si,
       selector: B.selector, drinker: drinker(),
       cups: cups,
@@ -547,6 +573,7 @@ module.exports = function installBar(deps) {
       spectators: B.members.filter(function (m) { return seatOf(m.id) === -1; })
         .map(function (m) { return { id: m.id, name: m.name, avatar: m.avatar }; }),
       logs: B.logs.slice(-30),
+      logsAll: B.logs,
       seq: B.seq
     };
   }
@@ -582,6 +609,28 @@ module.exports = function installBar(deps) {
     act(u, b);
     broadcast();
     sendJSON(res, 200, view(u.id));
+  });
+  route('GET', /^\/api\/bar\/shop$/, async function (req, res) {
+    const u = sessionUser(req);
+    if (!u) throw httpError(401, '请先登入怪啖论坛。');
+    if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能进入酒吧。');
+    const a = barAccount(u.id);
+    sendJSON(res, 200, { items: SHOP_ITEMS, coins: a.coins, owned: Array.isArray(a.items) ? a.items : [] });
+  });
+  route('POST', /^\/api\/bar\/shop\/buy$/, async (req, res) => {
+    const u = sessionUser(req);
+    if (!u) throw httpError(401, '请先登入怪啖论坛。');
+    if (u.status !== 'approved') throw httpError(403, '账号审核通过后才能进入酒吧。');
+    const b = await readJSON(req);
+    const item = SHOP_ITEMS.find(function (x) { return x.id === String((b && b.id) || ''); });
+    if (!item) throw httpError(400, '商品不存在。');
+    const a = barAccount(u.id);
+    if (!Array.isArray(a.items)) a.items = [];
+    if ((Number(a.coins) || 0) < item.price) throw httpError(400, '金币不足。');
+    a.coins -= item.price;
+    a.items.push(item.id);
+    save();
+    sendJSON(res, 200, { ok: true, items: SHOP_ITEMS, coins: a.coins, owned: a.items });
   });
   route('POST', /^\/api\/bar\/chat$/, async (req, res) => {
     const u = sessionUser(req); if (!u) throw httpError(401, '请先登入怪啖论坛。');

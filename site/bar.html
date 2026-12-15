@@ -108,6 +108,10 @@
   }
   .winner .big { font-family: var(--serif); font-size: 30px; color: var(--gold); text-shadow: 0 0 18px rgba(255,207,107,.6); letter-spacing: .1em; }
   .winner .why { font-size: 12.5px; color: #e7c4dc; margin-top: 8px; }
+  .winner .xpBoard{margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,207,107,.35);text-align:center}
+  .winner .xpTitle{font-size:11px;letter-spacing:.2em;color:var(--gold);margin-bottom:4px}
+  .winner .xpRow{font-size:13px;color:#ffe9c7;line-height:1.7}
+  .winner .xpRow.win{color:#ffd887;font-weight:700}
 
   .logline { font-size: 11px; color: var(--mute); text-align: center; margin-top: 10px; line-height: 1.6; }
 
@@ -119,6 +123,20 @@
 
   /* ---------- 弹幕 ---------- */
   #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  /* 道具商店入口与弹窗 */
+  .barShopBtn{font:12px var(--serif);color:#ffe9c7;background:#1a0a18cc;border:1px solid #e7a69b66;padding:5px 9px;cursor:pointer}
+  .barShopBtn:hover{filter:brightness(1.4)}
+  .shopHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .shopSheet{width:min(520px,calc(100vw - 24px))}
+  .shopCoins{font-size:13px;color:#ffd887;margin:2px 0 6px}
+  .shopCoins b{color:#fff3c7}
+  .shopNote{font-size:12px;color:#d9a8c4;line-height:1.6;padding:8px 0 4px}
+  .shopList{display:grid;gap:8px;margin-top:8px}
+  .shopItem{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:6px}
+  .shopItem .si-name{font-weight:700;color:#ffe9c7}
+  .shopItem .si-desc{font-size:11px;color:#d9a8c4;margin-top:2px}
+  .shopItem .si-buy{margin-left:auto;flex:none}
+  .shopEmpty{font-size:12px;color:#b98cae;padding:10px 0}
   .chatField{max-width:180px}.chatSend{color:#ffd887!important}
   /* 对话气泡：靠左显示，避开顶部居中的角色立绘；白色漫画框 */
   .chatBubble{position:fixed;top:26%;left:3%;transform:none;z-index:40;max-width:min(320px,30vw);padding:12px 18px;background:#fff;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);line-height:1.35;clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
@@ -195,7 +213,7 @@
   </div>
   <div class="right">
     <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
-    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div>
+    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div><button class="barShopBtn" type="button" id="shopOpen" title="酒吧道具商店">道具商店</button>
   </div>
 </header>
 
@@ -266,6 +284,15 @@
 </div>
 
 <div id="danmuLayer" aria-hidden="true"></div><div id="chatSent" class="chatSent">消息已发送</div>
+
+<div class="modal" id="shopModal" hidden>
+  <div class="sheet shopSheet">
+    <div class="shopHead"><h3>酒吧道具商店</h3><button class="btn ghost shopX" type="button" id="shopClose">关闭</button></div>
+    <div class="shopCoins">我的金币：<b>¥<i id="shopCoins">0</i></b></div>
+    <div class="shopNote" id="shopNote">特色玩法道具正在准备中，敬请期待。</div>
+    <div class="shopList" id="shopList"></div>
+  </div>
+</div>
 
 <div class="modal" id="emojiModal" hidden>
   <div class="sheet">
@@ -507,7 +534,7 @@
     if(!v.can.go){clearInterval(wheelTimer);$('wheelModal').hidden=true;}
     document.querySelectorAll('.seat-row').forEach(function(row,i){row.style.order=i;});
     if (v.phase !== 'cards') clearPending();
-    var ba=v.bar||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
+    var ba=v.bar||(v.shop?{level:1,xp:0,nextXp:80,coins:v.shop.coins}:null)||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
     var seatedNow = v.phase !== 'waiting' && v.phase !== 'over' && v.mySeat >= 0 && !!(v.seats && v.seats[v.mySeat]);
     ['chatText','chatSend'].forEach(function(id){var n=$(id);if(n)n.style.display=seatedNow?'':'none';});
     $('roleText').textContent = v.mySeat >= 0
@@ -615,6 +642,15 @@
       win.appendChild(big);
       win.appendChild(el('div', 'why', w.reason || ''));
       if (w.overdrink) win.appendChild(el('div', 'why', '（超醉！把对手灌到爆表）'));
+      if (w.xpAwards && w.xpAwards.length) {
+        var xb = el('div', 'xpBoard');
+        xb.appendChild(el('div', 'xpTitle', '经验结算'));
+        w.xpAwards.forEach(function (x) {
+          xb.appendChild(el('div', 'xpRow' + (x.win ? ' win' : ''),
+            (x.win ? '胜 ' : '负 ') + x.name + '　+' + x.xp + ' 经验' + (x.levelUp > 0 ? '　→ Lv.' + x.level : '')));
+        });
+        win.appendChild(xb);
+      }
       if (v.can.restart) actions.appendChild(btn('再 来 一 局', 'primary', function () { act({ type: 'restart' }); }));
     }
     if (v.phase !== 'over') $('winner').hidden = true;
@@ -641,7 +677,12 @@
     // 日志
     if(v.phase==='cards' && pendingCard){tip.textContent='选择目标杯 · '+CARD_INFO[pendingCard].label;actions.appendChild(btn('取消','ghost',function(){clearPending();render(view);}));}
     if(v.phase==='reveal') tip.append(' · 各抽 '+v.reveal.drawn+' 张');
-    $('logline').textContent = (v.logs || []).slice(-3).join('　·　');
+    var myName = (v.seats && v.mySeat >= 0 && v.seats[v.mySeat]) ? v.seats[v.mySeat].name : '';
+    var allLogs = (v.logsAll || v.logs || []).filter(function (x) {
+      if (myName) return x.indexOf(' 选酒点数之和 ') === -1 && x.indexOf(' 结算经验 +') === -1;
+      return x.indexOf(' 选酒点数之和 ') === -1 && x.indexOf(' 结算经验 +') === -1;
+    });
+    $('logline').textContent = allLogs.slice(-3).join('　·　');
   }
 
   /* ---------- 弹幕 ---------- */
@@ -707,6 +748,43 @@
     $('emojiModal').hidden = false;
   };
   $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
+
+  /* ---------- 酒吧道具商店（占位，后续特色玩法在这里扩） ---------- */
+  var shopData = null;
+  function renderShop(d) {
+    d = d || shopData || {};
+    shopData = d;
+    $('shopCoins').textContent = (d.coins != null ? d.coins : (view && view.shop ? view.shop.coins : 0));
+    var list = $('shopList'); list.textContent = '';
+    var items = d.items || [];
+    if (!items.length) {
+      list.appendChild(el('div', 'shopEmpty', '货架空空如也，暂时没有可买的道具。'));
+      return;
+    }
+    items.forEach(function (it) {
+      var row = el('div', 'shopItem');
+      var info = el('div', 'si-info');
+      info.appendChild(el('div', 'si-name', it.name || '道具'));
+      info.appendChild(el('div', 'si-desc', (it.desc || '') + '　¥' + it.price));
+      row.appendChild(info);
+      var b = btn('购 买', 'gold si-buy', function () {
+        fetch('/api/bar/shop/buy', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '购买失败'); return j; }); })
+          .then(function (j) { renderShop(j); })
+          .catch(function (e) { var n = $('shopNote'); n.textContent = e.message || '购买失败'; });
+      });
+      row.appendChild(b);
+      list.appendChild(row);
+    });
+  }
+  $('shopOpen').onclick = function () {
+    fetch('/api/bar/shop', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { renderShop(d || (view && view.shop) || {}); $('shopModal').hidden = false; })
+      .catch(function () { renderShop((view && view.shop) || {}); $('shopModal').hidden = false; });
+  };
+  $('shopClose').onclick = function () { $('shopModal').hidden = true; };
+  $('shopModal').addEventListener('click', function (e) { if (e.target === $('shopModal')) $('shopModal').hidden = true; });
 
   /* ---------- SSE ---------- */
   var es = new EventSource('/api/events?bar=1');
