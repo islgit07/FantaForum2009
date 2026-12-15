@@ -173,6 +173,15 @@ function openEdit(me) {
   bindUpload('card', 'up-card-box', 'up-card-file', 'up-card-img', 4800);
   bindUpload('portrait', 'up-portrait-box', 'up-portrait-file', 'up-portrait-img', 4800);
 
+  /* 从首页「去上传」进入（me.html?edit=1&focus=portrait）：自动定位到个人形象格 */
+  if (new URLSearchParams(location.search).get('focus') === 'portrait') {
+    const pbox = back.querySelector('#up-portrait-box');
+    if (pbox) {
+      setTimeout(function () { try { pbox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { } }, 120);
+      status.textContent = '点击「个人形象」方框选择要上传的立绘（建议透明底 PNG）。';
+    }
+  }
+
   back.querySelector('#em-save').onclick = async () => {
     const btn = back.querySelector('#em-save');
     btn.disabled = true;
