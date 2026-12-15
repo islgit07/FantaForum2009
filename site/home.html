@@ -22,6 +22,50 @@
 @keyframes cd-blink { 50% { opacity: 0; } }
 @media (max-width: 640px) { .cd-digits { font-size: 30px; } .cd-cursor { font-size: 24px; } }
 
+/* 论坛滚动通知条（顶部跑马灯） */
+.notice-ticker {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; padding: 0 0 0 0; height: 38px;
+  background: linear-gradient(#1b2637, #0c1523);
+  border: 1px solid #3d4d63; box-shadow: 0 0 0 1px #05070c, inset 0 1px #9fb2c733, inset 0 -2px #04070d;
+  overflow: hidden; position: relative;
+}
+.notice-ticker .nt-tag {
+  flex: none; height: 100%; display: flex; align-items: center; padding: 0 12px;
+  background: linear-gradient(#ff6a4d, #c22a1a); color: #fff2e8; font-weight: bold;
+  font-size: 13px; letter-spacing: 2px; text-shadow: 1px 1px #000;
+  border-right: 2px solid #2a0803; box-shadow: inset 0 1px #ffb59e, inset 0 -2px #7a1409;
+  animation: nt-blink 2.2s ease-in-out infinite;
+}
+@keyframes nt-blink { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
+.notice-ticker .nt-view {
+  flex: 1 1 auto; min-width: 0; height: 100%; overflow: hidden; position: relative;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+}
+.notice-ticker .nt-track {
+  position: absolute; top: 0; left: 0; height: 100%;
+  display: inline-flex; align-items: center; white-space: nowrap; will-change: transform;
+  animation: nt-scroll 24s linear infinite;
+}
+.notice-ticker:hover .nt-track { animation-play-state: paused; }
+@keyframes nt-scroll { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+.notice-ticker .nt-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; color: #dfe8f2; letter-spacing: .5px; text-shadow: 1px 1px #000;
+  padding-right: 48px;
+}
+.notice-ticker .nt-item b { color: #ffd27a; font-weight: bold; }
+.notice-ticker .nt-item .nt-go {
+  color: #9bd9ff; text-decoration: underline; text-underline-offset: 3px;
+  border: 1px solid #6cc2ff55; padding: 1px 8px; margin-left: 6px; font-size: 12px;
+  background: #0d1f33aa; white-space: nowrap;
+}
+.notice-ticker .nt-item .nt-go:hover { background: #1b3f63; color: #fff; }
+.notice-ticker .nt-item .nt-go::after { content: ' →'; }
+@media (prefers-reduced-motion: reduce) { .notice-ticker .nt-track { animation: none; transform: none; } .notice-ticker .nt-tag { animation: none; } }
+@media (max-width: 560px) { .notice-ticker .nt-tag { font-size: 11px; padding: 0 8px; letter-spacing: 1px; } .notice-ticker .nt-item { font-size: 12.5px; } }
+
 /* 跨夜彩蛋：不肯进入新的一天 */
 html.egg-red, html.egg-red body, html.egg-red body * { color: #ed3828 !important; text-shadow: 0 0 8px #ed382844 !important; }
 button.egg-pressed { transform: translateY(2px) scale(.97); filter: brightness(.5); box-shadow: none; pointer-events: none; }
@@ -51,6 +95,13 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
 <div class="layout single">
   <main>
     <h1 class="page-title">怪啖论坛<span class="en">FANTA FORUM / HOME</span></h1>
+
+    <div class="notice-ticker" id="noticeTicker" role="status" aria-label="论坛通知">
+      <span class="nt-tag">通 知</span>
+      <div class="nt-view"><div class="nt-track" id="noticeTrack">
+        <span class="nt-item">为了更好的游戏效果体验，建议各位用户上传<b>透明底</b>的人设卡 / 个人形象<a class="nt-go" href="me.html">去上传</a></span>
+      </div></div>
+    </div>
 
     <section class="win" style="margin-bottom:16px">
       <div class="win-bar"><span class="bar-title">论坛公告</span><span class="corner" aria-hidden="true">×</span></div>
