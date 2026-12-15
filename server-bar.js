@@ -902,7 +902,8 @@ module.exports = function installBar(deps) {
     const cur = B.phase === 'drinking' ? currentDrinker() : -1;
     return {
       phase: B.phase, round: B.round,
-      bar: seated ? (() => { const a = barAccount(uid); return { level:a.level, xp:a.xp, nextXp:xpToNext(a.level), coins:a.coins, games:a.games, wins:a.wins, rounds:a.rounds, limit:a.limit }; })() : null,
+      /* 账号酒吧状态：只要登入就下发（未上桌 / 旁听 / 观战都显示真实等级与金币） */
+      bar: (() => { const a = barAccount(uid); return { level:a.level, xp:a.xp, nextXp:xpToNext(a.level), coins:a.coins, games:a.games, wins:a.wins, rounds:a.rounds, limit:a.limit }; })(),
       shop: (function () { const a = barAccount(uid); return { items: SHOP_ITEMS, coins: a.coins, owned: [] }; })(),
       /* 商店入口仅在出牌阶段（cards）对桌上玩家开放 */
       shopOpen: seated && B.phase === 'cards',
