@@ -351,6 +351,11 @@ module.exports = function installBar(deps) {
     if (si === -1) throw httpError(400, '只有桌上的玩家能advance。');
     B.phase = 'drinking';
     log(B.seats[si].name + ' 喊了一声「喝」，进入喝酒环节。');
+    /* 两人都敲碎（或都无需喝）时没人能选杯，直接结算，避免卡在喝酒阶段 */
+    if (currentDrinker() === -1) {
+      log('两人都无需喝酒，本轮直接结算。');
+      resolveReveal();
+    }
   }
   function pick(u, drinkIdx) {
     refresh();
@@ -362,7 +367,7 @@ module.exports = function installBar(deps) {
     if (B.drinks[drinkIdx].smashed) throw httpError(400, '这杯已经敲碎了。');
     if (takenCup(drinkIdx) !== -1) throw httpError(400, '这杯已经被喝掉了。');
     B.picked[si].push(drinkIdx);
-    log(B.seats[si].name + ' 喝了第 ' + (drinkIdx + 1) + ' 杯（' + B.drinks[drinkIdx].value + ' 度 ' + B.drinks[drinkIdx].type + '）。');
+    log(B.seats[si].name + ' 喝了第 ' + (drinkIdx + 1) + ' 杯。');
     if (currentDrinker() === -1) resolveReveal();
   }
 
@@ -431,6 +436,11 @@ module.exports = function installBar(deps) {
       B.phase = 'drinking';
       log('魅惑生效，直接进入喝酒环节。');
     }
+    /* 双方都敲碎：本轮无人需要喝，直接结算进下一回合 */
+    if (B.phase === 'cards' && needCups(0) === 0 && needCups(1) === 0) {
+      log('两人都敲碎了酒杯，本轮无人喝酒，直接结算。');
+      resolveReveal();
+    }
   }
 
   function nextRound(u) {
@@ -492,11 +502,15 @@ module.exports = function installBar(deps) {
       };
     });
     const peekList = (inGame && (B.peeks[uid] || [])) || [];
+    /* 喝酒过程中：自己喝的杯自己可见；对方喝的杯要等两人都喝过才亮牌 */
+    const bothDrank = (B.picked[0] || []).length > 0 && (B.picked[1] || []).length > 0;
     const cups = B.drinks.map(function (d, i) {
       let takenBy = -1;
       for (let s = 0; s < 2; s++) if ((B.picked[s] || []).indexOf(i) !== -1) takenBy = s;
-      const revealed = B.phase === 'reveal' || takenBy !== -1 || peekList.indexOf(i) !== -1 ||
-        (inGame && B.phase === 'selecting' && si === B.selector) || (B.phase === 'over' && !!B.reveal);
+      const mine = inGame && takenBy === si;
+      const revealed = B.phase === 'reveal' || peekList.indexOf(i) !== -1 ||
+        (inGame && B.phase === 'selecting' && si === B.selector) || (B.phase === 'over' && !!B.reveal) ||
+        (takenBy !== -1 && (mine || bothDrank));
       return {
         index: i, takenBy: takenBy, smashed: !!d.smashed,
         value: revealed ? d.value : null,
