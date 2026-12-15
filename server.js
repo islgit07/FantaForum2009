@@ -3948,6 +3948,7 @@ const musicStore = installMusic({
 /* ---------- 酒吧「酒诡」双人 PVP（页面 /bar.html，见 server-bar.js） ---------- */
 const barGame = installBar({
   DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo,
+  milkySendGroup,
 });
 void barGame;
 

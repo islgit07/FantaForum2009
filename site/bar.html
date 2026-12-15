@@ -213,6 +213,10 @@
   }
   .danmuBar .field::placeholder { color: #8f6d86; }
   .danmuBar .field:focus { outline: none; border-color: var(--pink); }
+  /* 摇人小按钮：与千禧年酒吧的按钮同一套配色（玫红描边 / 金字），比发送键小一号 */
+  .danmuBar .shakeBtn { flex: none; font-size: 12px; padding: 6px 10px; color: #ffe9a8; background: linear-gradient(#3a0f2a, #1b0616); border: 1px solid #e7a69b88; box-shadow: 0 0 10px #ff138433; letter-spacing: 1px; }
+  .danmuBar .shakeBtn:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 14px #ff138466; }
+  .danmuBar .shakeBtn:disabled { opacity: .55; cursor: default; }
   .emojiBtn {
     flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center;
     color: var(--pink); background: rgba(255,79,176,.08);
@@ -331,6 +335,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
   </button>
   <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，给酒客助兴~">
+  <button class="btn shakeBtn" type="button" id="barShake" title="在群里喊人上酒吧喝酒（每人 5 分钟一次）">摇人</button>
   <button class="btn" type="button" id="danmuSend">发送</button>
   <input class="field chatField" type="text" id="chatText" maxlength="80" placeholder="对对面说点什么…" style="display:none">
   <button class="btn chatSend" type="button" id="chatSend" style="display:none">对话</button>
@@ -876,6 +881,58 @@
     }).then(function (r) { if (r.ok) input.value = ''; });
   }
   $('danmuSend').onclick = sendDanmu;
+
+  /* ---------- 摇人：在群里喊「[昵称]邀请您上酒吧喝酒」（每人 5 分钟一次） ---------- */
+  var shakeLeft = 0, shakeTimer = null;
+  function showBarToast(msg) {
+    var t = $('barToast');
+    if (!t) {
+      t = el('div', 'barToast'); t.id = 'barToast';
+      t.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:rgba(20,7,26,.96);color:#ffe9a8;padding:9px 16px;border-radius:8px;font-size:13px;z-index:9999;border:1px solid #e7a69b88;box-shadow:0 0 18px #ff138455;opacity:0;transition:opacity .2s;pointer-events:none;text-shadow:none';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg; t.style.opacity = '1';
+    clearTimeout(t._tm); t._tm = setTimeout(function () { t.style.opacity = '0'; }, 2200);
+  }
+  function renderShakeBtn() {
+    var b = $('barShake'); if (!b) return;
+    if (shakeLeft > 0) { b.disabled = true; b.textContent = '摇人 ' + Math.floor(shakeLeft / 60) + ':' + String(shakeLeft % 60).padStart(2, '0'); }
+    else { b.disabled = false; b.textContent = '摇人'; }
+  }
+  function shakeCooldown(sec) {
+    if (shakeTimer) { clearInterval(shakeTimer); shakeTimer = null; }
+    shakeLeft = Math.max(0, Math.floor(sec)); renderShakeBtn();
+    if (shakeLeft <= 0) return;
+    shakeTimer = setInterval(function () {
+      shakeLeft -= 1;
+      if (shakeLeft <= 0) { clearInterval(shakeTimer); shakeTimer = null; shakeLeft = 0; }
+      renderShakeBtn();
+    }, 1000);
+  }
+  function doBarShake() {
+    var b = $('barShake'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = '召唤中…';
+    fetch('/api/bar/shake', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) {
+          var m = /(\d+)\s*秒/.exec(out.j.error || '');
+          if (m) shakeCooldown(Number(m[1])); else renderShakeBtn();
+          showBarToast(out.j.error || '摇人失败');
+          return;
+        }
+        shakeCooldown((out.j && out.j.retryAfter) || 300);
+        showBarToast('已在群里摇人啦～ [你]邀请大家上酒吧喝酒');
+      })
+      .catch(function () { renderShakeBtn(); showBarToast('摇人失败，请稍后再试'); });
+  }
+  if ($('barShake')) {
+    $('barShake').onclick = doBarShake;
+    fetch('/api/bar/shake', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.retryAfter > 0) shakeCooldown(d.retryAfter); })
+      .catch(function () {});
+  }
   $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
   var chatTimer;
   function sendChat(){

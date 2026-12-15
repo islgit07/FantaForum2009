@@ -14,7 +14,7 @@
 'use strict';
 
 module.exports = function installBar(deps) {
-  const { DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo } = deps;
+  const { DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo, milkySendGroup } = deps;
 
   const BAR_MAX_SEATS = 2;
   const BAR_MAX_LEVEL = 10;
@@ -22,6 +22,7 @@ module.exports = function installBar(deps) {
   const BAR_LEVEL_LIMIT_STEP = 2;
   const BAR_XP_CURVE = [0, 80, 220, 440, 740, 1140, 1650, 2260, 3000, 3900, 5000];
   const BAR_START_COINS = 100;
+  const COIN_MAX = 999;   /* 金币数量上限 999 */
   function barAccount(uid) {
     if (!DB.barAccounts || typeof DB.barAccounts !== 'object') DB.barAccounts = {};
     let a = DB.barAccounts[uid];
@@ -31,7 +32,7 @@ module.exports = function installBar(deps) {
     }
     a.level = Math.max(1, Math.min(BAR_MAX_LEVEL, Number(a.level) || 1));
     a.xp = Math.max(0, Number(a.xp) || 0);
-    a.coins = Math.max(0, Number(a.coins) || 0);
+    a.coins = Math.max(0, Math.min(COIN_MAX, Number(a.coins) || 0));
     a.limit = BAR_BASE_LIMIT + (a.level - 1) * BAR_LEVEL_LIMIT_STEP;
     return a;
   }
@@ -50,10 +51,12 @@ module.exports = function installBar(deps) {
   function awardSelectorCoins(si, sum) {
     const s = B.seats[si]; if (!s) return 0;
     const a = barAccount(s.id); const gain = coinsForSum(sum);
-    a.coins += gain; save();
-    B.reveal.coins = gain;
+    const before = a.coins;
+    a.coins = Math.min(COIN_MAX, a.coins + gain); save();
+    B.reveal.coins = a.coins - before;   /* 因上限截断，实际到手为截断后的值 */
+    B.reveal.coinGain = gain;
     B.reveal.coinSeat = si;
-    if (gain > 0) log(s.name + ' 选酒点数之和 ' + sum + '，获得 ' + gain + ' 金币。');
+    if (gain > 0) log(s.name + ' 选酒点数之和 ' + sum + '，获得 ' + (a.coins - before) + ' 金币' + (a.coins < before + gain ? '（已达上限 ' + COIN_MAX + '）' : '') + '。');
     return gain;
   }
   /* 等级只在整局结束后结算：赢的人多涨，输的人也涨 */
@@ -97,6 +100,14 @@ module.exports = function installBar(deps) {
   const ROACH_MAX = 2;        /* 蟑螂加成最多 +2（5+2=7），避免 5+多只直接爆表 */
   const DEATH_LIMIT = 20;          /* 初始死亡线：醉酒值达到即出局 */
   const OVERDRINK_MARGIN = 10;     /* 超醉：超出死亡线 10 点及以上 */
+  const BAR_SHAKE_CD_MS = 5 * 60 * 1000;   /* 酒吧摇人冷却 5 分钟 */
+  const BAR_SHAKE_GROUP_ID = 1136620160;   /* 与聊天室同一 QQ 群：怪啖论坛-公共聊天室 */
+  const barShakeLast = new Map();           /* userId -> 上次酒吧摇人时间戳 */
+  function barShakeRemainSec(uid) {
+    if (!uid) return 0;
+    const last = barShakeLast.get(uid) || 0;
+    return Math.max(0, Math.ceil((BAR_SHAKE_CD_MS - (Date.now() - last)) / 1000));
+  }
   const GRACE_MS = 10000;
   const SEEN_MS = 10000;
   const REVEAL_MS = 6000;          /* 亮牌停留时长，前端据此自动进入下一轮 */
@@ -193,7 +204,7 @@ module.exports = function installBar(deps) {
   }
   /* 抽牌权重：降低敲碎、提高查验，其余保持不变（总和 100） */
   /* 抽牌权重（总和 100）：敲碎/魅惑调低，新增抢酒 */
-  const CARD_WEIGHT = { peek: 30, smash: 2, lower: 13, angel: 13, doublecup: 12, charm: 7, doubleval: 12, grab: 11 };
+  const CARD_WEIGHT = { peek: 30, smash: 5, lower: 13, angel: 10, doublecup: 12, charm: 7, doubleval: 12, grab: 11 };
   const CARD_TOTAL = CARDS.reduce(function (t, k) { return t + (CARD_WEIGHT[k] || 1); }, 0);
   function randomCard() {
     let r = Math.random() * CARD_TOTAL;
@@ -1042,6 +1053,28 @@ module.exports = function installBar(deps) {
     for (const uid of watchers) broadcastTo(uid, 'bar_chat', { from: u.id, name: nameOf(u), text: t, at: now() });
     sendJSON(res, 200, { ok: true });
   });
+  /* ---------- 摇人：在 QQ 群里喊「[xxx]邀请您上酒吧喝酒」 ---------- */
+  route('GET', /^\/api\/bar\/shake$/, async (req, res) => {
+    const u = sessionUser(req);
+    sendJSON(res, 200, { retryAfter: barShakeRemainSec(u && u.id) });
+  });
+  route('POST', /^\/api\/bar\/shake$/, async (req, res) => {
+    const u = sessionUser(req);
+    if (!u) throw httpError(401, '请先登入怪啖论坛。');
+    if (u.status !== 'approved') throw httpError(403, '账号审核中，通过审核后才能摇人。');
+    const remain = barShakeRemainSec(u.id);
+    if (remain > 0) throw httpError(429, '摇人太频繁啦，' + remain + ' 秒后再试。');
+    if (typeof milkySendGroup !== 'function') throw httpError(503, '摇人功能暂不可用。');
+    const who = String(u.nickname || u.playerName || '有人').slice(0, 16);
+    try {
+      await milkySendGroup(BAR_SHAKE_GROUP_ID, '[' + who + ']邀请您上酒吧喝酒');
+    } catch (err) {
+      throw httpError(502, '摇人失败：' + (err && err.message ? err.message : '联系不上穷奇'));
+    }
+    barShakeLast.set(u.id, Date.now());
+    sendJSON(res, 200, { ok: true, retryAfter: Math.floor(BAR_SHAKE_CD_MS / 1000) });
+  });
+
   route('POST', /^\/api\/bar\/danmu$/, async (req, res) => {
     const u = sessionUser(req);
     if (!u) throw httpError(401, '请先登入怪啖论坛。');
