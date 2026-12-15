@@ -562,7 +562,15 @@
   }
   new ResizeObserver(fitArt).observe(artLayer);
   function renderOpponent(v){
-    const p = v.mySeat >= 0 ? v.seats[1-v.mySeat] : null;
+    /* 上桌玩家看对面；观众按观战座位看对面的立绘（观战上桌→看下桌立绘；观战下桌→看上桌立绘；
+       没有选视角时默认 0 号座，取另一侧的立绘；只有一人时取那一位） */
+    let p = null;
+    if (v.mySeat >= 0) p = v.seats[1 - v.mySeat];
+    else {
+      const ws = (v.watchSeat === 0 || v.watchSeat === 1) ? v.watchSeat : null;
+      if (ws !== null) p = v.seats[1 - ws] || v.seats[ws];
+      else p = v.seats[0] || v.seats[1];
+    }
     const key = p ? JSON.stringify([p.id,p.portrait,p.portraitMasks,p.avatar]) : '';
     if (artKey === key) return;
     artKey = key; artLayer.replaceChildren();

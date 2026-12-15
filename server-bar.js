@@ -805,7 +805,8 @@ module.exports = function installBar(deps) {
 
   /* ---------- 视图：按 uid 裁剪信息（只有当事人看得到自己的牌与查验） ---------- */
   function opponentArt(uid, other) {
-    if (uid === other || seatOf(uid) < 0) return {};
+    if (uid === other) return {};
+    /* 观众/旁听也能看到座位上玩家的立绘 */
     const user = deps.DB.users.find(u => u.id === other);
     if (!user || user.banned || user.status !== 'approved') return { avatar: null };
     return { portrait: user.portrait || null, portraitMasks: Array.isArray(user.masks?.portrait) ? user.masks.portrait.slice(0,30) : [] };
@@ -824,7 +825,17 @@ module.exports = function installBar(deps) {
         id: s.id, name: s.name, avatar: s.avatar, drunk: s.drunk,
         deathLimit: s.deathLimit, me: s.id === uid,
         bar: { level: a.level, xp: a.xp, nextXp: xpToNext(a.level), coins: a.coins, limit: a.limit, games: a.games, wins: a.wins },
-        ...opponentArt(uid, s.id)
+        ...opponentArt(uid, s.id),
+        /* 观众也能看到座位玩家立绘（未上桌时观众在没座位视角下不会拿到，故这里直接给） */
+        portrait: (s.id !== uid) ? (function () {
+          const u = deps.DB.users.find(x => x.id === s.id);
+          if (!u || u.banned || u.status !== 'approved') return null;
+          return u.portrait || null;
+        })() : null,
+        portraitMasks: (s.id !== uid) ? (function () {
+          const u = deps.DB.users.find(x => x.id === s.id);
+          return (u && !u.banned && u.status === 'approved' && Array.isArray(u.masks?.portrait)) ? u.masks.portrait.slice(0, 30) : [];
+        })() : []
       };
     });
     const peekList = (inGame && (B.peeks[uid] || [])) || [];
