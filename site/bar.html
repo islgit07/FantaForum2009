@@ -430,11 +430,12 @@
   var CARD_INFO = {
     peek:      { ic: '◉', label: '查验',        desc: '看一杯酒的度数' },
     smash:     { ic: 'ϟ', label: '敲碎·跳过',   desc: '敲碎一杯，自己本轮不喝' },
-    lower:     { ic: '☽', label: '醒酒·削上限', desc: '自己-6醉意，死亡线-1' },
+    lower:     { ic: '☽', label: '醒酒·削弱',   desc: '自己醉意-5，死亡线-3' },
     angel:     { ic: '◐', label: '天使or恶魔',  desc: '停动画：白开水和恶魔酒' },
     doublecup: { ic: 'Ⅱ', label: '同时喝两杯',  desc: '自己本轮要喝两杯' },
     charm:     { ic: '♡', label: '魅惑',        desc: '五成对家多喝一杯，直接开喝' },
-    doubleval: { ic: '×2', label: '烈焰加倍',    desc: '选一杯，度数翻倍' }
+    doubleval: { ic: '×2', label: '烈焰加倍',    desc: '选一杯，度数翻倍' },
+    grab:      { ic: '⚔', label: '抢酒',        desc: '下回合自己先喝（两人都抢则按顺序）' }
   };
 
   function cupSVG(cup, revealed) {
@@ -479,9 +480,9 @@
     who.appendChild(el('div', 'nm', s.name + (s.me ? '（我）' : '')));
     var sub = el('div', 'sub');
     var role = '';
-    if (v.phase === 'selecting') role = (idx === v.selector ? '本轮选酒' : '本轮先喝');
+    if (v.phase === 'selecting') role = (idx === v.selector ? '本轮选酒' : (idx === v.drinker ? '本轮先喝' : '后喝'));
     else if (v.phase === 'cards') role = (idx === v.selector ? '选酒方 · 出牌' : '出牌 / 喊喝');
-    else if (v.phase === 'drinking') role = (idx === v.currentDrinker ? '正在选杯' : (idx === v.selector ? '选酒方 · 后喝' : '先喝方'));
+    else if (v.phase === 'drinking') role = (idx === v.currentDrinker ? '正在选杯' : (idx === v.drinker ? '先喝方' : '后喝'));
     sub.textContent = role || (idx === 0 ? '上桌' : '下桌');
     who.appendChild(sub);
     box.appendChild(who);
@@ -823,7 +824,7 @@
         var info = CARD_INFO[c.key] || { ic: '✦', label: c.label, desc: '' };
         var usable = canPlay;
         var card = el('button', 'card' + (usable ? ' usable' : ' locked'));
-        card.disabled=!usable;card.style.setProperty('--ink', {peek:'#643ba4',smash:'#b12233',lower:'#087777',angel:'#9762ae',doublecup:'#ba571a',charm:'#e71266',doubleval:'#c02511'}[c.key]); card.appendChild(el('div','ic',info.ic));
+        card.disabled=!usable;card.style.setProperty('--ink', {peek:'#643ba4',smash:'#b12233',lower:'#087777',angel:'#9762ae',doublecup:'#ba571a',charm:'#e71266',doubleval:'#c02511',grab:'#3f8f6b'}[c.key]); card.appendChild(el('div','ic',info.ic));
         card.appendChild(el('div', 'k', info.label));
         card.appendChild(el('div', 'desc', info.desc));
         card.appendChild(el('div', 'need', usable ? (c.needTarget ? '点卡后选一杯' : '点击使用') : (spectatorView ? '观战中 · 不可操作' : '打牌环节可用')));

@@ -93,7 +93,7 @@ module.exports = function installBar(deps) {
   const SHOP_MAP = {};
   SHOP_ITEMS.forEach(function (it) { SHOP_MAP[it.id] = it; });
   /* 薄荷糖：随机效果候选池（与酒诡卡效果对应） */
-  const CANDY_EFFECTS = ['peek', 'smash', 'lower', 'angel', 'doublecup', 'charm', 'doubleval'];
+  const CANDY_EFFECTS = ['peek', 'smash', 'lower', 'angel', 'doublecup', 'charm', 'doubleval', 'grab'];
   const ROACH_MAX = 2;        /* 蟑螂加成最多 +2（5+2=7），避免 5+多只直接爆表 */
   const DEATH_LIMIT = 20;          /* 初始死亡线：醉酒值达到即出局 */
   const OVERDRINK_MARGIN = 10;     /* 超醉：超出死亡线 10 点及以上 */
@@ -102,15 +102,16 @@ module.exports = function installBar(deps) {
   const REVEAL_MS = 6000;          /* 亮牌停留时长，前端据此自动进入下一轮 */
 
   /* 7 种酒诡卡 */
-  const CARDS = ['peek', 'smash', 'lower', 'angel', 'doublecup', 'charm', 'doubleval'];
+  const CARDS = ['peek', 'smash', 'lower', 'angel', 'doublecup', 'charm', 'doubleval', 'grab'];
   const CARD_LABEL = {
     peek: '查验',
     smash: '敲碎·跳过',
-    lower: '醒酒·削上限',
+    lower: '醒酒·削弱',
     angel: '天使or恶魔',
     doublecup: '同时喝两杯',
     charm: '魅惑',
-    doubleval: '烈焰加倍'
+    doubleval: '烈焰加倍',
+    grab: '抢酒'
   };
   /* 需要指定一杯酒作为目标的牌 */
   const NEED_TARGET = { peek: 1, smash: 1, angel: 1, doubleval: 1 };
@@ -140,6 +141,9 @@ module.exports = function installBar(deps) {
     /* ---- 酒吧道具（买下即上桌，效果只作用于当前回合） ---- */
     candyUntil: 0,                 /* 薄荷糖生效到第几回合（含）；0=未生效 */
     readyGo: {},                   /* {uid:true} 本轮已点「喝酒」的玩家（双方都点才真正进入喝酒） */
+    grabSeat: null,                /* 本轮先喝座位：被「抢酒」改过则按它（null=按原顺序） */
+    nextGrabSeat: null,            /* 下回合先喝座位（出「抢酒」后写入，beginRound 转成 grabSeat） */
+    grabBy: {},                    /* {uid:true} 本轮出牌阶段已用「抢酒」的玩家（两人都抢 → 按原顺序） */
     viewers: {},                   /* {uid: seatIndex} 观众/旁听选择观战的座位视角（0/1） */
     roundItems: [],                /* 本轮桌上的道具 [{id, by, byName, at, last}] */
     nextBan: {},                   /* {uid: true} 下回合禁出牌（炸鸡）待触发 */
@@ -166,7 +170,11 @@ module.exports = function installBar(deps) {
   }
   const seatFull = () => B.seats[0] && B.seats[1];
   function playing() { return B.phase === 'selecting' || B.phase === 'cards' || B.phase === 'drinking' || B.phase === 'reveal'; }
-  function drinker() { return 1 - B.selector; }
+  /* 本轮先喝方：默认 1 - 选酒方；被「抢酒」改过则按 grabSeat（两人都抢 → 恢复原顺序） */
+  function drinker() {
+    if (B.grabSeat === 0 || B.grabSeat === 1) return B.grabSeat;
+    return 1 - B.selector;
+  }
 
   /* 三杯酒：度数只有 1 / 5 / 9，9 极少出现（约 5%）。 */
   function makeDrinks() {
@@ -184,7 +192,8 @@ module.exports = function installBar(deps) {
     return arr;
   }
   /* 抽牌权重：降低敲碎、提高查验，其余保持不变（总和 100） */
-  const CARD_WEIGHT = { peek: 30, smash: 4, lower: 14, angel: 14, doublecup: 13, charm: 12, doubleval: 13 };
+  /* 抽牌权重（总和 100）：敲碎/魅惑调低，新增抢酒 */
+  const CARD_WEIGHT = { peek: 30, smash: 2, lower: 13, angel: 13, doublecup: 12, charm: 7, doubleval: 12, grab: 11 };
   const CARD_TOTAL = CARDS.reduce(function (t, k) { return t + (CARD_WEIGHT[k] || 1); }, 0);
   function randomCard() {
     let r = Math.random() * CARD_TOTAL;
@@ -237,7 +246,7 @@ module.exports = function installBar(deps) {
     const loser = B.seats[1 - winSeat];
     B.winner = { seat: winSeat, reason: reason, overdrink: !!overdrink, loserName: loser ? loser.name : '' };
     B.phase = 'over';
-    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {};
+    B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {}; B.grabSeat = null; B.nextGrabSeat = null; B.grabBy = {};
     awardGameXp(winSeat);
     log(B.seats[winSeat].name + ' 获胜：' + reason);
     const xa = B.winner.xpAwards || [];
@@ -249,6 +258,8 @@ module.exports = function installBar(deps) {
      跨回合的蟑螂（桌上那只一直留着直到有人喝到 5 度）与炸鸡的禁出牌标记（下回合才生效）保留。 */
   function clearRoundFlags() {
     B.picked = {}; B.effect = {}; B.peeks = {}; B.readyGo = {};
+    /* 抢酒：本轮出牌阶段标记「下回合先喝」→ 保留；本轮已生效的 grabSeat 在 beginRound 里统一处理 */
+    B.grabBy = {};
     B.mods = {};
     const keep = [];
     if (B.roach && B.roach.count > 0) keep.push({ id: 'roach', by: -1, byName: '蟑螂', permanent: true });
@@ -261,6 +272,9 @@ module.exports = function installBar(deps) {
     B.selector = (B.round - 1) % 2;   /* 第1轮上桌(0)选酒，之后交替 */
     B.drinks = makeDrinks();
     B.reveal = null;
+    /* 抢酒：上一轮出牌阶段标记的「下回合先喝」在本轮生效 */
+    B.grabSeat = (B.nextGrabSeat === 0 || B.nextGrabSeat === 1) ? B.nextGrabSeat : null;
+    B.nextGrabSeat = null;
     clearRoundFlags();
     /* 炸鸡：把「下回合禁出牌」转成本回合的 activeBan */
     B.banActive = {};
@@ -675,9 +689,9 @@ module.exports = function installBar(deps) {
         log(nameOf(u) + ' 敲碎了第 ' + (tOpen + 1) + ' 杯，本轮跳过不喝。');
       }
     } else if (playKey === 'lower') {
-      B.seats[si].drunk = Math.max(0, B.seats[si].drunk - 6);
-      B.seats[si].deathLimit = Math.max(0, B.seats[si].deathLimit - 1);
-      log(nameOf(u) + ' 饮下醒酒汤：-6 醉意，死亡线降为 ' + B.seats[si].deathLimit + '。');
+      B.seats[si].drunk = Math.max(0, B.seats[si].drunk - 5);
+      B.seats[si].deathLimit = Math.max(0, B.seats[si].deathLimit - 3);
+      log(nameOf(u) + ' 饮下醒酒汤：-5 醉意，死亡线降为 ' + B.seats[si].deathLimit + '。');
     } else if (playKey === 'angel') {
       let result = Number(b && b.result);
       if (result !== -3 && result !== 9) {
@@ -705,6 +719,17 @@ module.exports = function installBar(deps) {
       }
       if (milkLock) log(nameOf(u) + ' 尝试魅惑：牛奶镇场，魅惑无效。');
       else log(nameOf(u) + ' 施展魅惑：' + (hit ? B.seats[other].name + ' 被蛊惑，要多喝一杯！' : B.seats[other].name + ' 识破了魅惑。'));
+    } else if (playKey === 'grab') {
+      /* 抢酒：用的人「下回合」先喝；两人都用 → 按原来顺序（1 - 选酒方） */
+      B.grabBy[uid] = true;
+      const bothGrabbed = seatFull() && B.grabBy[B.seats[0].id] && B.grabBy[B.seats[1].id];
+      if (bothGrabbed) {
+        B.nextGrabSeat = null;
+        log(nameOf(u) + ' 抢酒：双方都抢酒，下回合按原来顺序先喝。');
+      } else {
+        B.nextGrabSeat = si;
+        log(nameOf(u) + ' 抢酒：下回合自己先喝！');
+      }
     } else if (playKey === 'doubleval') {
       if (tOpen !== -1) {
         B.drinks[tOpen].value *= 2;
