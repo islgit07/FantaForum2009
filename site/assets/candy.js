@@ -74,11 +74,12 @@
   /* ---------- 布局 ---------- */
   function resize() {
     const card = canvas.parentElement;
-    const maxW = Math.max(240, Math.min(card.clientWidth - 20, 520));
-    /* 棋盘下方还挂着道具栏、弹幕舞台和输入条：按实际占用的高度留位，尽量整块落在一屏里 */
+    /* 布局改成单列后棋盘可以更大：上限从 520 提到 720，跟随容器宽度 */
+    const maxW = Math.max(240, Math.min(card.clientWidth - 20, 720));
+    /* 高度也放宽：页面下方还有关卡列表/排行，棋盘放大后整页滚动即可（不再强制一屏放下） */
     const cRect = canvas.getBoundingClientRect();
     const below = Math.max(0, card.getBoundingClientRect().bottom - cRect.bottom);
-    const maxH = Math.max(240, window.innerHeight - below - (cRect.top || 100) - 12);
+    const maxH = Math.max(360, window.innerHeight - below - (cRect.top || 100) - 12 + 120);
     cell = Math.max(36, Math.floor(Math.min(maxW, maxH) / COLS));
     boardPx = cell * COLS;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -592,8 +593,8 @@
     if (type === 'score') {
       const c = document.createElement('canvas'); c.width = 92; c.height = 92;
       const g = c.getContext('2d');
-      g.font = '900 58px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#ffb300'; g.fillText('★', 46, 50);
+      g.font = '900 46px "CandyFont","YouYuan","Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffb300'; g.fillText('分', 46, 50);
       d.appendChild(c);
       const b = document.createElement('b'); b.textContent = count; d.appendChild(b);
       const s = document.createElement('span'); s.textContent = '目标分数'; d.appendChild(s);
@@ -660,8 +661,9 @@
     state.over = true;
     const stars = win ? Math.max(1, starsOf()) : 0;
     $('res-title').textContent = win ? '过关！' : '步数用完';
-    $('res-stars').textContent = '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars);
-    $('res-score').textContent = '得分 ' + state.score + (level.goal ? ' / 目标 ' + level.goal : '');
+    $('res-stars').textContent = '本次得分 ' + state.score + ' 分';
+    $('res-score').textContent = level.goal ? '目标 ' + level.goal + ' 分' : '';
+    $('res-score').style.display = level.goal ? '' : 'none';
     $('res-rank').textContent = '';
     $('res-next').style.display = win && level.builtin && Number(level.id) < CC.BUILTIN.length ? '' : 'none';
     $('res-login').style.display = login ? 'none' : '';
@@ -779,7 +781,7 @@
       b.textContent = String(i).padStart(2, '0');
       const st = document.createElement('span');
       st.className = 'st';
-      st.textContent = rec && rec.stars ? '★'.repeat(rec.stars) : (i > unlocked ? '🔒' : '');
+      st.textContent = rec && rec.score ? rec.score + '分' : (i > unlocked ? '🔒' : '');
       b.appendChild(st);
       b.disabled = i > unlocked;
       b.addEventListener('click', () => { if (!busy) openStart(CC.builtinLevel(i)); });
@@ -798,8 +800,8 @@
       if (myName && r.name === myName) li.className = 'me';
       const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1).padStart(2, '0');
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.name;
-      const st = document.createElement('span'); st.className = 'st'; st.textContent = r.stars ? '★'.repeat(r.stars) : '';
-      const sc = document.createElement('span'); sc.className = 'n'; sc.textContent = r.score;
+      const st = document.createElement('span'); st.className = 'st'; st.textContent = '';
+      const sc = document.createElement('span'); sc.className = 'n'; sc.textContent = r.score + '分';
       li.appendChild(n); li.appendChild(nm); li.appendChild(st); li.appendChild(sc);
       ul.appendChild(li);
     });

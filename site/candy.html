@@ -45,8 +45,10 @@
   .chip b { color:var(--pink-dark); }
   .chip:hover { background:#ffe9b8; }
 
-  .wrap { display:grid; grid-template-columns:minmax(0,560px) 300px; gap:16px; justify-content:center; align-items:start; padding:14px 8px 8px; max-width:920px; margin:0 auto; }
-  .main { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  /* 布局：游戏区（棋盘+道具）整宽放大；关卡列表、投稿按钮、本关排行放在下方 */
+  .wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; justify-content:center; align-items:start; padding:14px 8px 8px; max-width:1080px; margin:0 auto; }
+  .bottom-row { display:grid; grid-template-columns:minmax(0,1fr) 300px 300px; gap:14px; align-items:start; }
+  .main { display:flex; flex-direction:column; gap:10px; min-width:0; width:100%; }
   .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
 
   .panel { background:var(--cream); border:4px solid #fff; border-radius:22px; padding:12px 14px; box-shadow:0 6px 0 var(--cream-shadow), 0 14px 26px #00000026; }
@@ -75,8 +77,8 @@
   @keyframes moveslow { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
 
   /* 棋盘卡片 */
-  .board-card { position:relative; background:linear-gradient(180deg,#fff3d6,#ffe7b4); border:5px solid #fff; border-radius:26px; padding:10px; box-shadow:0 8px 0 var(--cream-shadow), 0 18px 30px #00000030; }
-  .board-card canvas { display:block; touch-action:none; border-radius:16px; cursor:pointer; }
+  .board-card { position:relative; background:linear-gradient(180deg,#fff3d6,#ffe7b4); border:5px solid #fff; border-radius:26px; padding:10px; box-shadow:0 8px 0 var(--cream-shadow), 0 18px 30px #00000030; width:100%; margin:0 auto; }
+  .board-card canvas { display:block; margin:0 auto; touch-action:none; border-radius:16px; cursor:pointer; }
   .board-card.shake { animation:shake .35s linear; }
   @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-6px,4px)} 40%{transform:translate(6px,-4px)} 60%{transform:translate(-4px,-3px)} 80%{transform:translate(4px,3px)} }
 
@@ -180,7 +182,8 @@
   .mx-t .by, .mx-t .idx { color:var(--ink-soft) !important; }
 
   @media (max-width: 900px) {
-    .wrap { grid-template-columns:minmax(0,560px); padding:10px 6px 6px; }
+    .wrap { grid-template-columns:minmax(0,1fr); padding:10px 6px 6px; }
+    .bottom-row { grid-template-columns:minmax(0,1fr); }
   }
 </style>
 </head>
@@ -222,20 +225,21 @@
     </div>
   </section>
 
-  <section class="side">
-    <div class="panel">
-      <h3>关卡</h3>
-      <div class="levels" id="levels"></div>
-    </div>
-    <div style="margin-top:-2px">
-      <a class="btn btn-pink" href="/candy-editor.html" style="display:inline-block;text-decoration:none;font-size:14px;padding:8px 16px">我要投稿</a>
-    </div>
-    <div class="panel">
-      <h3>本关排行 TOP 10</h3>
-      <ul class="rank" id="board-list"><li><span class="n">暂无记录</span></li></ul>
-    </div>
-  </section>
 </main>
+
+<section class="bottom-row">
+  <div class="panel">
+    <h3>关卡</h3>
+    <div class="levels" id="levels"></div>
+  </div>
+  <div style="display:flex;align-items:flex-start;justify-content:center;padding-top:6px">
+    <a class="btn btn-pink" href="/candy-editor.html" style="display:inline-block;text-decoration:none;font-size:15px;padding:10px 20px">我要投稿</a>
+  </div>
+  <div class="panel">
+    <h3>本关排行 TOP 10</h3>
+    <ul class="rank" id="board-list"><li><span class="n">暂无记录</span></li></ul>
+  </div>
+</section>
 
 <!-- 开局准备页 -->
 <div class="modal" id="start-modal">
