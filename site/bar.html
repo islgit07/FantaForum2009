@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>酒吧 · 怪啖论坛</title>
 <link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-spy.svg">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%237b2cff' d='M4 32Q32 3 60 32Q32 61 4 32Z'/%3E%3Cellipse cx='32' cy='32' rx='10' ry='15' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23130a28'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amarante&family=Noto+Serif+Khmer:wght@400;700&display=swap" rel="stylesheet">
@@ -43,8 +42,8 @@
   body{font-family:var(--serif);background:#090307}
   .scene{position:absolute;inset:0;min-height:540px;pointer-events:none;--edge:59%;--width:100%;background:#130611}
   .scene:before,.scene:after{content:'';position:absolute;left:0;right:0}
-  .scene:before{top:0;height:var(--edge);background:linear-gradient(#05000890,transparent 40%,#18010c55),url(bar-cellar-v4.webp) center/cover}
-  .scene:after{top:calc(var(--edge) - 1px);height:calc(var(--edge)*.695 + 1px);background:linear-gradient(transparent 25%,#060108ed),url(bar-counter-v4.webp) center top/var(--width) 100% no-repeat;box-shadow:0 -4px 14px #15010ba6}
+  .scene:before{top:0;height:var(--edge);background:linear-gradient(#05000890,transparent 40%,#18010c55),url(bar-cellar.webp) center/cover}
+  .scene:after{top:calc(var(--edge) - 1px);height:calc(var(--edge)*.695 + 1px);background:linear-gradient(transparent 25%,#060108ed),url(bar-counter.webp) center top/var(--width) 100% no-repeat;box-shadow:0 -4px 14px #15010ba6}
   #opponent{position:absolute;inset:9% 0 auto;height:calc(var(--edge) - 9%);display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
   #opponent figure{position:relative;margin:0;filter:drop-shadow(0 0 12px #ec157c55)}#opponent img{display:block;width:100%;height:auto}#opponent i{position:absolute;background:#120a10}
   #opponent .fallback{align-self:center;width:min(27vw,24vh);aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2px #e9b38d,0 0 28px #ed196e88}
@@ -120,9 +119,6 @@
 
   /* ---------- 弹幕 ---------- */
   #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
-  .chatField{max-width:180px}.chatSend{color:#ffd887!important}.chatBubble{position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:40;max-width:min(420px,80vw);padding:12px 18px;background:#fff3dc;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
-  .chatBubble:after{content:'';position:absolute;bottom:-18px;left:38%;border:10px solid transparent;border-top-color:#fff3dc;transform:rotate(12deg)}
-  .chatSent{position:fixed;top:17%;left:50%;transform:translateX(-50%);z-index:41;color:#fff3dc;font-size:13px;background:#170510bb;padding:4px 11px;opacity:0;transition:opacity .25s}.chatSent.on{opacity:1}
   .danmuItem {
     position: absolute; white-space: nowrap; font-size: 15px; font-weight: 600;
     color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 10px var(--pink-hot);
@@ -259,11 +255,9 @@
   </button>
   <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，给酒客助兴~">
   <button class="btn" type="button" id="danmuSend">发送</button>
-  <input class="field chatField" type="text" id="chatText" maxlength="80" placeholder="对对面说点什么…" style="display:none">
-  <button class="btn chatSend" type="button" id="chatSend" style="display:none">对话</button>
 </div>
 
-<div id="danmuLayer" aria-hidden="true"></div><div id="chatSent" class="chatSent">消息已发送</div>
+<div id="danmuLayer" aria-hidden="true"></div>
 
 <div class="modal" id="emojiModal" hidden>
   <div class="sheet">
@@ -506,8 +500,6 @@
     document.querySelectorAll('.seat-row').forEach(function(row,i){row.style.order=i;});
     if (v.phase !== 'cards') clearPending();
     var ba=v.bar||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
-    var seatedNow = v.phase !== 'waiting' && v.phase !== 'over' && v.mySeat >= 0 && !!(v.seats && v.seats[v.mySeat]);
-    ['chatText','chatSend'].forEach(function(id){var n=$(id);if(n)n.style.display=seatedNow?'':'none';});
     $('roleText').textContent = v.mySeat >= 0
       ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
       : '旁听';
@@ -672,11 +664,6 @@
     }).then(function (r) { if (r.ok) input.value = ''; });
   }
   $('danmuSend').onclick = sendDanmu;
-  var chatTimer;
-  function sendChat(){var input=$('chatText'), t=input.value.trim();if(!t)return;fetch('/api/bar/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(function(r){if(r.ok){input.value='';var n=$('chatSent');n.classList.add('on');clearTimeout(chatTimer);chatTimer=setTimeout(function(){n.classList.remove('on');},1300);}});}
-  $('chatSend').onclick=sendChat;$('chatText').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendChat();}});
-  function showChat(d){var n=el('div','chatBubble',d.text);document.body.appendChild(n);setTimeout(function(){n.remove();},5200);}
-
   $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
 
   /* 表情包弹窗 */
@@ -705,7 +692,6 @@
   /* ---------- SSE ---------- */
   var es = new EventSource('/api/events?bar=1');
   es.addEventListener('bar', function (e) { try { render(JSON.parse(e.data)); } catch (_) {} });
-  es.addEventListener('bar_chat', function (e) { try { var d=JSON.parse(e.data); if(d.from !== (view && view.seats[view.mySeat] && view.seats[view.mySeat].id)) showChat(d); } catch (_) {} });
   es.addEventListener('bar_danmu', function (e) {
     try {
       var d = JSON.parse(e.data);
