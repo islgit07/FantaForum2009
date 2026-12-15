@@ -76,7 +76,7 @@ module.exports = function installBar(deps) {
     { id: 'sausage', name: '玉米肠', price: 50, img: '/assets/bar/sausage.png',
       desc: '一回合：全场双方醉酒度数 -10，死亡线上限 -5。' },
     { id: 'chicken', name: '炸鸡', price: 60, img: '/assets/bar/chicken.png',
-      desc: '自己下回合禁止出牌（噎住了）。' },
+      desc: '让对方下回合禁止出牌。' },
     { id: 'ice', name: '冰', price: 70, img: '/assets/bar/ice.png',
       desc: '一回合：1 度酒变 5，5 度酒变 9。' },
     { id: 'milk', name: '牛奶', price: 80, img: '/assets/bar/milk.png',
@@ -379,9 +379,10 @@ module.exports = function installBar(deps) {
       B.mods.ss = { by: si };
       log(nameOf(u) + ' 发动数论：本回合全场可见所有酒的度数。');
     } else if (id === 'chicken') {
-      /* 下回合不许出牌：炸鸡是买的人自己吃，所以禁的是他本人 */
-      B.nextBan[B.seats[si].id] = true;
-      log(nameOf(u) + ' 吃掉炸鸡：下回合自己无法出牌。');
+      /* 下回合不许出牌：炸鸡是买来喂对方的，禁的是对手 */
+      const targetSeat = 1 - si;
+      if (B.seats[targetSeat]) B.nextBan[B.seats[targetSeat].id] = true;
+      log(nameOf(u) + ' 请对方吃炸鸡：下回合 ' + (B.seats[targetSeat] ? B.seats[targetSeat].name : '对方') + ' 无法出牌。');
     } else if (id === 'candy') {
       /* 全场进入随机效果：所有酒杯点数随机（1/5/9/-3），所有酒诡卡效果随机 */
       B.candyUntil = B.round;   /* 只作用于当前这一回合 */
