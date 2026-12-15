@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>猫薄荷糖店</title>
+<link rel="icon" type="image/png" href="/assets/candy/candy-eye.png">
+<link rel="apple-touch-icon" href="/assets/candy/candy-eye.png">
+<link rel="preload" href="/assets/fonts/ShangShouRuanTangTi.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  :root {
+    --ink:#5a3b1e; --ink-soft:#a07b52; --cream:#fff7e6; --cream-edge:#f2d49b; --cream-shadow:#e4bf7c;
+    --green:#5fd35f; --green-dark:#2f9a35; --orange:#ffab3d; --orange-dark:#d97a12; --pink:#ff7aa6; --pink-dark:#d94a7c;
+    --blue:#49b6ea; --blue-dark:#2186c0; --gold:#ffd24a;
+  }
+  @font-face { font-family:"CandyFont"; src:url("/assets/fonts/ShangShouRuanTangTi.ttf") format("truetype"); font-display:swap; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body {
+    color:var(--ink); font:16px/1.5 "CandyFont","YouYuan","幼圆","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(140px 46px at 14% 12%, #fff 62%, transparent 64%),
+      radial-gradient(90px 34px at 22% 15%, #fff 62%, transparent 64%),
+      radial-gradient(170px 54px at 84% 20%, #fff 62%, transparent 64%),
+      radial-gradient(110px 38px at 74% 23%, #fff 62%, transparent 64%),
+      radial-gradient(120px 40px at 40% 34%, #ffffffcc 62%, transparent 64%),
+      linear-gradient(180deg, #6fc8ff 0%, #a9e0ff 38%, #dff3ff 62%, #ffe6f0 82%, #c9f2b4 100%);
+    background-attachment:fixed;
+    padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    overflow-x:hidden;
+  }
+  .rainbow { position:fixed; left:50%; bottom:-46vh; width:150vh; height:150vh; transform:translateX(-50%); border-radius:50%; pointer-events:none; z-index:-1;
+    background:conic-gradient(from 180deg, #ff7b7b, #ffb86b, #ffe97b, #8ff0a4, #7fd4ff, #b79bff, #ff9bd2, #ff7b7b);
+    -webkit-mask:radial-gradient(circle, transparent 0 62%, #000 63% 70%, transparent 71%);
+            mask:radial-gradient(circle, transparent 0 62%, #000 63% 70%, transparent 71%);
+    opacity:.55; filter:blur(1px); }
+  a { color:inherit; }
+
+  /* 顶栏 */
+  .topbar { position:sticky; top:8px; z-index:30; display:flex; align-items:center; gap:10px; margin:8px auto 0; width:min(1000px, calc(100% - 16px)); padding:7px 12px; border-radius:999px; background:#ffffffee; border:3px solid #fff; box-shadow:0 4px 0 var(--cream-shadow), 0 10px 20px #00000022; }
+  .logo { width:34px; height:34px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center; font-size:18px; background:radial-gradient(circle at 35% 30%, #fff, #ffd24a 55%, #ff9d2e); box-shadow:inset 0 -3px 0 #00000022; }
+  .room-name { font-weight:900; font-size:17px; letter-spacing:1px; }
+  .topbar .spacer { flex:1; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:#fff3d6; border:2px solid var(--cream-edge); font-size:13px; white-space:nowrap; text-decoration:none; cursor:pointer; }
+  .chip b { color:var(--pink-dark); }
+  .chip:hover { background:#ffe9b8; }
+
+  .wrap { display:grid; grid-template-columns:minmax(0,560px) 300px; gap:16px; justify-content:center; align-items:start; padding:14px 8px 8px; max-width:920px; margin:0 auto; }
+  .main { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+
+  .panel { background:var(--cream); border:4px solid #fff; border-radius:22px; padding:12px 14px; box-shadow:0 6px 0 var(--cream-shadow), 0 14px 26px #00000026; }
+  .panel h3 { margin:0 0 8px; font-size:15px; font-weight:900; color:var(--ink); display:flex; align-items:center; gap:6px; }
+  .panel h3::before { content:""; width:10px; height:10px; border-radius:50%; background:var(--pink); box-shadow:0 0 0 3px #ffd0de; }
+
+  /* 对局信息条：关卡/分数、目标、步数收在同一条奶油面板里 */
+  .hud { display:flex; align-items:center; gap:10px; background:var(--cream); border:4px solid #fff; border-radius:22px; padding:8px 10px; box-shadow:0 6px 0 var(--cream-shadow), 0 14px 26px #00000026; }
+  .hud-badge { background:linear-gradient(180deg,#fff,#ffe9b8); border:3px solid var(--cream-edge); border-radius:16px; padding:6px 12px; min-width:104px; }
+  .hud-badge .t { font-size:12px; color:var(--ink-soft); white-space:nowrap; max-width:120px; overflow:hidden; text-overflow:ellipsis; }
+  .hud-badge .v { font:900 20px/1.1 "Trebuchet MS","Segoe UI",sans-serif; }
+  .hud-badge .v small { font-size:12px; font-weight:900; margin-left:3px; color:var(--ink-soft); }
+  .hud-cap { font-size:12px; font-weight:900; color:var(--ink-soft); writing-mode:vertical-rl; letter-spacing:2px; }
+  .hud-goals { flex:1; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .goal { position:relative; width:54px; height:54px; background:linear-gradient(180deg,#fff,#fff0cf); border:3px solid var(--cream-edge); border-radius:16px; }
+  .goal canvas { width:46px; height:46px; display:block; margin:1px auto 0; }
+  .goal b { position:absolute; right:-8px; bottom:-8px; min-width:26px; height:26px; padding:0 5px; border-radius:13px; background:#ff4d6d; color:#fff; font:900 13px/22px "Trebuchet MS",sans-serif; text-align:center; border:2px solid #fff; box-shadow:0 2px 0 #c9304a; }
+  .goal.done { background:linear-gradient(180deg,#eaffea,#c6f5c6); }
+  .goal.done b { background:var(--green); box-shadow:0 2px 0 var(--green-dark); }
+  .goal.pop { animation:goalpop .5s ease-out; }
+  @keyframes goalpop { 0%{transform:scale(1)} 40%{transform:scale(1.25) rotate(-4deg)} 100%{transform:scale(1)} }
+  .moves { width:78px; height:78px; flex:0 0 auto; border-radius:50%; display:grid; place-items:center; text-align:center; background:radial-gradient(circle at 35% 30%, #fff, #ffb86b 55%, #ff8a3d); border:4px solid #fff; box-shadow:0 5px 0 var(--orange-dark), 0 10px 16px #0000002a; color:#fff; }
+  .moves .n { font:900 28px/1 "Trebuchet MS",sans-serif; text-shadow:0 2px 0 #00000033; }
+  .moves .t { font-size:11px; font-weight:700; text-shadow:0 1px 0 #00000033; }
+  .moves.low { animation:moveslow .7s ease-in-out infinite; }
+  @keyframes moveslow { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+  /* 棋盘卡片 */
+  .board-card { position:relative; background:linear-gradient(180deg,#fff3d6,#ffe7b4); border:5px solid #fff; border-radius:26px; padding:10px; box-shadow:0 8px 0 var(--cream-shadow), 0 18px 30px #00000030; }
+  .board-card canvas { display:block; touch-action:none; border-radius:16px; cursor:pointer; }
+  .board-card.shake { animation:shake .35s linear; }
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-6px,4px)} 40%{transform:translate(6px,-4px)} 60%{transform:translate(-4px,-3px)} 80%{transform:translate(4px,3px)} }
+
+  /* 道具栏 */
+  .props { display:flex; gap:10px; justify-content:center; margin-top:10px; }
+  .prop { position:relative; width:62px; height:62px; border-radius:50%; border:4px solid #fff; cursor:pointer; display:grid; place-items:center; font-size:24px; color:#fff; box-shadow:0 5px 0 rgba(0,0,0,.22), 0 10px 16px #00000026; }
+  .prop.hammer { background:radial-gradient(circle at 35% 30%, #ffd9a8, #ff9d2e 60%, #e07a12); }
+  .prop.shuffle { background:radial-gradient(circle at 35% 30%, #c9f0ff, #49b6ea 60%, #2186c0); }
+  .prop.plus { background:radial-gradient(circle at 35% 30%, #ffc9dc, #ff7aa6 60%, #d94a7c); }
+  .prop.sound { background:radial-gradient(circle at 35% 30%, #d9ffd9, #5fd35f 60%, #2f9a35); font-size:20px; }
+  .prop:active { transform:translateY(3px); }
+  .prop .cnt { position:absolute; right:-4px; top:-4px; min-width:22px; height:22px; padding:0 5px; border-radius:11px; background:#ff4d4d; color:#fff; font:900 12px/22px "Trebuchet MS",sans-serif; text-align:center; border:2px solid #fff; }
+  .prop:disabled { filter:grayscale(.8) brightness(.95); opacity:.6; cursor:default; }
+  .prop.on { outline:4px solid #ff4d4d; outline-offset:2px; }
+
+  /* 关卡列表 */
+  .levels { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .lv { font:900 15px "Trebuchet MS",sans-serif; color:var(--ink); background:linear-gradient(180deg,#fff,#ffe9b8); border:3px solid #fff; border-radius:14px; padding:7px 0 5px; text-align:center; cursor:pointer; box-shadow:0 4px 0 var(--cream-shadow); }
+  .lv .st { display:block; font-size:10px; color:#f2a900; height:12px; letter-spacing:1px; }
+  .lv.locked { filter:grayscale(.9); opacity:.55; cursor:default; }
+  .lv.cur { background:linear-gradient(180deg,#d9ffe0,#9df0a8); box-shadow:0 4px 0 #58b866; }
+  .custom-list { display:flex; flex-direction:column; gap:8px; max-height:260px; overflow:auto; padding-right:2px; }
+  .custom { display:flex; align-items:center; gap:8px; text-align:left; font:inherit; color:var(--ink); background:linear-gradient(180deg,#fff,#fff0cf); border:3px solid #fff; border-radius:14px; padding:7px 10px; cursor:pointer; box-shadow:0 4px 0 var(--cream-shadow); }
+  .custom .nm { flex:1; min-width:0; font-weight:900; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .custom .au { font-size:12px; color:var(--ink-soft); white-space:nowrap; }
+  .custom .st { font-size:11px; color:#f2a900; white-space:nowrap; }
+  .empty { font-size:13px; color:var(--ink-soft); padding:6px 2px; }
+
+  .rank { margin:0; padding:0; list-style:none; font-size:14px; }
+  .rank li { display:flex; align-items:center; gap:8px; padding:4px 2px; border-bottom:2px dashed #f0dcb4; }
+  .rank li.me { color:var(--pink-dark); font-weight:900; }
+  .rank li.empty { justify-content:center; color:var(--ink-soft); font-size:13px; border-bottom:0; }
+  .rank .n { color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+  .rank .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank .st { color:#f2a900; font-size:12px; white-space:nowrap; }
+  .rank.mini { font-size:13px; text-align:left; }
+  .tip { font-size:12px; color:var(--ink-soft); margin:8px 0 0; line-height:1.75; }
+
+  .btn { font:inherit; font-weight:900; color:#fff; border:0; border-radius:999px; padding:10px 22px; cursor:pointer; }
+  .btn-go { font-size:20px; padding:12px 34px; background:linear-gradient(180deg,#9af59a,#4cc94f 60%,#3bb543); box-shadow:0 6px 0 var(--green-dark), 0 12px 18px #00000030; text-shadow:0 2px 0 #00000026; }
+  .btn-go:active { transform:translateY(4px); box-shadow:0 2px 0 var(--green-dark); }
+  .btn-orange { background:linear-gradient(180deg,#ffd08a,#ff9d2e 60%,#f08a1c); box-shadow:0 5px 0 var(--orange-dark); }
+  .btn-pink { background:linear-gradient(180deg,#ffc0d6,#ff7aa6 60%,#f0608f); box-shadow:0 5px 0 var(--pink-dark); }
+  .btn-ghost { color:var(--ink); background:#fff; border:3px solid var(--cream-edge); box-shadow:0 4px 0 var(--cream-shadow); }
+  .btn:active { transform:translateY(3px); }
+
+  /* 开局 / 结算 弹窗 */
+  .modal { position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; padding:16px; background:#2b1a4acc; backdrop-filter:blur(4px); }
+  .modal.show { display:flex; }
+  .sheet { width:min(420px, 100%); max-height:100%; overflow:auto; text-align:center; background:var(--cream); border:6px solid #fff; border-radius:30px; padding:18px 16px 20px; box-shadow:0 10px 0 var(--cream-shadow), 0 24px 40px #00000055; animation:sheetin .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes sheetin { 0%{transform:scale(.7);opacity:0} 100%{transform:scale(1);opacity:1} }
+  .lv-title { font-size:34px; font-weight:900; color:#ffb300; letter-spacing:2px; text-shadow:0 3px 0 #fff, 0 0 18px #ffd24a, 0 6px 10px #00000026; }
+  .mascot { display:block; width:92px; height:92px; margin:0 auto 6px; border-radius:50%; border:5px solid #fff; box-shadow:0 5px 0 var(--cream-shadow), 0 10px 18px #00000030; object-fit:cover; }
+  .lv-sub { font-size:13px; color:var(--ink-soft); margin-top:2px; min-height:18px; }
+  .st-block { margin-top:12px; background:#fff; border:3px solid var(--cream-edge); border-radius:20px; padding:10px; }
+  .st-block .cap { font-size:13px; font-weight:900; color:var(--ink-soft); margin-bottom:6px; }
+  .st-goals { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .st-goal { width:84px; padding:8px 4px 6px; background:linear-gradient(180deg,#fff,#fff0cf); border:3px solid var(--cream-edge); border-radius:16px; }
+  .st-goal canvas { width:46px; height:46px; display:block; margin:0 auto; }
+  .st-goal b { font:900 16px/1.2 "Trebuchet MS",sans-serif; }
+  .st-goal span { display:block; font-size:11px; color:var(--ink-soft); }
+  .st-props { display:flex; gap:10px; justify-content:center; }
+  .st-prop { position:relative; width:60px; height:60px; border-radius:50%; border:4px solid #fff; display:grid; place-items:center; font-size:22px; color:#fff; cursor:pointer; box-shadow:0 5px 0 rgba(0,0,0,.22); }
+  .st-prop.off { filter:grayscale(1); opacity:.45; }
+  .st-prop .cnt { position:absolute; right:-4px; top:-4px; min-width:22px; height:22px; padding:0 5px; border-radius:11px; background:#ff4d4d; color:#fff; font:900 12px/22px "Trebuchet MS",sans-serif; border:2px solid #fff; }
+  .sheet .row { display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap; }
+  .stars { font-size:40px; letter-spacing:6px; color:#ffb300; text-shadow:0 3px 0 #fff, 0 6px 10px #00000030; }
+  .stars.pop { animation:starsin .6s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes starsin { 0%{transform:scale(.2) rotate(-20deg);opacity:0} 100%{transform:scale(1) rotate(0);opacity:1} }
+  .confetti { position:absolute; top:-24px; width:10px; height:16px; border-radius:3px; pointer-events:none; animation:confetti-fall linear forwards; }
+  @keyframes confetti-fall { 0%{transform:translateY(0) rotate(0);opacity:1} 100%{transform:translateY(105vh) rotate(720deg);opacity:.25} }
+  .res-score { font:900 20px "Trebuchet MS",sans-serif; margin:4px 0; }
+
+  /* ---------- 音像店悬浮窗：猫薄荷糖店浅色奶油主题覆盖 ---------- */
+  .mx-root { --mx-font:"CandyFont","YouYuan","幼圆","PingFang SC","Microsoft YaHei",sans-serif; --mx-size:56px; }
+  .mx-vinyl { width:34px !important; height:34px !important; }
+  .mx-chip { border:3px solid #fff !important; background:radial-gradient(circle at 35% 30%, #e3d9ff, #a98cf0 60%, #7a5cd6) !important; box-shadow:0 4px 0 rgba(0,0,0,.22), 0 8px 14px #00000026 !important; }
+  .mx-chip::after { border-color:rgba(255,255,255,.55) !important; }
+  .mx-chip:hover { border-color:#fff !important; filter:brightness(1.06); }
+  .mx-chip.on { box-shadow:0 0 0 4px #ffd0de, 0 4px 0 rgba(0,0,0,.22) !important; }
+  .mx-pop { border:4px solid #fff !important; border-radius:22px !important; background:var(--cream) !important; color:var(--ink) !important; box-shadow:0 6px 0 var(--cream-shadow), 0 16px 30px #00000038 !important; }
+  .mx-pop::after { border:2px dashed var(--cream-edge) !important; inset:6px !important; }
+  .mx-head { border-bottom:2px dashed var(--cream-edge) !important; background:linear-gradient(90deg,#ffe9b8,transparent) !important; }
+  .mx-title { color:var(--pink-dark) !important; text-shadow:none !important; }
+  .mx-full { color:var(--ink-soft) !important; }
+  .mx-full:hover, .mx-x:hover { color:var(--pink-dark) !important; }
+  .mx-x { color:var(--ink-soft) !important; }
+  .mx-nowmeta b { color:var(--ink) !important; }
+  .mx-nowmeta small, .mx-empty { color:var(--ink-soft) !important; }
+  .mx-progress { background:#f0dcb4 !important; }
+  .mx-progress i { background:var(--pink) !important; }
+  .mx-ctl > button { border:3px solid var(--cream-edge) !important; background:#fff !important; color:var(--ink) !important; box-shadow:0 3px 0 var(--cream-shadow) !important; }
+  .mx-ctl > button:hover { border-color:var(--pink) !important; color:var(--pink-dark) !important; }
+  .mx-ctl .mx-main { background:linear-gradient(180deg,#ffc0d6,#ff7aa6 60%,#f0608f) !important; border-color:#fff !important; color:#fff !important; box-shadow:0 3px 0 var(--pink-dark) !important; }
+  .mx-ctl .mx-loop.on { color:var(--pink-dark) !important; border-color:var(--pink) !important; }
+  .mx-vol input { accent-color:var(--pink) !important; }
+  .mx-list { border-top:2px dashed var(--cream-edge) !important; scrollbar-color:#f0dcb4 transparent !important; }
+  .mx-t { border-bottom:2px dashed #f0dcb4 !important; color:var(--ink) !important; }
+  .mx-t:hover, .mx-t.on { background:#ffe9b8 !important; }
+  .mx-t.on .nm, .mx-t.on .idx { color:var(--pink-dark) !important; }
+  .mx-t .by, .mx-t .idx { color:var(--ink-soft) !important; }
+
+  @media (max-width: 900px) {
+    .wrap { grid-template-columns:minmax(0,560px); padding:10px 6px 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="rainbow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="logo" aria-hidden="true">🍬</div>
+  <div>
+    <div class="room-name">猫薄荷糖店</div>
+  </div>
+  <span class="spacer"></span>
+  <span class="chip" id="me-chip">未登入 · 点此登入</span>
+  <a class="chip" href="/">回论坛</a>
+</header>
+
+<main class="wrap">
+  <section class="main">
+    <div class="hud">
+      <div class="hud-badge">
+        <div class="t" id="hud-level">第 1 关</div>
+        <div class="v"><span id="hud-score">0</span><small>分</small></div>
+      </div>
+      <div class="hud-cap">目标</div>
+      <div class="hud-goals" id="hud-goals"></div>
+      <div class="moves" id="hud-moves-box">
+        <div><div class="n" id="hud-moves">0</div><div class="t">剩余步数</div></div>
+      </div>
+    </div>
+
+    <div class="board-card" id="board-card">
+      <canvas id="board" width="480" height="480" aria-label="猫薄荷糖店棋盘"></canvas>
+      <div class="props">
+        <button class="prop hammer" id="prop-hammer" type="button" title="锤子：敲掉一格">🔨<span class="cnt" id="prop-hammer-n">1</span></button>
+        <button class="prop shuffle" id="prop-shuffle" type="button" title="重排：洗一次牌">🔀<span class="cnt" id="prop-shuffle-n">1</span></button>
+        <button class="prop plus" id="prop-plus" type="button" title="+5 步">➕<span class="cnt" id="prop-plus-n">1</span></button>
+        <button class="prop sound" id="btn-sound" type="button" title="音效开关">🔊</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="panel">
+      <h3>关卡</h3>
+      <div class="levels" id="levels"></div>
+    </div>
+    <div class="panel">
+      <h3>玩家投稿关卡</h3>
+      <div class="custom-list" id="custom-list"><div class="empty">载入中…</div></div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn btn-pink" href="/candy-editor.html" style="text-decoration:none;font-size:14px;padding:8px 16px">✏️ 我要投稿</a>
+        <button class="btn btn-ghost" id="btn-refresh" type="button" style="font-size:14px;padding:8px 16px">刷新</button>
+      </div>
+      <p class="tip" id="save-tip"></p>
+    </div>
+    <div class="panel">
+      <h3>本关排行 TOP 10</h3>
+      <ul class="rank" id="board-list"><li><span class="n">暂无记录</span></li></ul>
+    </div>
+  </section>
+</main>
+
+<!-- 开局准备页 -->
+<div class="modal" id="start-modal">
+  <div class="sheet">
+    <img class="mascot" src="/assets/candy/mascot.png" alt="">
+    <div class="lv-title" id="st-title">第 1 关</div>
+    <div class="lv-sub" id="st-sub"></div>
+    <div class="st-block">
+      <div class="cap">本关目标</div>
+      <div class="st-goals" id="st-goals"></div>
+    </div>
+    <div class="st-block">
+      <div class="cap">选择道具（点一下带上或放下）</div>
+      <div class="st-props" id="st-props"></div>
+    </div>
+    <div class="st-block">
+      <div class="cap">本关得分排行</div>
+      <ul class="rank mini" id="st-rank"><li class="empty">载入中…</li></ul>
+    </div>
+    <div class="row">
+      <button class="btn btn-go" id="st-go" type="button">开始</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn btn-ghost" id="st-back" type="button" style="font-size:14px;padding:7px 16px">先不玩</button>
+    </div>
+  </div>
+</div>
+
+<!-- 结算页 -->
+<div class="modal" id="res-modal">
+  <div class="sheet">
+    <div class="lv-title" id="res-title">过关！</div>
+    <div class="stars" id="res-stars">★★★</div>
+    <div class="res-score" id="res-score"></div>
+    <div class="lv-sub" id="res-rank"></div>
+    <div class="st-block">
+      <div class="cap">本关得分排行</div>
+      <ul class="rank mini" id="res-board"><li class="empty">载入中…</li></ul>
+    </div>
+    <div class="row">
+      <button class="btn btn-orange" id="res-retry" type="button">再来一次</button>
+      <button class="btn btn-go" id="res-next" type="button" style="font-size:17px;padding:10px 24px">下一关</button>
+      <button class="btn btn-pink" id="res-login" type="button">登入存档</button>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/candy-common.js"></script>
+<script src="/assets/candy.js"></script>
+<script src="/assets/store-player.js?v=3"></script>
+</body>
+</html>
