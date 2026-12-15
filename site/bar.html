@@ -125,6 +125,29 @@
   #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
   /* ---------- 酒吧道具商店：沿用游戏原风格（撕纸标题 / 霓虹粉金 / 粗斜按钮 / 酒诡卡质感） ---------- */
   .barShopBtn{font:bold 13px var(--serif);color:#170513;background:#fff2df;border:none;padding:6px 14px;cursor:pointer;text-shadow:none;transform:rotate(-2deg);clip-path:polygon(0 8%,4% 2%,46% 5%,50% 0,95% 4%,100% 7%,98% 45%,100% 92%,72% 96%,68% 100%,24% 95%,0 98%,3% 50%);box-shadow:0 4px 0 #3a0a22}
+  /* 商店入口：只在出牌阶段出现，带弹入/滑出动画 */
+  .shopFloat{position:absolute;left:50%;bottom:30%;z-index:12;transform-origin:50% 100%;opacity:0;pointer-events:none;visibility:hidden;
+    transform:translateX(-50%) translateY(26px) rotate(-2deg) scale(.72);transition:opacity .22s ease,transform .3s cubic-bezier(.2,1.6,.45,1),visibility 0s linear .3s}
+  .shopFloat.show{opacity:1;pointer-events:auto;visibility:visible;transform:translateX(-50%) translateY(0) rotate(-2deg) scale(1);transition:opacity .2s ease,transform .34s cubic-bezier(.2,1.7,.45,1),visibility 0s;animation:shopWob 2.4s ease-in-out .4s infinite}
+  @keyframes shopWob{0%,100%{margin-top:0}50%{margin-top:-4px}}
+  .shopFloat:hover{filter:brightness(1.08);transform:translateX(-50%) translateY(-3px) rotate(-3deg) scale(1.06)}
+  @media(max-aspect-ratio:6/5){.shopFloat{left:38%;bottom:34%;font-size:11px;padding:5px 10px}}
+  /* 桌上道具栏（买下的道具摆在桌上，本回合生效） */
+  .tableItems{position:absolute;left:50%;top:11%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:min(70vw,560px);padding:0;pointer-events:none}
+  .tableItems:empty{display:none}
+  .tableItems .ti{position:relative;display:flex;align-items:center;gap:6px;pointer-events:auto;background:linear-gradient(180deg,#1d0a1ce6,#0c040be6);border:2px solid #e7a69b88;border-radius:10px;padding:4px 10px 4px 4px;box-shadow:0 4px 0 #0a0208,0 0 16px #ff138455;transform:rotate(-2deg)}
+  .tableItems .ti:nth-child(even){transform:rotate(2deg)}
+  .tableItems .ti img{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 2px 3px #000)}
+  .tableItems .ti .ti-name{font-size:12px;font-weight:700;color:#fff3ce;white-space:nowrap}
+  .tableItems .ti .ti-by{font-size:10px;color:#e0bdd4;white-space:nowrap}
+  .tableItems .ti.permanent{border-color:#ffd887}
+  .tableItems .ti.permanent .ti-name{color:#ffd887}
+  .tableItems .ti .ti-roach{font-size:11px;color:#ffd887;font-weight:700}
+  .tableItems .ti.pop{animation:tiPop .42s cubic-bezier(.2,1.7,.45,1)}
+  @keyframes tiPop{0%{transform:scale(.3) rotate(-14deg);opacity:0}100%{transform:scale(1) rotate(-2deg);opacity:1}}
+  /* 商店商品卡里的图片 */
+  .shopItem .si-ic{font:26px Georgia;line-height:1;display:block;height:54px;width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #000000aa)}
+  .shopItem button.si-buy{width:100%}
   .barShopBtn:hover{filter:brightness(1.08);transform:rotate(-3deg) scale(1.04)}
   #shopModal{background:radial-gradient(circle at 50% 42%,rgba(58,6,40,.55),rgba(6,2,9,.94) 70%)}
   #shopModal .shopSheet{position:relative;width:min(560px,calc(100vw - 24px));max-height:82vh;overflow:visible;padding:0;background:none;border:none;border-radius:0;box-shadow:none}
@@ -226,7 +249,7 @@
   </div>
   <div class="right">
     <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
-    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div><button class="barShopBtn" type="button" id="shopOpen" title="酒吧道具商店">道具商店</button>
+    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div>
   </div>
 </header>
 
@@ -261,8 +284,10 @@
         <div class="seat" id="seat0"></div>
       </div>
 
+      <button class="barShopBtn shopFloat" type="button" id="shopOpen" title="酒吧道具商店" aria-hidden="true">道具商店</button>
       <div class="table" id="table">
         <div class="table-label" id="tableLabel"></div>
+        <div class="tableItems" id="tableItems"></div>
         <div class="cups" id="cups"></div>
         <div class="table-actions" id="actions"></div>
         <div class="phase-tip" id="phaseTip"></div>
@@ -543,6 +568,41 @@
     img.onload=()=>{if(frame.isConnected){fitArt();frame.hidden=false;}};
     img.onerror=fallback;img.src=p.portrait;
   }
+  /* 商店入口：只在出牌阶段对桌上玩家出现/消失（带弹入、滑出动画） */
+  var shopShown = false;
+  function renderShopEntry(v) {
+    var show = !!(v.shopOpen && v.mySeat >= 0);
+    var b = $('shopOpen');
+    if (show === shopShown) return;
+    shopShown = show;
+    if (show) b.classList.add('show'); else b.classList.remove('show');
+    if (!show && !$('shopModal').hidden) $('shopModal').hidden = true;   /* 离开出牌阶段就收起商店 */
+  }
+  /* 桌上道具栏：谁买的、名字、蟑螂数量；自己买的可点击（使用） */
+  var lastItemSig = '';
+  function renderTableItems(v) {
+    var box = $('tableItems');
+    var items = v.tableItems || [];
+    var sig = JSON.stringify([items, (v.effects || {}).roach || 0]);
+    if (sig === lastItemSig) return;
+    lastItemSig = sig;
+    box.textContent = '';
+    items.forEach(function (it) {
+      var row = el('div', 'ti' + (it.permanent ? ' permanent' : ''));
+      if (it.img) { var im = document.createElement('img'); im.src = it.img; im.alt = it.name || ''; im.onerror = function(){ im.style.display='none'; }; row.appendChild(im); }
+      var info = el('div', ''); info.style.cssText = 'display:flex;flex-direction:column;line-height:1.2';
+      var nm = el('div', 'ti-name', it.name || it.id);
+      info.appendChild(nm);
+      info.appendChild(el('div', 'ti-by', (it.byName || '') + (it.mine ? '（我）' : '')));
+      row.appendChild(info);
+      if (it.id === 'roach') row.appendChild(el('div', 'ti-roach', '× ' + ((v.effects || {}).roach || 1)));
+      if (it.mine && v.phase === 'cards' && it.id !== 'roach') row.title = '点击使用';
+      row.title = it.desc || '';
+      box.appendChild(row);
+    });
+    box.classList.remove('pop');
+  }
+
   function render(v) {
     renderOpponent(v);
     view = v;
@@ -557,6 +617,8 @@
       : '旁听';
     renderSeat(0, v); renderSeat(1, v);
     renderScore(0, v); renderScore(1, v);
+    renderShopEntry(v);
+    renderTableItems(v);
 
     // 观众
     var sp = $('spectators'); sp.textContent = '';
@@ -764,46 +826,59 @@
   };
   $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
 
-  /* ---------- 酒吧道具商店（占位，后续特色玩法在这里扩） ---------- */
+  /* ---------- 酒吧道具商店：只在出牌阶段可买，买下立刻摆上桌并当轮生效 ---------- */
   var shopData = null;
   function renderShop(d) {
     d = d || shopData || {};
     shopData = d;
-    $('shopCoins').textContent = (d.coins != null ? d.coins : (view && view.shop ? view.shop.coins : 0));
+    var coins = d.coins != null ? d.coins : (view && view.shop ? view.shop.coins : 0);
+    $('shopCoins').textContent = coins;
     var list = $('shopList'); list.textContent = '';
     var items = d.items || [];
     if (!items.length) {
       var emp = el('div', 'shopEmpty');
       emp.appendChild(el('div', 'si-ic', '✦'));
-      emp.appendChild(el('div', '', ''));
-      emp.lastChild.innerHTML = '<b>今夜货架空空</b><span class="e1">特色玩法道具正在筹备中</span><span class="e2">先打几局攒些金币吧~</span>';
-      emp.lastChild.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+      var txt = el('div', ''); txt.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+      txt.innerHTML = '<b>今夜货架空空</b><span class="e1">特色玩法道具正在筹备中</span><span class="e2">先打几局攒些金币吧~</span>';
+      emp.appendChild(txt);
       list.appendChild(emp);
       return;
     }
-    var ICONS = { peek: '👁', smash: '💥', lower: '🍵', angel: '✦', doublecup: '🍻', charm: '💕', doubleval: '🔥' };
-    var INKS = { peek: '#643ba4', smash: '#b12233', lower: '#087777', angel: '#9762ae', doublecup: '#ba571a', charm: '#e71266', doubleval: '#c02511' };
+    var INKS = { candy: '#2f7fd4', chicken: '#c9803a', ice: '#3f86c9', roach: '#7a5238', sausage: '#b85a5a', ss: '#4f6a8f', milk: '#8fb9d8' };
     items.forEach(function (it) {
       var card = el('div', 'shopItem');
       card.style.setProperty('--ink', it.ink || INKS[it.id] || '#ff408b');
-      card.appendChild(el('div', 'si-ic', it.ic || ICONS[it.id] || '✦'));
+      if (it.img) {
+        var im = document.createElement('img'); im.className = 'si-ic'; im.src = it.img; im.alt = it.name || '道具';
+        im.onerror = function () { im.style.display = 'none'; };
+        card.appendChild(im);
+      } else {
+        card.appendChild(el('div', 'si-ic', '✦'));
+      }
       card.appendChild(el('div', 'si-name', it.name || '道具'));
       card.appendChild(el('div', 'si-desc', it.desc || ''));
-      card.appendChild(btn('购 买 ¥' + it.price, 'gold si-buy', function () {
-        fetch('/api/bar/shop/buy', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) })
-          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '购买失败'); return j; }); })
-          .then(function (j) { renderShop(j); })
-          .catch(function (e) { var n = $('shopNote'); n.textContent = e.message || '购买失败'; });
-      }));
+      var afford = coins >= it.price;
+      var b = btn('购 买 ¥' + it.price, 'gold si-buy', function () {
+        act({ type: 'buyItem', item: it.id }).then(function (v) {
+          if (!v) return;
+          $('shopNote').textContent = '已摆上桌：' + (it.name || '');
+          renderShop(v.shop || {});
+        });
+      });
+      if (!afford) { b.disabled = true; b.style.opacity = '.45'; b.style.filter = 'grayscale(.6)'; }
+      card.appendChild(b);
       list.appendChild(card);
     });
   }
   $('shopOpen').onclick = function () {
+    if (!view || view.phase !== 'cards') return;
     $('shopNote').textContent = '';
+    renderShop((view && view.shop) || {});   /* 先用服务端下发的商店数据（含本人金币） */
+    $('shopModal').hidden = false;
     fetch('/api/bar/shop', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { renderShop(d || (view && view.shop) || {}); $('shopModal').hidden = false; })
-      .catch(function () { renderShop((view && view.shop) || {}); $('shopModal').hidden = false; });
+      .then(function (d) { if (d) renderShop(d); })
+      .catch(function () {});
   };
   $('shopClose').onclick = function () { $('shopModal').hidden = true; };
   $('shopModal').addEventListener('click', function (e) { if (e.target === $('shopModal')) $('shopModal').hidden = true; });
