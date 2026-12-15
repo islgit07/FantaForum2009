@@ -259,8 +259,8 @@
   </button>
   <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，给酒客助兴~">
   <button class="btn" type="button" id="danmuSend">发送</button>
-  <input class="field chatField" type="text" id="chatText" maxlength="80" placeholder="对对面说点什么…">
-  <button class="btn chatSend" type="button" id="chatSend">对话</button>
+  <input class="field chatField" type="text" id="chatText" maxlength="80" placeholder="对对面说点什么…" style="display:none">
+  <button class="btn chatSend" type="button" id="chatSend" style="display:none">对话</button>
 </div>
 
 <div id="danmuLayer" aria-hidden="true"></div><div id="chatSent" class="chatSent">消息已发送</div>
@@ -506,6 +506,8 @@
     document.querySelectorAll('.seat-row').forEach(function(row,i){row.style.order=i;});
     if (v.phase !== 'cards') clearPending();
     var ba=v.bar||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
+    var seatedNow = v.phase !== 'waiting' && v.phase !== 'over' && v.mySeat >= 0 && !!(v.seats && v.seats[v.mySeat]);
+    ['chatText','chatSend'].forEach(function(id){var n=$(id);if(n)n.style.display=seatedNow?'':'none';});
     $('roleText').textContent = v.mySeat >= 0
       ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
       : '旁听';
