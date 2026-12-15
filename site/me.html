@@ -150,7 +150,7 @@ function openEdit(me) {
     '<div style="margin-top:14px"><button class="btn primary" type="button" id="em-save">保存修改</button></div>' +
     '<p class="status" id="em-status" role="status"></p>', true);
   const g = id => back.querySelector('#' + id).value;
-  const status = () => back.querySelector('#em-status');
+  const status = back.querySelector('#em-status');   /* 直接取元素：下面都用 status.textContent 写提示 */
   const staged = { avatar: null, card: null, portrait: null };
 
   function bindUpload(slot, boxId, fileId, imgId, maxEdge) {
