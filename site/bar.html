@@ -389,15 +389,25 @@
     img.className = 'avatar'; img.src = m.avatar || '/assets/banned.svg'; img.alt = ''; img.loading = 'lazy';
     return img;
   }
+  /* 操作请求：成功就立刻用返回的完整视图重绘（不等 SSE 推送）；同一时间只允许一个请求在飞，防连点重复提交 */
+  var actInFlight = false;
+  function ensureActReady() {
+    if (!actInFlight) { actInFlight = true; return true; }
+    return false;
+  }
   function act(payload) {
+    if (!ensureActReady()) return Promise.resolve(null);
     return fetch('/api/bar/act', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (out) {
+        actInFlight = false;
         if (!out.ok) { showError(out.j.error || '操作失败'); return null; }
-        showError(''); return out.j;
-      }).catch(function () { showError('网络错误，请重试。'); return null; });
+        showError('');
+        if (out.j) render(out.j);
+        return out.j;
+      }).catch(function () { actInFlight = false; showError('网络错误，请重试。'); return null; });
   }
   function refresh() {
     return fetch('/api/bar/state', { credentials: 'same-origin' })
@@ -647,7 +657,9 @@
     box.classList.remove('pop');
   }
 
+  var lastSeq = -1;
   function render(v) {
+    if (v && typeof v.seq === 'number') lastSeq = Math.max(lastSeq, v.seq);
     renderOpponent(v);
     view = v;
     var spectatorView = v.mySeat < 0 && v.watchSeat != null;
@@ -947,7 +959,13 @@
 
   /* ---------- SSE ---------- */
   var es = new EventSource('/api/events?bar=1');
-  es.addEventListener('bar', function (e) { try { render(JSON.parse(e.data)); } catch (_) {} });
+  function renderIfNewer(v) {
+    if (!v || typeof v.seq !== 'number') { if (v) render(v); return; }
+    if (v.seq <= lastSeq) return;         /* 迟到/重复的旧事件，丢弃（自己 act 已渲染过同一 seq） */
+    lastSeq = v.seq;
+    render(v);
+  }
+  es.addEventListener('bar', function (e) { try { renderIfNewer(JSON.parse(e.data)); } catch (_) {} });
   es.addEventListener('bar_danmu', function (e) {
     try {
       var d = JSON.parse(e.data);
@@ -960,7 +978,7 @@
   /* 自愈同步：SSE 正常时纯推送；断线/手机后台会漏事件，故 error 时降级轮询兜底、
      open（含重连成功）与切回前台时各补拉一次，避免必须手动刷新才看到对方操作。 */
   var syncPoll = null;
-  function startSyncPoll() { if (!syncPoll) syncPoll = setInterval(function () { if (!document.hidden) refresh(); }, 4000); }
+  function startSyncPoll() { if (!syncPoll) syncPoll = setInterval(function () { if (!document.hidden) refresh(); }, 1500); }
   function stopSyncPoll() { if (syncPoll) { clearInterval(syncPoll); syncPoll = null; } }
   es.addEventListener('open', function () { stopSyncPoll(); refresh(); });
   es.addEventListener('error', startSyncPoll);
