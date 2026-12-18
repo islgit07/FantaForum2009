@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>关卡投稿 · 猫薄荷糖店</title>
+<link rel="icon" type="image/webp" href="/assets/openeye.webp">
+<link rel="preload" href="/assets/fonts/ShangShouRuanTangTi.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  :root { --ink:#5a3b1e; --ink-soft:#a07b52; --cream:#fff7e6; --cream-edge:#f2d49b; --cream-shadow:#e4bf7c; --green:#5fd35f; --green-dark:#2f9a35; --orange:#ffab3d; --orange-dark:#d97a12; --pink:#ff7aa6; --pink-dark:#d94a7c; }
+  @font-face { font-family:"CandyFont"; src:url("/assets/fonts/ShangShouRuanTangTi.ttf") format("truetype"); font-display:swap; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body {
+    color:var(--ink); font:16px/1.5 "CandyFont","YouYuan","幼圆","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(140px 46px at 14% 12%, #fff 62%, transparent 64%),
+      radial-gradient(170px 54px at 84% 20%, #fff 62%, transparent 64%),
+      linear-gradient(180deg, #6fc8ff 0%, #a9e0ff 40%, #dff3ff 64%, #ffe6f0 84%, #c9f2b4 100%);
+    background-attachment:fixed;
+    padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  a { color:inherit; }
+  .topbar { position:sticky; top:8px; z-index:30; display:flex; align-items:center; gap:10px; margin:8px auto 0; width:min(1000px, calc(100% - 16px)); padding:7px 12px; border-radius:999px; background:#ffffffee; border:3px solid #fff; box-shadow:0 4px 0 var(--cream-shadow), 0 10px 20px #00000022; }
+  .logo { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:18px; background:radial-gradient(circle at 35% 30%, #fff, #ffd24a 55%, #ff9d2e); }
+  .room-name { font-weight:900; font-size:17px; }
+  .topbar .spacer { flex:1; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:#fff3d6; border:2px solid var(--cream-edge); font-size:13px; white-space:nowrap; text-decoration:none; cursor:pointer; }
+  .chip:hover { background:#ffe9b8; }
+
+  .wrap { display:grid; grid-template-columns:minmax(0,560px) 320px; gap:16px; justify-content:center; align-items:start; padding:14px 8px 8px; max-width:920px; margin:0 auto; }
+  .panel { background:var(--cream); border:4px solid #fff; border-radius:22px; padding:12px 14px; box-shadow:0 6px 0 var(--cream-shadow), 0 14px 26px #00000026; }
+  .panel h3 { margin:0 0 8px; font-size:15px; font-weight:900; display:flex; align-items:center; gap:6px; }
+  .panel h3::before { content:""; width:10px; height:10px; border-radius:50%; background:var(--pink); box-shadow:0 0 0 3px #ffd0de; }
+  .main { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+
+  .board-card { background:linear-gradient(180deg,#fff3d6,#ffe7b4); border:5px solid #fff; border-radius:26px; padding:10px; box-shadow:0 8px 0 var(--cream-shadow), 0 18px 30px #00000030; }
+  canvas { display:block; border-radius:16px; touch-action:none; cursor:crosshair; margin:0 auto; }
+
+  .tools { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  .tool { font:inherit; font-size:12px; color:var(--ink); background:linear-gradient(180deg,#fff,#fff0cf); border:3px solid #fff; border-radius:14px; padding:5px 2px 4px; cursor:pointer; box-shadow:0 3px 0 var(--cream-shadow); text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:2px; min-height:68px; }
+  .tool canvas { width:34px; height:34px; border-radius:0; cursor:pointer; margin:0 auto; display:block; }
+  .tool.on { background:linear-gradient(180deg,#d9ffe0,#9df0a8); box-shadow:0 3px 0 #58b866; outline:2px solid #58b866; }
+  .tool:disabled { filter:grayscale(1); opacity:.4; cursor:default; }
+
+  .field { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+  .field label { flex:0 0 76px; font-weight:900; }
+  .field input, .field select { flex:1; min-width:0; font:inherit; font-size:14px; color:var(--ink); background:#fff; border:2px solid var(--cream-edge); border-radius:12px; padding:6px 10px; outline:none; }
+  .field input:focus { border-color:var(--pink); }
+  .seg { display:flex; gap:8px; flex-wrap:wrap; }
+  .seg button { font:inherit; font-size:13px; color:var(--ink); background:#fff; border:2px solid var(--cream-edge); border-radius:999px; padding:5px 14px; min-width:40px; cursor:pointer; }
+  .seg button.on { background:linear-gradient(180deg,#d9ffe0,#9df0a8); border-color:#58b866; font-weight:900; }
+
+  .targets { display:flex; flex-direction:column; gap:6px; }
+  .tg { display:flex; align-items:center; gap:8px; background:#fff; border:2px solid var(--cream-edge); border-radius:14px; padding:4px 8px; }
+  .tg canvas { width:30px; height:30px; cursor:default; border-radius:0; }
+  .tg .nm { flex:1; font-size:13px; font-weight:900; }
+  .tg input { width:64px; font:inherit; font-size:14px; border:2px solid var(--cream-edge); border-radius:10px; padding:3px 6px; text-align:center; }
+  .tg button { font:inherit; border:0; background:#ffd0de; color:var(--pink-dark); border-radius:999px; width:26px; height:26px; cursor:pointer; font-weight:900; }
+  .tg-add { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .tg-add button { font:inherit; font-size:12px; background:#fff; border:2px dashed var(--cream-edge); border-radius:999px; padding:3px 10px; cursor:pointer; }
+  .tg-add button:hover:not(:disabled) { background:#fff0cf; border-style:solid; border-color:var(--pink); }
+  .tg-add button:disabled { opacity:.4; cursor:default; }
+
+  .btn { font:inherit; font-weight:900; color:#fff; border:0; border-radius:999px; padding:10px 20px; cursor:pointer; text-decoration:none; display:inline-block; }
+  .btn-go { font-size:17px; background:linear-gradient(180deg,#9af59a,#4cc94f 60%,#3bb543); box-shadow:0 5px 0 var(--green-dark); }
+  .btn-orange { background:linear-gradient(180deg,#ffd08a,#ff9d2e 60%,#f08a1c); box-shadow:0 5px 0 var(--orange-dark); }
+  .btn-pink { background:linear-gradient(180deg,#ffc0d6,#ff7aa6 60%,#f0608f); box-shadow:0 5px 0 var(--pink-dark); }
+  .btn-ghost { color:var(--ink); background:#fff; border:3px solid var(--cream-edge); box-shadow:0 4px 0 var(--cream-shadow); }
+  .btn:active { transform:translateY(3px); }
+  .btn:disabled { filter:grayscale(.8); opacity:.6; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .msg { margin-top:8px; font-size:13px; min-height:20px; }
+  .msg.err { color:#d9342b; font-weight:900; }
+  .msg.ok { color:var(--green-dark); font-weight:900; }
+  .tip { font-size:12px; color:var(--ink-soft); margin:8px 0 0; }
+  .stat { font-size:13px; color:var(--ink-soft); margin-top:6px; }
+
+  @media (max-width: 900px) {
+    .wrap { grid-template-columns:minmax(0,560px); padding:10px 6px 6px; }
+    .tools { grid-template-columns:repeat(4,1fr); }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo" aria-hidden="true">✏️</div>
+  <div><div class="room-name">关卡投稿</div></div>
+  <span class="spacer"></span>
+  <span class="chip" id="me-chip">未登入 · 点此登入</span>
+  <a class="chip" href="/candy.html">去玩</a>
+  <a class="chip" href="/">回论坛</a>
+</header>
+
+<main class="wrap">
+  <section class="main">
+    <div class="panel">
+      <h3>画板</h3>
+      <div class="board-card">
+        <canvas id="grid" width="480" height="480" aria-label="关卡画板"></canvas>
+      </div>
+      <div class="stat" id="stat"></div>
+    </div>
+    <div class="panel">
+      <h3>画笔</h3>
+      <div class="tools" id="tools"></div>
+      <div class="row">
+        <button class="btn btn-ghost" id="btn-clear" type="button">清空</button>
+        <button class="btn btn-ghost" id="btn-random" type="button">随机摆一层</button>
+      </div>
+      <p class="tip">先选画笔，再在画板上点或拖。冰块 / 锁链盖在糖果上；木箱占一整格；橡皮擦把格子恢复成随机糖果。</p>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="panel">
+      <h3>基本设置</h3>
+      <div class="field"><label for="f-name">关卡名</label><input id="f-name" type="text" maxlength="20" placeholder="留空就自动叫「第 N 关」"></div>
+      <div class="field"><label>棋盘</label>
+        <div class="seg" id="seg-cols"></div>
+      </div>
+      <div class="field"><label>行数</label>
+        <div class="seg" id="seg-rows"></div>
+      </div>
+      <div class="field"><label>糖果种类</label>
+        <div class="seg" id="seg-colors"></div>
+      </div>
+      <div class="field"><label for="f-moves">步数</label><input id="f-moves" type="number" min="5" max="60" value="20"></div>
+      <div class="field"><label for="f-goal">目标分数</label><input id="f-goal" type="number" min="0" max="200000" value="0" placeholder="0 = 不设"></div>
+    </div>
+
+    <div class="panel">
+      <h3>消除目标（最多 4 个）</h3>
+      <div class="targets" id="targets"></div>
+      <div class="tg-add" id="tg-add"></div>
+      <p class="tip">「消除数量」和「目标分数」至少要有一个。</p>
+    </div>
+
+    <div class="panel">
+      <h3>发布</h3>
+      <div class="row">
+        <button class="btn btn-orange" id="btn-test" type="button">试玩</button>
+        <button class="btn btn-go" id="btn-submit" type="button">投稿上架</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <p class="tip" id="who"></p>
+      <p class="tip">投稿通过就是服务器的正式关卡，会立刻出现在关卡表里（编号接着内置关卡往后排），所有人可玩、成绩照常排行。关卡名留空会自动叫「最新的下一关」。请不要投稿明显无法通关或恶意的关卡。</p>
+    </div>
+  </section>
+</main>
+
+<script src="/assets/candy-common.js"></script>
+<script src="/assets/candy-editor.js"></script>
+</body>
+</html>

@@ -13,8 +13,8 @@
 <div class="auth-win" id="gate" hidden>
   <h1>登入</h1>
   <p class="kicker cool">LOGIN / CHARACTER + PLAYER</p>
-  <label class="lab">角色名（设卡上的角色名字，也可填网名）<input class="field" id="login-nick" maxlength="24"></label>
-  <label class="lab">玩家名（CN / 车主）<input class="field" id="login-player" maxlength="24"></label>
+  <label class="lab">角色名/网名<input class="field" id="login-nick" maxlength="24"></label>
+  <label class="lab">玩家名<input class="field" id="login-player" maxlength="24"></label>
   <div class="actions">
     <button class="btn primary" type="button" id="login-go">登入</button>
   </div>
@@ -72,7 +72,7 @@ function renderSheet(me) {
       '<div class="ps-top"><span>个人主页 / PROFILE</span><span class="ps-tag">' + FACTION_TEXT(faction, me) + '</span></div>' +
       '<div class="ps-body">' +
         '<div class="ps-identity">' +
-          '<img class="ps-avatar" src="' + FF.esc(me.avatar || '') + '" alt="头像">' +
+          '<img class="ps-avatar" src="' + FF.esc(me.avatar || '') + '" alt="头像" data-shade-user="' + FF.esc(me.id) + '">' +
           '<div><h1>' + FF.esc(me.nickname) + '</h1>' +
           '<div class="kicker cool">PLAYER / ' + FF.esc(me.playerName || '（匿名）') + '</div>' +
           '<p class="ps-status">' + FF.statusText(me) + '</p></div>' +
@@ -95,8 +95,8 @@ function renderSheet(me) {
 }
 
 async function readImage(file, maxEdge) {
-  if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024)
-    throw new Error('请选择 20 MB 以内的 PNG、JPG 或 WebP 图片。');
+  if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 64 * 1024 * 1024)
+    throw new Error('请选择 64 MB 以内的 PNG、JPG 或 WebP 图片。');
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url; await img.decode();
@@ -110,7 +110,8 @@ async function readImage(file, maxEdge) {
       const webp = canvas.toDataURL('image/webp', maxEdge >= 2000 ? 0.9 : 0.88);
       if (webp.slice(0, 14) === 'data:image/webp') return webp;
     } catch (e) {}
-    return canvas.toDataURL('image/png');
+    /* 兜底编码：照片用 JPEG，避免 PNG 让体积翻好几倍 */
+    return canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -129,6 +130,10 @@ function openEdit(me) {
         '<button type="button" class="pf-upload-box card" id="up-card-box"><img id="up-card-img" src="' + FF.esc(me.card || '') + '"' + (me.card ? '' : ' hidden') + ' alt="设卡预览"><span>点击上传人设卡</span></button>' +
         '<input type="file" id="up-card-file" accept="image/png,image/jpeg,image/webp" hidden>' +
         '<div class="pf-upload-tip">可在制卡工具导出 PNG 后上传</div></div>' +
+      '<div class="pf-upload-item"><div class="pf-upload-label">个人形象</div>' +
+        '<button type="button" class="pf-upload-box card" id="up-portrait-box"><img id="up-portrait-img" src="' + FF.esc(me.portrait || '') + '"' + (me.portrait ? '' : ' hidden') + ' alt="形象预览"><span>点击上传个人形象</span></button>' +
+        '<input type="file" id="up-portrait-file" accept="image/png,image/jpeg,image/webp" hidden>' +
+        '<div class="pf-upload-tip">建议透明底 PNG（立绘）</div></div>' +
     '</div>' +
     '<div class="pf-edit-grid">' +
       '<label class="lab">公开性别<input class="field" id="em-gender" maxlength="12" value="' + FF.esc(p.gender || '') + '"></label>' +
@@ -145,8 +150,8 @@ function openEdit(me) {
     '<div style="margin-top:14px"><button class="btn primary" type="button" id="em-save">保存修改</button></div>' +
     '<p class="status" id="em-status" role="status"></p>', true);
   const g = id => back.querySelector('#' + id).value;
-  const status = () => back.querySelector('#em-status');
-  const staged = { avatar: null, card: null };
+  const status = back.querySelector('#em-status');   /* 直接取元素：下面都用 status.textContent 写提示 */
+  const staged = { avatar: null, card: null, portrait: null };
 
   function bindUpload(slot, boxId, fileId, imgId, maxEdge) {
     const box = back.querySelector('#' + boxId), file = back.querySelector('#' + fileId);
@@ -154,7 +159,7 @@ function openEdit(me) {
     box.onclick = () => file.click();
     file.onchange = async () => {
       if (!file.files[0]) return;
-      status.textContent = '正在读取' + (slot === 'avatar' ? '头像' : '人设卡') + '…';
+      status.textContent = '正在读取' + ({ avatar: '头像', card: '人设卡', portrait: '个人形象' }[slot] || '图片') + '…';
       try {
         const dataUrl = await readImage(file.files[0], maxEdge);
         staged[slot] = dataUrl;
@@ -166,6 +171,16 @@ function openEdit(me) {
   }
   bindUpload('avatar', 'up-avatar-box', 'up-avatar-file', 'up-avatar-img', 1024);
   bindUpload('card', 'up-card-box', 'up-card-file', 'up-card-img', 4800);
+  bindUpload('portrait', 'up-portrait-box', 'up-portrait-file', 'up-portrait-img', 4800);
+
+  /* 从首页「去上传」进入（me.html?edit=1&focus=portrait）：自动定位到个人形象格 */
+  if (new URLSearchParams(location.search).get('focus') === 'portrait') {
+    const pbox = back.querySelector('#up-portrait-box');
+    if (pbox) {
+      setTimeout(function () { try { pbox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { } }, 120);
+      status.textContent = '点击「个人形象」方框选择要上传的立绘（建议透明底 PNG）。';
+    }
+  }
 
   back.querySelector('#em-save').onclick = async () => {
     const btn = back.querySelector('#em-save');
@@ -177,13 +192,13 @@ function openEdit(me) {
         public: { gender: g('em-gender'), age: g('em-age'), signature: g('em-signature'), intro: g('em-intro') },
         archive: { realName: g('em-realName'), realGender: g('em-realGender'), realAge: g('em-realAge'), species: g('em-species'), height: g('em-height'), history: g('em-history') }
       } });
-      for (const slot of ['avatar', 'card']) {
+      for (const slot of ['avatar', 'card', 'portrait']) {
         if (staged[slot]) res = await FF.api('/api/me/image', { body: { slot, dataUrl: staged[slot] } });
       }
       const fresh = await FF.api('/api/me');
       renderSheet(fresh);
       me = fresh;
-      staged.avatar = staged.card = null;
+      staged.avatar = staged.card = staged.portrait = null;
       status.textContent = '已保存。';
     } catch (err) { status.textContent = err.message; }
     finally { btn.disabled = false; }
@@ -194,6 +209,12 @@ function openEdit(me) {
   await FF.renderHeader();
   const s = await FF.session();
   if (!s.user) { $('gate').hidden = false; return; }
+  /* 「我的主页」= 自己的个人空间（含成长记录、访客留言）；账号编辑走 me.html?edit=1
+     审核中的账号仍留在本页看审核状态 */
+  if (new URLSearchParams(location.search).get('edit') !== '1' && s.user.status === 'approved') {
+    location.replace('profile.html?id=' + encodeURIComponent(s.user.id));
+    return;
+  }
   $('zone').hidden = false;
   const me = await FF.api('/api/me');
   renderSheet(me);

@@ -1,0 +1,927 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>闻山大学</title><style>
+
+*{box-sizing:border-box}body{margin:0;color:#262423;font:16px/1.7 "Microsoft YaHei",sans-serif;--red:#900f19;--serif:"Songti SC",SimSun,serif}button,a,input{font:inherit;color:inherit;text-decoration:none}button{padding:0;border:0;background:none;cursor:pointer}a:hover,button:hover{color:var(--red)}[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--serif)}.wrap{width:min(88%,1300px);margin:auto}.line,.tools,.brand,nav,.row,.heading,.controls,.nums,.arrows{display:flex;align-items:center}.line,.row,.heading{justify-content:space-between}header{position:absolute;inset:0 0 auto;z-index:10;color:white;background:linear-gradient(#15090991,transparent);padding-bottom:38px}.utility{background:linear-gradient(100deg,#780610,#990f1b 70%,#7b0b13);font-size:14px}.line,.row{width:92%;margin:auto}.line{height:40px}.tools{gap:22px}.tools a+a{position:relative}.tools a+a:before{content:"";height:11px;width:1px;background:#ffffff55;position:absolute;left:-11px;top:7px}.row{height:108px}.brand{gap:12px;flex-shrink:0}.seal{width:72px;height:72px}.word{display:flex;width:162px;height:47px;align-items:center;overflow:hidden}.word i{display:block;width:50%;height:100%;background:url(assets/wwsu-ink-c3fba81208d5.png) 3.5% 52%/365% auto no-repeat}.word i+i{background-position:96% 52%}.brand small{display:block;text-align-last:justify;font:12px Georgia;letter-spacing:.75px;margin-top:4px}nav{gap:clamp(15px,2.15vw,44px);font:600 clamp(16px,1.26vw,23px) var(--serif);text-shadow:0 1px 5px #211}.navgroup{position:relative;padding:28px 0}.dropdown{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:225px;background:#fffffff7;padding:12px 0;color:#35302d;font:16px/1.5 'Microsoft YaHei',sans-serif;text-shadow:none;display:none;border-top:3px solid var(--red);box-shadow:0 8px 18px #25121119}.dropdown a{display:block;padding:10px 20px}.dropdown a:hover{background:#f7efeb;color:var(--red)}.navgroup:hover .dropdown,.navgroup:focus-within .dropdown{display:block}.actions{display:flex;gap:18px;align-items:center}.actions svg{display:block;width:24px}#menu{display:none}header a:hover,footer a:hover,.hero a:hover,.hero button:hover{color:#ffe4b2}
+
+.hero{height:clamp(550px,76vh,930px);position:relative;overflow:hidden;background:#392b25;color:white}.scene,.hero:after{position:absolute;inset:0}.scene,.photo{overflow:hidden;position:relative;display:block}.scene{position:absolute;opacity:0;transition:opacity .85s}.scene.on{opacity:1}.art{position:absolute;inset:0;display:block;background:center/cover no-repeat url(assets/wwsu-lake-5a913d4d62f1.webp);transition:transform .6s}.gridpic{position:absolute;left:50%;top:50%;width:max(100%,150cqh);height:auto;aspect-ratio:1.5;transform:translate(-50%,-50%);background-image:url(assets/wwsu-scenes-real-20261219.webp);background-size:201% 201%}.photo,.scene{container-type:size}.p1{background-position:0 0}.p2{background-position:100% 0}.p3{background-position:0 100%}.p4{background-position:100% 100%}.hero:after{content:'';background:linear-gradient(#0f080933,transparent 37%,transparent 63%,#1909059c);pointer-events:none}
+
+.controls{position:absolute;bottom:6%;left:5%;right:5%;z-index:2;justify-content:space-between}.caption{font:normal clamp(22px,1.85vw,36px)/1.5 var(--serif);letter-spacing:4px;text-shadow:0 2px 8px #0009}.caption small{display:block;font:14px Georgia;letter-spacing:3px;margin-bottom:10px}.arrows{gap:20px}.nums{gap:12px;font:17px Georgia}.nums button{width:32px;height:42px;opacity:.78;border-bottom:2px solid transparent}.nums .on{border-color:white;opacity:1;font-size:24px}.switch{font:36px Georgia;width:32px}.pause{font-size:16px;letter-spacing:2px}.down{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;border:1px solid #fff9;border-bottom:0;border-radius:44px 44px 0 0;width:72px;height:36px;text-align:center}.down:after{content:'';display:inline-block;width:11px;height:11px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+.block{padding:60px 0}.heading{margin-bottom:30px}.heading h2{font:normal clamp(28px,2.4vw,42px) var(--serif);letter-spacing:3px}.heading h2:before{content:'';display:inline-block;width:4px;background:var(--red);height:.87em;margin-right:16px;vertical-align:-.03em}.more{color:#655b54;font-size:15px}.more:before{display:inline-block;content:'＋';color:var(--red);border:1px solid #be9a95;border-radius:50%;width:22px;height:22px;text-align:center;font:17px/20px serif;margin-right:9px}
+
+.news,.two,.feature{display:grid;grid-template-columns:1.05fr 1fr;gap:4.5%}.lead .photo{aspect-ratio:1.85}.lead strong{display:block;background:var(--red);padding:20px 25px;color:white;font:normal 21px/1.6 var(--serif)}.newslist a,.listing a{display:flex;align-items:baseline;gap:24px;border-bottom:1px solid #e4dfda;padding:16px 0;font:18px/1.65 var(--serif)}.newslist a:first-child{padding-top:0}time{color:var(--red);font:16px Georgia;white-space:nowrap}.tint{background:#f6f4f0}.two{grid-template-columns:1fr 1fr;gap:7%}.two .listing a{font-size:17px}.event{display:flex;gap:24px;align-items:center;margin:16px 0}.event time{width:64px;text-align:center;border-right:1px solid #cebeb2;padding-right:18px;font-size:14px}.event b{display:block;font:32px Georgia}.event small{display:block;color:#796e67;font:14px/1.8 sans-serif}.feature{background:#76111a;color:#fff;gap:0;grid-template-columns:56% 44%}.feature .photo{min-height:335px}.feature div{padding:10%}.feature h2{font-size:30px;font-weight:400;margin:14px 0}.feature p{font:17px/2 var(--serif)}.feature:hover{color:#ffe7c1}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:32px}.tiles .photo{aspect-ratio:1.65}.tiles h3{margin-top:14px;font:normal 21px var(--serif)}
+
+footer{background:#770d17;color:white;padding:42px 0 26px}.footlinks{display:flex;gap:15px 32px;flex-wrap:wrap}.fine{border-top:1px solid #fff4;margin-top:28px;padding-top:18px;font-size:14px;color:#fffd}.mast{height:300px;position:relative;background:linear-gradient(#14080899,#1a0a0944,#2308049c),url(assets/wwsu-lake-5a913d4d62f1.webp) center 46%/cover;color:white;display:flex;align-items:flex-end}.mast h1{font:normal 38px var(--serif);letter-spacing:5px;margin-bottom:30px}.crumb{display:flex;gap:16px;align-items:center;padding:20px 0;border-bottom:1px solid #ddd;color:#776e69;font-size:15px}.crumb button{margin-left:auto}.inside{display:grid;grid-template-columns:24% minmax(0,1fr);gap:6%;padding:44px 0 96px}aside>a{display:block;padding:15px 18px;border-bottom:1px solid #ddd;font-size:16px}aside .current,aside>a:first-child{background:#f7f1ed;color:var(--red)}aside>a:first-child{background:var(--red);color:white;font:22px var(--serif)}article h2{font:600 clamp(23px,2.2vw,38px)/1.55 var(--serif);text-align:center}.meta{color:#786c63;text-align:center;border-bottom:1px solid #ddd;padding:14px 0 20px;margin-bottom:26px;font-size:14px}article p{font:18px/2.1 var(--serif);margin:18px 0;text-indent:2em}article .photo{aspect-ratio:2.2;margin:auto;max-width:780px}article h3{color:var(--red);border-top:1px solid #ddd;padding-top:20px;margin-top:36px}input{width:100%;padding:10px 16px;border:1px solid #b7aaa4;outline-color:var(--red)}.search{margin:24px 0}
+
+@media(max-width:1100px){nav{display:none}#menu{display:block}nav.open{display:grid;grid-template-columns:repeat(2,1fr);position:absolute;left:0;top:100%;background:#780c16;width:100%;gap:0;padding:12px 5%;max-height:70vh;overflow:auto}.navgroup{padding:11px}.dropdown,.navgroup:hover .dropdown,.navgroup:focus-within .dropdown{display:none}header{padding:0}.tools{gap:13px}.tools a+a:before{display:none}.row{height:90px}.hero{height:62vh}.newslist a{font-size:16px;padding:12px 0}.footlinks{max-width:55%}.feature .photo{min-height:270px}}
+
+@media(max-width:760px){.wrap{width:90%}.utility .tools:last-child{display:none}.line{height:32px}.tools{width:100%;justify-content:space-between;font-size:13px;gap:6px}.brand{gap:7px}.seal{width:48px;height:48px}.word{width:116px;height:33px}.brand small{font-size:8px;margin-top:2px}.row{height:73px}.actions{gap:13px}.hero{height:60svh;min-height:390px;max-height:570px}.hero .p0{background-position:64% center}.controls{bottom:8%}.caption{font-size:20px;letter-spacing:1px}.caption small{font-size:12px;letter-spacing:1px;margin-bottom:4px}.arrows{gap:4px}.switch{display:none}.nums{gap:3px;font-size:14px}.nums button{width:24px;height:34px}.nums .on{font-size:18px}.down{width:48px;height:24px}.down:after{width:8px;height:8px;vertical-align:top;margin-top:6px}.block{padding:34px 0}.heading{margin-bottom:20px}.news,.two,.feature,.tiles,.inside{grid-template-columns:1fr;gap:24px}.lead strong{font-size:18px;padding:15px}.two .listing a,.listing a{font-size:16px;gap:14px}.feature .photo{min-height:220px}.feature div{padding:22px}.feature{gap:0}.feature h2{font-size:24px}.tiles{gap:20px}.footlinks{max-width:none;margin-top:20px;gap:12px 22px}footer .line{height:auto;display:block}.fine{line-height:2}.mast{height:205px}.mast h1{font-size:28px;margin-bottom:18px}.inside{display:flex;flex-direction:column-reverse;padding:28px 0 42px}article p{font:16px/2 sans-serif}.crumb{font-size:14px;gap:9px}.newslist a{gap:14px}.more{font-size:14px}}
+
+</style></head><body>
+
+<header><div class="utility"><div class="line"><div id="users" class="tools"></div><div id="services" class="tools"></div></div></div><div class="row"><div class="identity"></div><nav></nav><div class="actions"><a href="#search" aria-label="站内搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7.5"/><path d="M16 16l6 6"/></svg></a><a href="#a42">EN</a><button id="menu" aria-label="展开导航" aria-expanded="false">☰</button></div></div></header>
+
+<main id="home"><section class="hero"><div id="scenes"></div><div class="controls"><a class="caption"></a><div class="arrows"><button class="switch" id="prev" aria-label="上一张">‹</button><div class="nums"></div><button class="switch" id="next" aria-label="下一张">›</button><button class="pause" aria-label="暂停轮播">Ⅱ</button></div></div><a class="down" href="#news" aria-label="查看要闻"></a></section><div class="wrap block" id="news"></div><div class="tint"><div class="wrap two block" id="notices"></div></div><div class="wrap block" id="campus"></div></main>
+
+<main id="inner" hidden><div class="mast"><h1 class="wrap"></h1></div><div class="wrap"><div class="crumb"></div><div class="inside"><aside></aside><article></article></div></div></main>
+
+<footer><div class="wrap"><div class="line"><div class="identity"></div><div class="footlinks"></div></div><div class="line fine"><span>© 2009 闻山大学　闻山市砚湖路一号</span></div></div></footer>
+
+<script>
+
+const data=[
+
+ [
+
+  "闻大概况",
+
+  "闻山大学简介",
+
+  "",
+
+  "学校办公室",
+
+  "0",
+
+  "闻山大学坐落于闻山市砚湖之畔。学校肇始于1902年创办的闻山书院，1919年改办大学。老校门内，问津桥将南岸的书院旧址与北岸的教学区相连。",
+
+  "学校设人文、社会科学、理学、工学、医学五个学部。通识课程向全校开放，每学期有近百门课允许外系学生旁听。",
+
+  "校训“博学慎思，求真致用”刻在旧讲堂前的青石上。每年新生开学，书院讲席的第一讲仍在这里举行。"
+
+ ],
+
+ [
+
+  "闻大概况",
+
+  "百年闻山 · 校史沿革",
+
+  "",
+
+  "档案馆",
+
+  "1",
+
+  "1902年，闻山书院在砚湖南岸开讲。首批学生四十六人，除经史外兼习算学、舆地及外文。",
+
+  "1919年改办大学，设文、理两科。1934年，西山藏书楼落成。1953年，主楼及理科教室陆续迁至湖北岸。",
+
+  "1989年，新图书馆启用，旧藏书楼留作古籍书库。2002年百年校庆期间，学校将最早的四册借书簿移交档案馆保存。"
+
+ ],
+
+ [
+
+  "闻大概况",
+
+  "校徽与校色",
+
+  "",
+
+  "宣传部",
+
+  "-",
+
+  "校徽中心取篆书“山”字之形，三笔合成一本展开的书。下方两弧取意砚湖水纹，外圈所书“1902”为书院开办之年。",
+
+  "校色为绛红。西校门、旧讲堂和藏书楼临湖一面的木柱，均沿用这一颜色。"
+
+ ],
+
+ [
+
+  "招生",
+
+  "本科生招生与专业选择",
+
+  "",
+
+  "招生办公室",
+
+  "4",
+
+  "人文学科按中国语言文学、历史学、哲学等专业招生。理科试验班第一学年以数学、物理和实验课程为主，第二学期末确定专业方向。",
+
+  "考生可在西校门传达室领取本年度招生简章。招生办公室设在北岸行政楼一层东侧，工作日上午八点半至十一点半接待来访。"
+
+ ],
+
+ [
+
+  "招生",
+
+  "2010年硕士研究生招生咨询",
+
+  "09-14",
+
+  "研究生院",
+
+  "-",
+
+  "各院系招生专业目录及参考书目自9月15日起在研究生院一层阅览室开放查阅。报考跨学科研究方向的同学，请注意初试科目所属院系。",
+
+  "9月20日（星期日）上午九点，理科一号楼报告厅举行校内咨询会。外地考生可致函各系研究生教务办公室索取纸质目录。"
+
+ ],
+
+ [
+
+  "招生",
+
+  "学生资助与勤工助学",
+
+  "",
+
+  "学生资助中心",
+
+  "-",
+
+  "家庭经济困难学生可先办理入学手续，再到所在院系申请助学金。有关家庭情况的材料请装入信封交辅导员，不随班级名单传阅。",
+
+  "图书馆、校史馆和公共机房每学期开学后公布助理岗位。每周工作原则上不超过八小时，考试周停排。"
+
+ ],
+
+ [
+
+  "学部与院系",
+
+  "人文学部",
+
+  "",
+
+  "人文学部",
+
+  "3",
+
+  "下设中国语言文学系、历史学系、哲学系、外国语学院及考古文博学院。古典文献研究所与图书馆合办古籍整理实习。",
+
+  "本学期学部公选课包括《古书的形制》《从乡音看方言》《西方哲学原典选读》。旁听申请在文史楼一层办理。"
+
+ ],
+
+ [
+
+  "学部与院系",
+
+  "社会科学学部",
+
+  "",
+
+  "社会科学学部",
+
+  "-",
+
+  "设法学院、经济学院、社会学系、政府管理学院与教育研究所。社会调查资料室收藏历年闻山市街区访谈、住户调查表及旧城地图。",
+
+  "本科生秋季调查实习以砚湖周边的街巷变迁为题，访谈摘录须经受访人核对后方可归档。"
+
+ ],
+
+ [
+
+  "学部与院系",
+
+  "理学部",
+
+  "",
+
+  "理学部",
+
+  "-",
+
+  "设数学科学学院、物理学院、化学系、生命科学学院与地球科学系。砚湖水文观测站和西岭野外教学基地面向高年级学生开放。",
+
+  "基础物理实验中心每周三下午安排补做实验，须携原始记录本到理科二号楼登记。"
+
+ ],
+
+ [
+
+  "学部与院系",
+
+  "工学部",
+
+  "",
+
+  "工学部",
+
+  "-",
+
+  "设力学与工程科学系、计算机科学与技术系、电子工程系及环境工程学院。工程训练中心位于东门内。",
+
+  "参加金工实习的学生应按课表分批到场，首次实习前须完成实验室安全教育。"
+
+ ],
+
+ [
+
+  "学部与院系",
+
+  "医学部",
+
+  "",
+
+  "医学部",
+
+  "-",
+
+  "医学部设基础医学院、临床医学院、公共卫生学院及药学院。低年级基础课程在校本部开设，临床教学由两所附属医院承担。",
+
+  "校本部至医学部通勤车由东门发车，工作日首班七时十分，末班十七时四十分。"
+
+ ],
+
+ [
+
+  "教育教学",
+
+  "本科教学与通识课程",
+
+  "",
+
+  "教务部",
+
+  "2",
+
+  "书院讲席、新生研讨课和跨系选修课共同构成通识课程。新生研讨课每班以十五人为限，学生在导师指导下完成一次独立的资料查找与课堂报告。",
+
+  "下学期选课手册将于12月28日送至各系。需要重修或补选的学生，请在开学第一周找任课教师签字。"
+
+ ],
+
+ [
+
+  "教育教学",
+
+  "2009—2010学年第一学期校历",
+
+  "08-21",
+
+  "教务部",
+
+  "-",
+
+  "8月29日至30日　新生报到，老生注册。",
+
+  "8月31日（星期一）　秋季学期开始上课。",
+
+  "10月26日至11月1日　第九周，期中教学检查。",
+
+  "12月14日至20日　第十六周，实验课结课考核。",
+
+  "2010年1月11日至17日　期末考试。1月18日起放寒假。"
+
+ ],
+
+ [
+
+  "教育教学",
+
+  "研究生培养与学位申请",
+
+  "",
+
+  "研究生院",
+
+  "-",
+
+  "硕士研究生第一学年结束前应与导师共同确定研究计划。院系每学期安排两次公开开题，具体地点见各系公告栏。",
+
+  "本年度冬季学位申请材料请于12月18日前交所在院系。纸本论文与光盘所载题名、作者及指导教师姓名须一致。"
+
+ ],
+
+ [
+
+  "科学研究",
+
+  "重点研究机构",
+
+  "",
+
+  "科学研究部",
+
+  "3",
+
+  "学校设古典文献研究所、区域社会研究中心、山地生态实验室、应用数学研究中心及临床药理研究所。",
+
+  "跨学科项目“砚湖百年”由地球科学系与历史学系共同主持。项目将水位观测数据与沿岸建筑修缮记录逐年对照，复原历次湖岸变迁。"
+
+ ],
+
+ [
+
+  "合作交流",
+
+  "校际交换学习安排",
+
+  "11-06",
+
+  "国际合作部",
+
+  "4",
+
+  "2010年春季学期交换生行前会将于12月18日下午三点在外文楼201室举行。请携拟选课程清单，事先与所在院系确认学分折算办法。",
+
+  "交换期间如遇课程变动，请保留课程大纲及授课教师签字的成绩记录，回校后一并交院系审核。"
+
+ ],
+
+ [
+
+  "合作交流",
+
+  "闻山市高校文献互借办法",
+
+  "03-09",
+
+  "图书馆",
+
+  "-",
+
+  "闻山大学、闻山市传媒大学及市图书馆自3月16日起试行馆际互借。每名读者每次限借两册，借期三周。",
+
+  "线装古籍、未刊手稿及录音原带仅供到馆查阅。每周三由专车递送申请单和归还图书，读者凭本人借阅证领取。"
+
+ ],
+
+ [
+
+  "校园生活",
+
+  "校园参观与交通",
+
+  "",
+
+  "保卫部",
+
+  "1",
+
+  "来访者可乘市内公交至闻山大学西门站。西门内沿银杏道向东即到问津桥。过桥后左转为图书馆，沿湖南岸步行可至书院旧讲堂。",
+
+  "教学楼、实验室及学生公寓不安排集体参观。西山藏书楼正在修缮，临湖栈道暂停通行，请从旧讲堂南侧绕行。"
+
+ ],
+
+ [
+
+  "校园生活",
+
+  "图书馆开放时间与借阅服务",
+
+  "",
+
+  "图书馆",
+
+  "2",
+
+  "总馆周一至周日7:30至22:00开放，中文报刊阅览室周三下午整理报刊，暂停借阅。古籍部周一至周五8:30至16:30接待读者。",
+
+  "普通图书借期三十日，可续借一次。过期未还或书内夹有私人信件，可持借阅证到一层总服务台查询。",
+
+  "旧藏书楼西窗阅览席现已迁至总馆三层。原座位号保留到本学期结束。"
+
+ ],
+
+ [
+
+  "校园生活",
+
+  "社团活动与体育场馆",
+
+  "",
+
+  "校团委",
+
+  "4",
+
+  "学生社团活动室位于旧讲堂东院。周二为昆曲社排练，周四为天文社读书会，周五晚七点放映学生电影。",
+
+  "东操场在无教学安排时向师生开放。游泳馆周一上午闭馆清洁，夜场于二十一时结束。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "从一页残卷读起，闻大古籍修复室首次向本科生开放",
+
+  "12-15",
+
+  "校报记者　顾禾",
+
+  "3",
+
+  "12月14日下午，修复师陆文清把两张颜色几乎相同的纸放在窗前，让同学们逆光辨认。光一透过来，竹帘留下的细纹便有了疏密之分。",
+
+  "本次开放课的材料来自西山藏书楼。学生先从拆线、展平和配纸学起，最后为每一处补纸画出位置图。陆老师说，修补的人不该让后人猜哪一笔是自己添的。",
+
+  "下学期，修复室将与中文系合开《古书的形制》，保留六个外系旁听名额。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "砚湖水位观测资料完成首次百年合编",
+
+  "12-08",
+
+  "地球科学系",
+
+  "0",
+
+  "十二月七日，地球科学系向校档案馆移交了六册观测记录。书院时期的观测员习惯以问津桥下第三块石阶为准，水漫过石阶就画一个实心圆。",
+
+  "为了读懂一九三四年冬天的几处空白，学生们找到了当年修建西山藏书楼的工料单。那年湖岸向外移了七尺，旧石阶从此留在了楼里。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "冬日初雪，西校门迎来返校校友",
+
+  "12-03",
+
+  "校友工作办公室",
+
+  "1",
+
+  "十二月二日清晨，守门的周师傅还在扫雪，第一批返校的老同学已经在门外排好了队。他们把四十年前的毕业照夹在书里，想找当年的位置再拍一张。",
+
+  "原先照相的石凳还在，身后的槐树粗了好几圈。摄影协会的同学爬上短梯，才把最后一排也收进了取景框。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "银杏道上，学生自行车修理铺开张了",
+
+  "11-13",
+
+  "学生通讯社",
+
+  "4",
+
+  "每逢周五下午，银杏道尽头的小木棚里就会多出两个打气筒和一只旧铁皮饼干盒。盒子里分格放着气门芯、螺母和几截粉笔。",
+
+  "发起人是工学部三年级的杨诚。他说，头几次来修车的同学多，后来愿意留下来一起修的人更多。入冬前，大家还打算给校工的三轮车逐辆调一遍闸。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "新生第一课在书院旧讲堂开讲",
+
+  "09-01",
+
+  "教务部",
+
+  "2",
+
+  "八月三十一日上午，历史学系教授许承安带着一本没有封面的线装书走上讲台。他没有先报书名，只请新生翻到最后一页，看上面几代藏书人留下的印记。",
+
+  "课后，同学们分组沿问津桥走到旧书库，在一张手绘图上标出书院最早的三间教室。"
+
+ ],
+
+ [
+
+  "闻大要闻",
+
+  "毕业生为母校留下一部口述校史",
+
+  "06-29",
+
+  "档案馆",
+
+  "-",
+
+  "二十七名毕业生用半年时间访问了门房师傅、老教员和退休馆员。最后交来的除了录音，还有一摞贴满改签条的文字稿。",
+
+  "负责誊写的同学保留了受访人自己改过的地方。退休馆员陈素琴只改了一处，把“我每天最后一个离开”改成“我每天最后一个锁门”。"
+
+ ],
+
+ [
+
+  "通知公告",
+
+  "关于西山藏书楼修缮期间调整还书地点的通知",
+
+  "12-14",
+
+  "图书馆",
+
+  "-",
+
+  "自12月15日起，旧楼南门外的还书箱停用。夜间还书请移步总馆东侧，次日上午九时前统一办理归还手续。",
+
+  "原箱已于本月十一日拆下，南门投书口用整块杉木封闭。周末两日归还的七册图书已逐册销账，读者无需再次到馆说明。"
+
+ ],
+
+ [
+
+  "通知公告",
+
+  "关于开展秋季学期期末教学检查的通知",
+
+  "12-09",
+
+  "教务部",
+
+  "-",
+
+  "请各院系于12月18日前完成实验课、实习课及新生研讨课的考核登记。合班课程由开课院系统一上报，旁听生名单另附。",
+
+  "期末考试教室安排将于12月25日在教务部一层大厅张贴。"
+
+ ],
+
+ [
+
+  "通知公告",
+
+  "校本部冬季班车时刻调整",
+
+  "11-23",
+
+  "总务部",
+
+  "-",
+
+  "自11月30日起，东门至医学部工作日发车时间调整为7:10、8:10、12:30、17:40。末班车不再绕行西门。",
+
+  "周六、周日保留上午八点和下午四点两班，寒假时刻另行通知。"
+
+ ],
+
+ [
+
+  "通知公告",
+
+  "西山藏书楼测绘实习分组及交图要求",
+
+  "10-12",
+
+  "考古文博学院",
+
+  "-",
+
+  "10月17日、18日分组测绘。甲组测外墙，乙组测室内。请各组独立完成底图，周一合图时再核尺寸。",
+
+  "上届同学在西窗下画了一段向下的石阶。指导教师复核时只见木地板。本次请将看得到的部分画实线，口述所得另附，不要沿用上届底图。"
+
+ ],
+
+ [
+
+  "学术研究",
+
+  "从借书簿看民国时期的大学阅读",
+
+  "11-18",
+
+  "古典文献研究所",
+
+  "2",
+
+  "整理人员从一九三四年的借书簿中辨认出六百一十三个姓名。最常借出的书是《古文辞类纂》，其次是《水经注》。",
+
+  "有七本书的借期一栏盖着同一枚蓝色小印：“水落后还”。旧馆员说，遇到连日大雨，住在湖对岸的学生来不了，馆里常这样通融。",
+
+  "附录采用原书号。七册依次编为西字四一至四七。"
+
+ ],
+
+ [
+
+  "学术研究",
+
+  "山地植物标本数字化工作启动",
+
+  "05-22",
+
+  "生命科学学院",
+
+  "-",
+
+  "标本馆首批整理对象为上世纪三十年代采自西岭的木本植物。每件标本分别拍摄全貌、叶背及采集签，保留原有地名和采集者笔迹。",
+
+  "暑期野外实习队将依据旧签上的海拔记录，重访三处样地。"
+
+ ],
+
+ [
+
+  "讲座与展演",
+
+  "书院讲席｜纸背的历史",
+
+  "12-10",
+
+  "人文学部",
+
+  "3",
+
+  "12月18日（星期五）19:00　旧讲堂西厅",
+
+  "主讲人：许承安，闻山大学历史学系教授。",
+
+  "从账簿背面的一封家信谈起，介绍征集、装裱和释读纸背文献的方法。入场券于16日下午在文史楼传达室领取。"
+
+ ],
+
+ [
+
+  "讲座与展演",
+
+  "室内乐之夜｜冬季弦乐四重奏",
+
+  "12-07",
+
+  "艺术教育中心",
+
+  "-",
+
+  "12月20日（星期日）19:30　百年纪念堂",
+
+  "校室内乐团将演奏海顿与德沃夏克的作品，后半场安排作曲选修课学生的两首习作。开场前半小时凭学生证入场。"
+
+ ],
+
+ [
+
+  "讲座与展演",
+
+  "砚湖观测站开放日",
+
+  "12-11",
+
+  "地球科学系",
+
+  "0",
+
+  "12月23日（星期三）14:00　问津桥北侧集合",
+
+  "观测员将演示水尺读数与手工绘制等水位线的方法。每组限十五人，遇雪改在地学楼标本室进行。"
+
+ ],
+
+ [
+
+  "档案馆藏",
+
+  "西山藏书楼修缮日记摘录",
+
+  "12-11",
+
+  "基建工程处",
+
+  "-",
+
+  "十二月九日，拆西窗下木地板。下面是三步青石阶，踏面磨损得很厉害。最底下一步还钉着一枚铜水尺。",
+
+  "十二月十一日，晴。下午四时，拆南门还书箱一只，交图书馆。木匠用余下的杉木把投书口封死。",
+
+  "陈老师来过，问水退到哪一级了。我说湖里早就结冰了。她说她问的是屋里。"
+
+ ],
+
+ [
+
+  "档案馆藏",
+
+  "古籍部十二月份接收清单（节录）",
+
+  "12-15",
+
+  "图书馆古籍部",
+
+  "-",
+
+  "十二月十四日上午移交，西字四一至四七，共七册。原借书条仍夹在卷首，纸已干，书口有一道很浅的水印。",
+
+  "接收地点原填“南门还书箱”，经办人划去后改填“西窗下第三级”。",
+
+  "七册中夹有一张新写的便条。原文照录如下。",
+
+  "“陈先生，水已经退了。劳您把我名字下面那道蓝印擦了吧。”"
+
+ ],
+
+ [
+
+  "档案馆藏",
+
+  "校友访谈｜陈素琴和她的最后一班岗",
+
+  "07-08",
+
+  "档案馆",
+
+  "-",
+
+  "一九八九年搬馆，最后一天是我值班。我把西窗关上，楼上楼下走了一遍，桌上没有书，我才锁的门。",
+
+  "后来学生问我，您记不记得头一天上班的事？当然记得。一九五六年秋天，我师父把钥匙交给我，又单给我看了七张借书条。他说，哪天还回来，蓝印用清水就能洗掉。",
+
+  "师父也姓陈。我们那时都叫他陈先生。"
+
+ ],
+
+ [
+
+  "服务指南",
+
+  "校园网络与电子邮件",
+
+  "",
+
+  "计算中心",
+
+  "-",
+
+  "学生可持校园卡到理科一号楼北侧的计算中心申请校园网账号。宿舍连接使用有线端口，公共机房提供电子邮件收发服务。",
+
+  "服务台受理时间为周一至周五8:00至17:00。报修时请注明楼号、房间和墙面插座编号。"
+
+ ],
+
+ [
+
+  "服务指南",
+
+  "教职工办事指南",
+
+  "",
+
+  "人事部",
+
+  "-",
+
+  "人事关系、工作证及退休手续在行政楼二层办理。教学设备报修单交各楼值班室，周五统一回收。",
+
+  "寒假借用教室须于12月25日前由院系教学秘书交书面申请。"
+
+ ],
+
+ [
+
+  "服务指南",
+
+  "校友返校与捐赠",
+
+  "",
+
+  "校友办公室",
+
+  "1",
+
+  "校友来访请在西门登记，团体合影可向学生摄影协会预约。捐赠旧照片、手稿和课本，请另附简短说明及通信地址。",
+
+  "校史资料由档案馆统一编号，原件如需退还，请在捐赠单上注明。"
+
+ ],
+
+ [
+
+  "服务指南",
+
+  "教师招聘与博士后岗位",
+
+  "10-19",
+
+  "人事部",
+
+  "-",
+
+  "本年度第二批招聘涉及古典文献、植物分类、计算数学和环境工程四个方向。申请人请将个人简历、代表作目录及两封推荐信寄交相关院系办公室。",
+
+  "材料接收截止日期为12月25日，以当地邮戳为准。"
+
+ ],
+
+ [
+
+  "服务指南",
+
+  "English · Wenshan University",
+
+  "",
+
+  "International Office",
+
+  "0",
+
+  "Founded in 1902, Wenshan University is a comprehensive university on the shores of Yan Lake. Its five academic divisions bring together the humanities, social sciences, natural sciences, engineering and medicine.",
+
+  "Visitors may enter through the West Gate. The old library is closed for restoration. The main library is open daily from 7:30 am to 10 pm."
+
+ ],
+
+ [
+
+  "", "", "", "", "", "", ""
+
+ ]
+
+];
+
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],cats=[...new Set(data.map(d=>d[0]))],ids=c=>data.map((_,i)=>i).filter(i=>data[i][0]===c);
+
+const seal='<svg class="seal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="white"><defs><path id="curve" d="M10 53a40 40 0 0 1 80 0"/></defs><circle cx="50" cy="50" r="48" stroke-width="2"/><circle cx="50" cy="50" r="35"/><text font-size="10" font-family="Georgia" letter-spacing="1.6" fill="white" stroke="none"><textPath href="#curve" startOffset="50%" text-anchor="middle">WENSHAN UNIVERSITY</textPath></text><path stroke-width="4" d="M29 35v23q11-1 21 6 10-7 21-6V35M50 25v38M37 31v20l7 3M63 31v20l-7 3"/><path d="M24 63q13-2 26 6 13-8 26-6M29 69q10-1 21 6 11-7 21-6" stroke-width="2"/><text x="50" y="94" font-family="Georgia" font-size="11" text-anchor="middle" letter-spacing="2" fill="white" stroke="none">1902</text></svg>';
+
+all('.identity').forEach((x,i)=>x.innerHTML='<a class="brand" href="#home" aria-label="闻山大学首页">'+seal.replaceAll('curve','curve'+i)+'<div><div class="word" aria-label="闻山大学"><i></i><i></i></div><small>WENSHAN UNIVERSITY</small></div></a>');
+
+const icon=document.createElement('link');icon.rel='icon';icon.href='data:image/svg+xml,'+encodeURIComponent(seal.replace('<defs>','<circle cx="50" cy="50" r="50" fill="#900f19"/><defs>'));document.head.append(icon);
+
+const link=(i,t)=>'<a href="#a'+i+'">'+(t||data[i][1])+'</a>',list=(pairs)=>pairs.map(([i,t])=>link(i,t)).join(''),cat=(c,t)=>'<a href="#c'+cats.indexOf(c)+'">'+(t||c)+'</a>';
+
+$('#users').innerHTML=list([[11,'学生'],[39,'教职工'],[40,'校友'],[17,'访客'],[41,'招聘'],[40,'捐赠']]);
+
+$('#services').innerHTML=list([[38,'校园网络'],[18,'图书馆'],[10,'医学部'],[12,'校历']])+cat('档案馆藏','档案馆');
+
+$('nav').innerHTML=cats.slice(0,7).map(c=>'<div class="navgroup">'+cat(c)+'<div class="dropdown">'+ids(c).map(i=>link(i)).join('')+'</div></div>').join('');
+
+$('.footlinks').innerHTML=cat('闻大要闻','新闻')+cat('招生')+link(18,'图书馆')+link(12,'校历')+cat('档案馆藏')+cat('服务指南');
+
+function art(i){return '<span class="art '+(+i?'gridpic ':'')+'p'+i+'"></span>'}
+
+function photo(i){return '<span class="photo">'+art(i)+'</span>'}
+
+const slides=[[0,'砚湖秋色','西山藏书楼',21],[1,'初雪西门','校友返校日',22],[4,'银杏大道','校园纪事',23],[2,'书香闻山','图书馆',18]];
+
+$('#scenes').innerHTML=slides.map(x=>'<div class="scene">'+art(x[0])+'</div>').join('');
+
+$('.nums').innerHTML=slides.map((x,i)=>'<button aria-label="'+x[1]+'">0'+(i+1)+'</button>').join('');
+
+let n=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function slide(i){n=(i+4)%4;all('.scene').forEach((el,j)=>el.classList.toggle('on',j===n));all('.nums button').forEach((el,j)=>{el.classList.toggle('on',j===n);el.onclick=()=>slide(j)});$('.caption').innerHTML='<small>'+slides[n][2]+'</small>'+slides[n][1];$('.caption').href='#a'+slides[n][3]}
+
+function pause(){const b=$('.pause');b.innerText=paused?'▷':'Ⅱ';b.ariaLabel=paused?'继续轮播':'暂停轮播'}
+
+slide(0);pause();$('.pause').onclick=()=>{paused=!paused;pause()};$('#prev').onclick=()=>slide(n-1);$('#next').onclick=()=>slide(n+1);setInterval(()=>{if(!paused&&!document.hidden&&!$('#home').hidden&&!$('.controls').matches(':hover,:focus-within'))slide(n+1)},9500);
+
+const head=(t,c)=>'<div class="heading"><h2>'+t+'</h2><a class="more" href="#c'+cats.indexOf(c)+'">查看更多</a></div>',rows=(arr,full=false)=>arr.map(i=>link(i,(data[i][2]?'<time>'+(full?'2009-':'')+data[i][2]+'</time>':'')+'<span>'+data[i][1]+'</span>')).join('');
+
+$('#news').innerHTML=head('闻大 · 要闻','闻大要闻')+'<div class="news"><a class="lead" href="#a20">'+photo(3)+'<strong>'+data[20][1]+'</strong></a><div class="newslist">'+rows([21,22,23,24,25])+'</div></div>';
+
+$('#notices').innerHTML='<section>'+head('通知公告','通知公告')+'<div class="listing">'+rows([26,27,28,29])+'</div></section><section>'+head('讲座与展演','讲座与展演')+[[32,18,'旧讲堂西厅　19:00'],[33,20,'百年纪念堂　19:30'],[34,23,'问津桥北侧　14:00']].map(([i,day,loc])=>'<a class="event" href="#a'+i+'"><time><b>'+day+'</b>12月</time><div>'+data[i][1]+'<small>'+loc+'</small></div></a>').join('')+'</section>';
+
+$('#campus').innerHTML=head('学术 · 研究','学术研究')+'<a class="feature" href="#a30">'+photo(2)+'<div><small>古典文献研究所　 /　 2009.11.18</small><h2>'+data[30][1]+'</h2><p>'+data[30][5]+'</p></div></a><div class="tiles">'+[[17,1,'走进闻大'],[35,0,'档案馆藏'],[19,4,'校园生活']].map(([i,p,t])=>link(i,photo(p)+'<h3>'+t+'</h3>')).join('')+'</div>';
+
+const refs={0:[1,2,17],1:[25,35,37],3:[5,17],6:[20,30],8:[21,34],11:[12,24],14:[21,31],17:[18,26],18:[26,16,30],20:[6,30,36],21:[14,29,35],22:[40,17],23:[19],24:[11,1],25:[37,1],26:[18,35,36],27:[12],29:[21,35],30:[36,37,16],32:[24,20],34:[21],35:[29,26,21],36:[30,35,37],37:[25,30,36]};
+
+const menu=$('#menu');menu.onclick=()=>menu.setAttribute('aria-expanded',$('nav').classList.toggle('open'));
+
+function route(){
+
+ $('nav').classList.remove('open');menu.setAttribute('aria-expanded',false);
+
+ const h=location.hash.slice(1),i=/^a\d+$/.test(h)?+h.slice(1):-1,doc=i===43?null:data[i],c=doc?doc[0]:/^c\d+$/.test(h)?cats[+h.slice(1)]:null,search=h==='search',home=!search&&!c;
+
+ $('#home').hidden=!home;$('#inner').hidden=home;document.title=(doc?doc[1]+' - ':c?c+' - ':search?'站内搜索 - ':'')+'闻山大学';
+
+ if(home){scrollTo(0,h==='news'?$('#news').offsetTop:0);return}
+
+ $('.mast h1').textContent=c||'站内搜索';$('.crumb').innerHTML='<a href="#home">首页</a> / '+(c?cat(c):'站内搜索')+(doc?' / 正文':'')+'<button>返回上页</button>';
+
+ $('.crumb button').onclick=()=>history.state?.within?history.back():location.hash='home';
+
+ $('aside').innerHTML=c?cat(c)+ids(c).map(k=>link(k)).join(''):'<a href="#home">常用栏目</a>'+cats.slice(0,7).map(x=>cat(x)).join('');
+
+ if(doc)$('aside [href="#a'+i+'"]').classList.add('current');
+
+ const a=$('article');
+
+ if(search){a.innerHTML='<h2>站内搜索</h2><input type="search" class="search" aria-label="搜索关键词" placeholder="输入标题、院系、地点或正文关键词"><div class="listing"></div>';const q=$('input');q.value=history.state?.q||'';q.oninput=()=>{let v=q.value.trim().toLowerCase();history.replaceState({...history.state,q:q.value},'');const found=data.map((d,i)=>i).filter(k=>k!==43&&data[k].join('').toLowerCase().includes(v));$('article .listing').innerHTML=v?rows(found,true)||'<p>未找到相关内容</p>':rows([0,12,17,18,26])};q.oninput();q.focus({preventScroll:true})}
+
+ else if(doc){let related=refs[i]||ids(c).filter(k=>k!==i).slice(0,3);a.innerHTML='<h2>'+doc[1]+'</h2><div class="meta">'+doc[3]+(doc[2]?'　｜　2009-'+doc[2]:'')+'</div>'+(doc[4]==='-'?'':photo(doc[4]))+doc.slice(5).map(t=>'<p>'+t+'</p>').join('')+'<h3>相关资料</h3><div class="listing">'+rows(related,true)+'</div>'}
+
+ else a.innerHTML='<div class="listing">'+rows(ids(c),true)+'</div>';
+
+ scrollTo(0,0)
+
+}
+
+document.addEventListener('click',e=>{let a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.hash!==a.hash){history.replaceState({...history.state,y:scrollY},'');history.pushState({within:true},'',a.hash)}route()});
+
+history.scrollRestoration='manual';addEventListener('popstate',()=>{route();if(history.state?.y!=null)scrollTo(0,history.state.y)});addEventListener('hashchange',()=>{if(history.state==null)route()});route();
+
+</script>
+<!-- wwsu-scenes-real-20261219: p3 古籍修复=曲阜师大图书馆实拍; p4 银杏大道=庆应大学 Ginkgo Avenue (CC BY-SA 3.0, Wikimedia Commons); p1/p2 保留原图 -->
+
+</body></html>
+

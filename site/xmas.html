@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>圣诞贺卡 · Merry Christmas</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-xmas.svg">
+<style>
+  :root { --red:#c8102e; --red2:#8f0b20; --red3:#7a0919; --green:#0b6623; --green2:#084a19;
+          --gold:#ffd24a; --cream:#fffdf5; --ink:#3b2a1c; --dim:#8a7259; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; min-height:100%; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", "宋体", SimSun, "Microsoft YaHei", serif;
+    color: var(--ink); overflow-x: hidden; -webkit-text-size-adjust: 100%;
+    background: radial-gradient(circle at 50% 0%, #c4142f 0%, #8a0d20 45%, #4a0610 100%) fixed #5a0714;
+  }
+  /* 顶上那条松枝 */
+  body::before {
+    content:""; position:fixed; left:0; right:0; top:0; height:14px; z-index:6;
+    background: repeating-linear-gradient(90deg, var(--green) 0 24px, #0a5a1f 24px 48px);
+    box-shadow: 0 2px 0 #0007, inset 0 -3px 0 #ffd24a55;
+  }
+  #snow { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; }
+  .wrap { position:relative; z-index:2; max-width:900px; margin:0 auto; padding:30px 14px 60px; }
+  a { color: var(--red2); }
+
+  /* 招牌：立体金字 */
+  .banner { text-align:center; padding:6px 4px 2px; }
+  .title {
+    font-family: Georgia, "Times New Roman", serif; font-weight:900; font-size:46px; line-height:1.05; letter-spacing:1px;
+    color: var(--gold); margin:0;
+    text-shadow: 0 2px 0 #b36b00, 0 3px 0 #8a4b00, 0 4px 0 #6b3a00, 0 7px 12px #000a;
+  }
+  .subtitle { margin:8px 0 0; color:#fff; font-size:18px; font-weight:bold; letter-spacing:4px;
+    text-shadow: 0 2px 0 #5a0714, 0 3px 6px #000a; }
+  .stars { color: var(--gold); letter-spacing:6px; font-size:15px; animation: twinkle 1.4s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity:.45; } to { opacity:1; } }
+
+  /* 跑马灯 */
+  .mq { overflow:hidden; white-space:nowrap; max-width:700px; margin:12px auto 18px; padding:5px 0;
+    background: linear-gradient(#fff, #ffe4e7); border:2px solid var(--red); border-radius:999px;
+    box-shadow: inset 0 1px 0 #fff, 0 2px 0 #0004; }
+  .mq span { display:inline-block; padding-left:100%; color:var(--red2); font-weight:bold; animation: mq 24s linear infinite; }
+  @keyframes mq { to { transform: translateX(-100%); } }
+
+  /* 面板：米白纸 + 红绿双层边 */
+  .panel { position:relative; background: var(--cream); border:3px solid var(--red); border-radius:16px; padding:16px 16px 14px;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--green), 0 12px 26px #000b; }
+  .panel + .panel { margin-top:20px; }
+  .panel h2 { margin:0 0 8px; font-size:19px; color: var(--red2); text-shadow: 0 1px 0 #fff; }
+  .panel h2 small { font-size:13px; color: var(--dim); font-weight:normal; }
+  .hint { color: var(--dim); font-size:14px; margin:6px 0; }
+  .bad { color: var(--red); font-weight:bold; }
+  .status { min-height:20px; font-size:14px; color: var(--green); font-weight:bold; margin:8px 0 0; }
+  .status.err { color: var(--red); }
+  .crumb { margin:0 0 8px; font-size:14px; }
+  .crumb a { text-decoration:none; font-weight:bold; }
+  .empty { text-align:center; padding:18px 8px; color: var(--dim); }
+
+  /* 关注的人：一排礼物盒 */
+  .grid { display:flex; flex-wrap:wrap; gap:18px 14px; justify-content:center; padding:16px 4px 6px; }
+  .gift { position:relative; display:block; width:118px; text-decoration:none; color:inherit; text-align:center;
+    transition: transform .15s; }
+  .gift:hover, .gift:focus { transform: translateY(-4px) rotate(-2deg); }
+  .gift .pic { display:block; width:104px; height:104px; margin:0 auto; overflow:hidden; background:#f3e7cf;
+    border:4px solid #fff; border-radius:8px; position:relative;
+    box-shadow: 0 0 0 2px var(--red), 0 6px 0 var(--red3), 0 11px 14px #0008; }
+  .gift .pic img { width:100%; height:100%; object-fit:cover; display:block; }
+  .gift .noname { display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+    font-size:40px; font-weight:bold; color:#c9b08a; }
+  .gift .bow { position:absolute; left:50%; top:-13px; width:46px; height:18px; margin-left:-23px; z-index:2; }
+  .gift .bow::before, .gift .bow::after { content:""; position:absolute; top:0; width:22px; height:17px;
+    background: linear-gradient(#ff6a5c, var(--red)); border:2px solid var(--red3); border-radius:50%; }
+  .gift .bow::before { left:0; transform: rotate(-20deg); }
+  .gift .bow::after { right:0; transform: rotate(20deg); }
+  .gift .nm { display:inline-block; max-width:118px; margin-top:9px; padding:2px 10px; overflow:hidden;
+    white-space:nowrap; text-overflow:ellipsis; font-size:14px; font-weight:bold; color:#fff;
+    background: linear-gradient(#d81f3c, #a50f28); border:2px solid var(--red3); border-radius:999px;
+    text-shadow: 0 1px 0 var(--red3); }
+
+  /* 收件人抬头 + 大数字 */
+  .who { display:flex; align-items:center; gap:12px; }
+  .who img, .who .noname { width:64px; height:64px; flex:none; border-radius:8px; border:3px solid #fff;
+    box-shadow: 0 0 0 2px var(--red), 0 5px 0 var(--red3); object-fit:cover; background:#f3e7cf; }
+  .who .noname { display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:bold; color:#c9b08a; }
+  .who .nm { font-size:20px; font-weight:bold; }
+  .line { font-size:17px; margin:12px 0 4px; }
+  .bignum { font-family: Georgia, serif; font-size:58px; font-weight:900; color: var(--gold); margin:0 6px;
+    text-shadow: 0 2px 0 #b36b00, 0 3px 0 #8a4b00, 0 5px 0 #6b3a00, 0 8px 12px #0009; }
+  .bignum.small { font-size:30px; margin:0 4px; }
+  .wait { margin-top:8px; padding:10px; border:2px dashed #d8b98a; border-radius:10px; background:#fff8e6; text-align:center; }
+  .wait p { margin:2px 0 8px; font-size:15px; }
+  .cd { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .cd div { min-width:64px; padding:6px 4px; text-align:center; color:#fff; border:2px solid #2a0509; border-radius:8px;
+    background: linear-gradient(#4a0c16, #6b1020); box-shadow: inset 0 1px 0 #ffffff33, 0 3px 0 #2a0509; }
+  .cd b { display:block; font-family:"Courier New", monospace; font-size:24px; color: var(--gold); }
+  .cd i { font-style:normal; font-size:12px; opacity:.9; }
+  .xmasday { margin:10px 0 2px; padding:10px; text-align:center; font-weight:bold; color: var(--green);
+    border:2px solid var(--green); border-radius:10px; background:#eefaf0; }
+
+  /* 信封 */
+  .env { display:flex; align-items:center; gap:10px; width:100%; margin:8px 0; padding:9px 12px; cursor:pointer;
+    font-family:inherit; font-size:15px; text-align:left; color: var(--ink);
+    background: linear-gradient(#fff, #ffe6e8); border:2px solid var(--red); border-radius:10px;
+    box-shadow: 0 3px 0 #b98a8a, 0 6px 10px #0004; }
+  .env:active { transform: translateY(2px); box-shadow: 0 1px 0 #b98a8a, 0 3px 6px #0004; }
+  .env-from { display:flex; align-items:center; gap:8px; min-width:0; }
+  .env-from img { width:34px; height:34px; border-radius:5px; object-fit:cover; border:2px solid #fff; box-shadow:0 0 0 1px var(--red); }
+  .env .wax { margin-left:auto; flex:none; width:38px; height:38px; border-radius:50%; color:#fff; font-weight:bold; font-size:14px;
+    display:flex; align-items:center; justify-content:center; border:2px solid var(--red3);
+    background: radial-gradient(circle at 35% 30%, #ff7a6b, var(--red) 60%, var(--red2)); box-shadow: 0 2px 3px #0006; }
+  .env.opened { background: linear-gradient(#f7fff7, #e2f6e5); border-color: var(--green); box-shadow: 0 3px 0 #7fa886, 0 6px 10px #0004; }
+  .env.opened .wax { border-color: var(--green2); background: radial-gradient(circle at 35% 30%, #9be7a8, #1c8a3c 60%, var(--green)); font-size:12px; }
+
+  /* 写信 */
+  .lab { display:block; margin:10px 0 4px; font-size:14px; font-weight:bold; color: var(--red2); }
+  .field, textarea { width:100%; font-family:inherit; font-size:15px; color: var(--ink); padding:9px 10px;
+    border:2px solid #c9a98a; border-radius:8px; background:#fffef9; box-shadow: inset 0 2px 4px #0000001a; }
+  textarea { min-height:110px; resize:vertical; line-height:1.6; }
+  .count { margin:2px 0 6px; text-align:right; font-size:12px; color: var(--dim); }
+  input[type=file] { font-family:inherit; font-size:13px; max-width:100%; }
+  .prev { display:block; max-width:230px; margin-top:10px; border:4px solid #fff; border-radius:6px;
+    box-shadow: 0 0 0 2px var(--red), 0 6px 12px #0007; }
+  .prev-box { display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+
+  /* 立体按钮 */
+  .btn { display:inline-block; font-family:inherit; font-size:16px; font-weight:bold; color:#fff; cursor:pointer;
+    text-decoration:none; text-align:center; padding:9px 18px; border:2px solid var(--red3); border-radius:10px;
+    background: linear-gradient(#ff7a6b, #d81f3c 50%, #a50f28);
+    box-shadow: inset 0 1px 0 #ffffff99, 0 3px 0 #6d0717, 0 7px 12px #0007; text-shadow: 0 1px 0 var(--red3); }
+  .btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff66, 0 1px 0 #6d0717, 0 3px 6px #0007; }
+  .btn.green { border-color: var(--green2); background: linear-gradient(#7fe08f, #1c8a3c 50%, var(--green));
+    box-shadow: inset 0 1px 0 #ffffff99, 0 3px 0 #063a13, 0 7px 12px #0007; text-shadow: 0 1px 0 var(--green2); }
+  .btn.ghost { color: var(--red2); text-shadow:none; border-color: var(--red);
+    background: linear-gradient(#fff, #ffe4e7); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #b98a8a, 0 6px 10px #0006; }
+  .btn[disabled] { filter: grayscale(.7); opacity:.7; cursor:not-allowed; }
+
+  /* 拆开的贺卡纸 */
+  .mask { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:14px;
+    background:#000b; }
+  .paper { width:100%; max-width:540px; max-height:88vh; overflow:auto; padding:18px 16px; position:relative;
+    background: linear-gradient(#fffdf5, #fff4dc); border:3px solid var(--red); border-radius:14px;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--green), 0 20px 50px #000d; }
+  .paper .from { display:flex; align-items:center; gap:10px; font-size:15px; }
+  .paper .from img { width:46px; height:46px; border-radius:6px; object-fit:cover; border:2px solid #fff; box-shadow:0 0 0 2px var(--red); }
+  .paper .from small { color: var(--dim); font-size:12px; }
+  .paper .msg { margin:14px 0; font-size:16px; line-height:1.75; white-space:pre-wrap; word-break:break-word; }
+  .paper .msg img { display:block; max-width:100%; margin:0 auto; border:6px solid #fff; border-radius:4px;
+    box-shadow: 0 0 0 2px #d8c7a8, 0 8px 18px #0006; }
+
+  .foot { margin-top:26px; text-align:center; color:#ffe9ea; font-size:13px; text-shadow:0 1px 2px #000a; }
+  .foot a { color:#fff; font-weight:bold; }
+
+  @media (max-width: 640px) {
+    .wrap { padding:26px 10px 46px; }
+    .title { font-size:32px; }
+    .subtitle { font-size:15px; letter-spacing:2px; }
+    .panel { padding:13px 11px 11px; border-radius:12px; }
+    .panel h2 { font-size:17px; }
+    .grid { gap:16px 10px; }
+    .gift { width:92px; }
+    .gift .pic { width:80px; height:80px; }
+    .gift .nm { max-width:92px; font-size:13px; padding:2px 8px; }
+    .who img, .who .noname { width:52px; height:52px; }
+    .bignum { font-size:42px; }
+    .cd div { min-width:56px; }
+    .btn { width:100%; padding:12px 14px; }
+    .paper { padding:15px 12px; }
+    .paper .msg { font-size:15px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<div class="wrap">
+  <div class="banner">
+    <h1 class="title">Merry Christmas</h1>
+    <p class="subtitle">★ 圣诞贺卡 ★</p>
+    <p class="stars">✦ ✦ ✦</p>
+  </div>
+
+  <div class="mq"><span>★ 圣诞节快乐 ★ 给和你一起泡论坛的人写一张贺卡吧 ★ 所有的贺卡都要等到 12 月 25 日才能拆开 ★ 贺卡里可以贴一张图 ★</span></div>
+
+  <div id="view"></div>
+
+  <div class="foot">
+    <a href="/">← 回到怪啖论坛</a>
+    <p>© 圣诞快乐 · 记得在 12 月 25 日回来拆贺卡</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const view = $('#view');
+  let ME = null, CLOCK = null, cdTimer = null, cdBase = null, pendingImg = null;
+
+  async function api(path, body) {
+    const res = await fetch(path, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {});
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || ('请求失败（' + res.status + '）'));
+    return d;
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmtTs(ts) {
+    const d = new Date(Number(ts) + 8 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+      ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+  }
+  function avatarHTML(p) {
+    return p && p.avatar
+      ? '<img loading="lazy" src="' + esc(p.avatar) + '" alt="' + esc(p.nickname || '') + '">'
+      : '<span class="noname">' + esc(((p && p.nickname) || '?').slice(0, 1)) + '</span>';
+  }
+
+  /* ---------- 倒计时 ---------- */
+  function tick() {
+    const box = $('#cd');
+    if (!box || !CLOCK) return;
+    if (CLOCK.canOpen) {
+      const w = box.parentNode;
+      if (w) w.innerHTML = '<p class="xmasday">🎄 圣诞节快乐！</p>';
+      return;
+    }
+    let left = cdBase.left - (Date.now() - cdBase.t0);
+    if (left < 0) left = 0;
+    const s = Math.floor(left / 1000);
+    $('#cd-d').textContent = pad(Math.floor(s / 86400));
+    $('#cd-h').textContent = pad(Math.floor(s / 3600) % 24);
+    $('#cd-m').textContent = pad(Math.floor(s / 60) % 60);
+    $('#cd-s').textContent = pad(s % 60);
+  }
+  function startCountdown() {
+    if (cdTimer) clearInterval(cdTimer);
+    if (!CLOCK) return;
+    cdBase = { t0: Date.now(), left: Number(CLOCK.msToXmas) || 0 };
+    tick();
+    cdTimer = setInterval(tick, 1000);
+  }
+
+  /* ---------- 登入 ---------- */
+  function renderLogin(msg) {
+    view.innerHTML = '<div class="panel">' +
+      '<h2>先登入才能寄贺卡</h2>' +
+      '<p class="hint">贺卡是写给你关注的人的，所以得先知道你是谁。</p>' +
+      '<label class="lab">角色名 / 网名<input class="field" id="lg-nick" maxlength="24" autocomplete="off"></label>' +
+      '<label class="lab">玩家名<input class="field" id="lg-player" maxlength="24" autocomplete="off"></label>' +
+      '<p style="margin:14px 0 0"><button class="btn" id="lg-go" type="button">登入</button></p>' +
+      '<p class="status' + (msg ? ' err' : '') + '" id="lg-st">' + esc(msg || '') + '</p>' +
+      '</div>';
+    const go = async () => {
+      const st = $('#lg-st');
+      st.className = 'status'; st.textContent = '正在登入…';
+      try {
+        await api('/api/login', { nickname: $('#lg-nick').value, playerName: $('#lg-player').value });
+        boot();
+      } catch (e) {
+        st.className = 'status err'; st.textContent = e.message;
+      }
+    };
+    $('#lg-go').addEventListener('click', go);
+    ['#lg-nick', '#lg-player'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  }
+
+  /* ---------- 关注列表 ---------- */
+  function giftHTML(p) {
+    return '<a class="gift" href="?to=' + encodeURIComponent(p.id) + '">' +
+      '<span class="bow"></span><span class="pic">' + avatarHTML(p) + '</span>' +
+      '<span class="nm">' + esc(p.nickname) + '</span></a>';
+  }
+  function renderList(ov) {
+    let h = '<div class="panel"><h2>我关注的人 <small>（' + ov.following.length + '）</small></h2>' +
+      '<p class="hint">点开一个人的头像，看看 TA 收到了多少张圣诞贺卡。</p>';
+    if (!ov.following.length) {
+      h += '<p class="empty">你还没有关注任何人。<a href="/">去论坛逛逛</a>，关注几个人再来写贺卡吧。</p>';
+    } else {
+      h += '<div class="grid">' + ov.following.map(giftHTML).join('') + '</div>';
+    }
+    h += '</div>' +
+      '<div class="panel"><h2>我的信箱</h2>' +
+      '<p class="line">你收到了 <b class="bignum small">' + ov.mine + '</b> 张圣诞贺卡' +
+      (ov.clock.canOpen ? '，今天可以拆开啦！' : '。') + '</p>' +
+      (ov.clock.canOpen ? '' : clockHTML({ clock: ov.clock, isMe: true })) +
+      '<p style="margin:12px 0 0"><a class="btn green" href="?to=' + encodeURIComponent(ME.id) + '">打开我的信箱</a></p>' +
+      '</div>';
+    view.innerHTML = h;
+  }
+
+  /* ---------- 某个人的页面 ---------- */
+  function clockHTML(d) {
+    if (d.clock.canOpen) {
+      return '<p class="xmasday">🎄 今天是圣诞节！' +
+        (d.isMe ? '点下面的信封，把贺卡拆开吧。' : '不过只有本人才能拆开 TA 的贺卡。') + '</p>';
+    }
+    return '<div class="wait"><p>所有的贺卡都要等到 <b>12 月 25 日</b> 才能拆开。</p>' +
+      '<div class="cd" id="cd">' +
+      '<div><b id="cd-d">--</b><i>天</i></div><div><b id="cd-h">--</b><i>时</i></div>' +
+      '<div><b id="cd-m">--</b><i>分</i></div><div><b id="cd-s">--</b><i>秒</i></div>' +
+      '</div></div>';
+  }
+  function envelopesHTML(d) {
+    if (!d.cards.length) return '';
+    return '<div class="panel"><h2>收到的贺卡 <small>（' + d.cards.length + '）</small></h2>' +
+      d.cards.map(c =>
+        '<button class="env' + (c.opened ? ' opened' : '') + '" type="button" data-open="' + esc(c.id) + '">' +
+        '<span class="env-from">' + (c.fromAvatar ? '<img src="' + esc(c.fromAvatar) + '" alt="">' : '') +
+        '<span>来自 <b>' + esc(c.fromName) + '</b></span></span>' +
+        '<span class="wax">' + (c.opened ? '已拆' : '拆') + '</span></button>').join('') +
+      '</div>';
+  }
+  function writeHTML(p) {
+    return '<div class="panel"><h2>写一张贺卡给 ' + esc(p.nickname) + '</h2>' +
+      '<label class="lab">想说的话（最多 300 字）' +
+      '<textarea id="xm-text" maxlength="300" placeholder="圣诞快乐……"></textarea></label>' +
+      '<p class="count"><span id="xm-n">0</span> / 300</p>' +
+      '<label class="lab">贴一张图（最多一张，可以不贴）' +
+      '<input type="file" id="xm-file" accept="image/png,image/jpeg,image/webp"></label>' +
+      '<div class="prev-box" id="xm-prev"></div>' +
+      '<p style="margin:14px 0 0"><button class="btn" id="xm-send" type="button">把贺卡寄出去</button></p>' +
+      '<p class="status" id="xm-st"></p>' +
+      '</div>';
+  }
+  async function renderPerson(id) {
+    let d;
+    try { d = await api('/api/xmas/person?to=' + encodeURIComponent(id)); }
+    catch (e) {
+      view.innerHTML = '<div class="panel"><p class="bad">' + esc(e.message) + '</p>' +
+        '<p><a class="btn ghost" href="/xmas.html">回到关注列表</a></p></div>';
+      return;
+    }
+    CLOCK = d.clock; startCountdown();
+    const p = d.person, who = d.isMe ? '你' : esc(p.nickname);
+    let h = '<div class="panel">' +
+      '<p class="crumb"><a href="/xmas.html">← 回到关注列表</a></p>' +
+      '<div class="who">' + avatarHTML(p) + '<span class="nm">' + esc(p.nickname) + '</span></div>' +
+      '<p class="line">' + who + ' 收到了 <b class="bignum">' + d.count + '</b> 张圣诞贺卡</p>' +
+      (d.count === 0 ? '<p class="hint">还没有人寄' + (d.isMe ? '给你' : '给 TA') + '，你可以当第一个。</p>' : '') +
+      clockHTML(d) + '</div>';
+    if (d.isMe && d.clock.canOpen) h += envelopesHTML(d);
+    if (d.canWrite) h += writeHTML(p);
+    else if (!d.isMe) h += '<div class="panel"><p class="hint">你还没有关注 TA，暂时不能给 TA 寄贺卡。</p></div>';
+    view.innerHTML = h;
+    for (const b of view.querySelectorAll('[data-open]')) b.addEventListener('click', () => openCard(b.dataset.open, b));
+    bindWriter(p);
+  }
+
+  /* ---------- 拆贺卡 ---------- */
+  async function openCard(id, btn) {
+    try {
+      const c = await api('/api/xmas/open', { id });
+      const m = document.createElement('div');
+      m.className = 'mask';
+      m.innerHTML = '<div class="paper">' +
+        '<div class="from">' + (c.fromAvatar ? '<img src="' + esc(c.fromAvatar) + '" alt="">' : '') +
+        '<div>来自 <b>' + esc(c.fromName) + '</b><br><small>' + fmtTs(c.ts) + '</small></div></div>' +
+        (c.text ? '<div class="msg">' + esc(c.text) + '</div>' : '') +
+        (c.hasImg ? '<div class="msg"><img src="' + esc(c.imgUrl) + '" alt="贺卡里的图"></div>' : '') +
+        '<p style="text-align:center;margin:16px 0 0"><button class="btn" type="button" data-close>收好</button></p>' +
+        '</div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) m.remove(); });
+      if (btn) { btn.classList.add('opened'); const w = btn.querySelector('.wax'); if (w) w.textContent = '已拆'; }
+    } catch (e) { alert(e.message); }
+  }
+
+  /* ---------- 写贺卡 ---------- */
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\//.test(file.type || '')) return reject(new Error('只能贴图片哦。'));
+      if (file.size > 12 * 1024 * 1024) return reject(new Error('图片太大了（最多 12 MB），换一张小一点的。'));
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('读不出这张图。'));
+      r.onload = () => {
+        const im = new Image();
+        im.onerror = () => reject(new Error('这张图打不开，换一张试试。'));
+        im.onload = () => {
+          let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+          if (!w || !h) return reject(new Error('这张图尺寸怪怪的。'));
+          const max = 1280;
+          if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(im, 0, 0, w, h);
+          let out = cv.toDataURL('image/webp', 0.86);
+          if (!/^data:image\/webp/.test(out)) out = cv.toDataURL('image/jpeg', 0.86);
+          if (out.length > 11 * 1024 * 1024) return reject(new Error('这张图压完还是太大，换一张小一点的。'));
+          resolve(out);
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function bindWriter(p) {
+    const ta = $('#xm-text'); if (!ta) return;
+    pendingImg = null;
+    ta.addEventListener('input', () => { $('#xm-n').textContent = String(ta.value.length); });
+    $('#xm-file').addEventListener('change', async e => {
+      const st = $('#xm-st'), prev = $('#xm-prev');
+      st.className = 'status'; st.textContent = '';
+      const f = e.target.files && e.target.files[0];
+      if (!f) { pendingImg = null; prev.innerHTML = ''; return; }
+      try {
+        st.textContent = '正在处理图片…';
+        pendingImg = await shrink(f);
+        prev.innerHTML = '<img class="prev" src="' + esc(pendingImg) + '" alt="预览">' +
+          '<button class="btn ghost" type="button" id="xm-clear" style="width:auto;align-self:flex-end">换一张</button>';
+        st.textContent = '';
+        $('#xm-clear').addEventListener('click', () => {
+          pendingImg = null; prev.innerHTML = ''; $('#xm-file').value = '';
+        });
+      } catch (err) {
+        pendingImg = null; prev.innerHTML = '';
+        st.className = 'status err'; st.textContent = err.message;
+      }
+    });
+    $('#xm-send').addEventListener('click', async () => {
+      const st = $('#xm-st'), btn = $('#xm-send');
+      st.className = 'status';
+      if (!ta.value.trim() && !pendingImg) { st.className = 'status err'; st.textContent = '写点话，或者贴一张图吧。'; return; }
+      btn.disabled = true; st.textContent = '正在寄出…';
+      try {
+        await api('/api/xmas/send', { to: p.id, text: ta.value, image: pendingImg });
+        st.textContent = '贺卡寄出去啦！TA 要等到圣诞节才能拆开。';
+        setTimeout(() => renderPerson(p.id), 900);
+      } catch (err) {
+        st.className = 'status err'; st.textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+  }
+
+  /* ---------- 入口 ---------- */
+  async function boot() {
+    let ov;
+    try { ov = await api('/api/xmas/overview'); }
+    catch (e) {
+      if (/登入/.test(e.message)) { renderLogin(); return; }
+      view.innerHTML = '<div class="panel"><p class="bad">' + esc(e.message) + '</p>' +
+        '<p><a class="btn ghost" href="/">回到论坛首页</a></p></div>';
+      return;
+    }
+    ME = ov.me; CLOCK = ov.clock;
+    const to = new URLSearchParams(location.search).get('to');
+    if (to) await renderPerson(to);
+    else { renderList(ov); startCountdown(); }
+  }
+
+  /* ---------- 飘雪 ---------- */
+  (function snow() {
+    const cv = $('#snow'), ctx = cv.getContext('2d');
+    let W = 0, H = 0;
+    const small = window.matchMedia('(max-width: 640px)').matches;
+    const N = small ? 34 : 80;
+    const fl = [];
+    function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
+    resize(); window.addEventListener('resize', resize);
+    for (let i = 0; i < N; i++) {
+      fl.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.6 + 1,
+                v: Math.random() * 1.1 + 0.4, d: Math.random() * 6.283 });
+    }
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.88)';
+      for (const f of fl) {
+        f.y += f.v; f.d += 0.01; f.x += Math.sin(f.d) * 0.5;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        if (f.x < -4) f.x = W + 4; else if (f.x > W + 4) f.x = -4;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      }
+    }
+    draw();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      (function loop() { draw(); requestAnimationFrame(loop); })();
+    }
+  })();
+
+  boot();
+})();
+</script>
+</body>
+</html>

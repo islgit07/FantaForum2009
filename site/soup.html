@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>海龟汤 · 怪啖论坛</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-soup.svg">
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #050507;
+    --bone: #e9e5db;
+    --bone-soft: rgba(233, 229, 219, .6);
+    --bone-faint: rgba(233, 229, 219, .2);
+    --blue: #4d47e6;
+    --blue-soft: rgba(77, 71, 230, .5);
+    --blood: #b3261e;
+    --blood-soft: rgba(179, 38, 30, .48);
+    --panel: rgba(6, 6, 9, .56);
+    --dim: #8f897e;
+    --green: #93c08a;
+    --yellow: #d6b25a;
+    --red: #d9534a;
+    --hand: "KaiTi", "STKaiti", "Kaiti SC", "楷体", "Songti SC", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--bone);
+    font-family: var(--hand);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  a { color: var(--bone); }
+
+  /* ---------- 背景：失焦的炭笔森林 ---------- */
+  .bg {
+    position: fixed; inset: -36px; z-index: 0;
+    background: #000 url(/assets/soup-bg.jpg) center / cover no-repeat;
+    filter: blur(3.5px) contrast(1.4) brightness(.44) saturate(.28);
+  }
+
+  /* ---------- 墨与眼：静态层（重滤镜，只栅格化一次） ---------- */
+  .ink { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+  .ink .still, .ink .move { position: absolute; inset: 0; }
+  /* 静态层单独成层：重滤镜只栅格化一次，整层透明度呼吸走合成器 */
+  .ink .still { will-change: transform, opacity; animation: breathe 11s ease-in-out infinite; }
+  .ink .move { will-change: transform; }
+  .ink svg { width: 100%; height: 100%; display: block; }
+
+  @keyframes rewind { to { transform: rotate(-360deg); } }
+  @keyframes upflow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -180; } }
+  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 14% { opacity: .6; } 78% { opacity: .42; } 100% { transform: translateY(-340px); opacity: 0; } }
+  @keyframes gaze { 0%, 100% { transform: translate(0, 0); } 22% { transform: translate(-13px, 5px); } 48% { transform: translate(11px, -7px); } 74% { transform: translate(4px, 9px); } }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .66; } }
+  @keyframes veilSway { from { transform: translateX(-16px) skewX(-1.2deg); } to { transform: translateX(16px) skewX(1.2deg); } }
+  .ink .rewind { transform-box: fill-box; transform-origin: center; animation: rewind 150s linear infinite; }
+  .ink .uf { animation: upflow 9s linear infinite; }
+  .ink .uf.b { animation-duration: 12s; }
+  .ink .uf.c { animation-duration: 7.5s; }
+  .ink .uf.d { animation-duration: 10.5s; }
+  .ink .uf.e { animation-duration: 8.2s; }
+  .ink .uf.f { animation-duration: 13s; }
+  .ink .uf.g { animation-duration: 6.8s; }
+  .ink .uf.h { animation-duration: 11s; }
+  .ink .pupil { animation: gaze 13s ease-in-out infinite; }
+  .ink .rise { animation: rise 8s linear infinite; }
+  .ink .rise.r2 { animation-duration: 10.5s; animation-delay: -3s; }
+  .ink .rise.r3 { animation-duration: 7s; animation-delay: -5s; }
+  .ink .rise.r4 { animation-duration: 12s; animation-delay: -1.5s; }
+  .ink .rise.r5 { animation-duration: 9s; animation-delay: -6s; }
+  .ink .rise.r6 { animation-duration: 11s; animation-delay: -2.5s; }
+
+  /* ---------- 面纱：横贯全屏的薄纱 ---------- */
+  .ink .veilLayer {
+    position: absolute; inset: -12% -8%;
+    background:
+      repeating-linear-gradient(90deg, rgba(233, 229, 219, .055) 0 2px, transparent 2px 96px),
+      repeating-linear-gradient(90deg, rgba(233, 229, 219, .03) 0 1px, transparent 1px 37px),
+      radial-gradient(130% 70% at 50% -6%, rgba(233, 229, 219, .16), rgba(233, 229, 219, 0) 62%),
+      radial-gradient(120% 60% at 50% 106%, rgba(77, 71, 230, .14), rgba(77, 71, 230, 0) 66%);
+    mix-blend-mode: screen;
+    animation: veilSway 17s ease-in-out infinite alternate;
+  }
+
+  .shade {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(120% 90% at 50% 46%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .34) 58%, rgba(0, 0, 0, .86) 100%),
+      linear-gradient(180deg, rgba(0, 0, 0, .56), rgba(0, 0, 0, .06) 28%, rgba(0, 0, 0, .14) 70%, rgba(0, 0, 0, .74));
+  }
+  .grain {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    opacity: .55; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .17 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  #ash { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+
+  .app {
+    position: relative; z-index: 3;
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh; max-width: 1240px; margin: 0 auto;
+  }
+
+  /* ---------- 手绘面板：外框为「表」，内框为「里」 ---------- */
+  .panel { position: relative; padding: 15px 17px 14px; background: linear-gradient(180deg, rgba(6, 6, 9, .66), rgba(6, 6, 9, .5)); }
+  .panel::before, .panel::after {
+    content: ''; position: absolute; pointer-events: none;
+    filter: url(#rough);
+  }
+  .panel::before {
+    inset: 0;
+    border: 1.6px solid var(--bone-soft);
+    border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  }
+  .panel::after {
+    inset: 5px 4px 4px 5px;
+    border: 1.2px dashed var(--blue-soft);
+    border-radius: 18px 255px 12px 235px / 235px 12px 255px 18px;
+  }
+  .panel > *:not(.veilCover) { position: relative; z-index: 1; }
+
+  /* 汤面上的面纱：悬停时掀开 */
+  .veilCover {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      repeating-linear-gradient(100deg, rgba(233, 229, 219, .075) 0 1px, transparent 1px 7px),
+      radial-gradient(130% 100% at 50% -10%, rgba(233, 229, 219, .2), rgba(233, 229, 219, .05) 58%, rgba(233, 229, 219, 0) 100%);
+    mix-blend-mode: screen;
+    opacity: .9; transition: opacity .5s ease;
+  }
+  .panel.surface:hover .veilCover { opacity: .12; }
+
+  .ptitle {
+    margin: 0 0 10px; font-size: 15px; letter-spacing: .32em; font-weight: 600; color: var(--bone);
+    display: flex; align-items: center; gap: 9px; filter: url(#roughText);
+  }
+  .ptitle .cnt { font-size: 12px; letter-spacing: 0; color: var(--dim); font-weight: 400; }
+  .ptitle .rule {
+    flex: 1 1 auto; height: 1px; margin-left: 2px;
+    background: repeating-linear-gradient(90deg, var(--bone-soft) 0 7px, transparent 7px 12px);
+  }
+  .ptitle .doodle { width: 18px; height: 18px; flex: 0 0 auto; color: var(--bone); opacity: .85; }
+
+  /* 表 / 里 印 */
+  .seal {
+    flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 2px;
+    font-size: 12px; font-style: normal; font-weight: 700; letter-spacing: 0; line-height: 1;
+    color: var(--bone); border: 1.4px solid var(--blood-soft); background: rgba(179, 38, 30, .18);
+    border-radius: 6px 3px 7px 4px / 4px 7px 3px 6px;
+    transform: rotate(-5deg); filter: url(#roughText);
+  }
+  .seal.li { color: #cbc9ff; border-color: var(--blue-soft); background: rgba(77, 71, 230, .2); transform: rotate(4deg); }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+    padding: 11px 16px 6px;
+  }
+  .brand { position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; min-width: 0; }
+  .brand .brandEye { width: 30px; height: 18px; flex: 0 0 auto; color: var(--bone); opacity: .9; filter: url(#roughText); }
+  .brand b {
+    position: relative; display: block;
+    font-size: 23px; letter-spacing: .42em; text-indent: .42em; font-weight: 600; color: var(--bone);
+    text-shadow: 2px 0 0 rgba(179, 38, 30, .6), 0 0 14px rgba(0, 0, 0, .9);
+    filter: url(#roughText);
+    animation: flick 9s infinite steps(1);
+  }
+  /* 标题的失焦重影：看不清的那一层 */
+  .brand b::after {
+    content: attr(data-t);
+    position: absolute; left: 0; top: 0; z-index: -1;
+    transform: translate(6px, -4px);
+    color: var(--blue); opacity: .6; filter: blur(5px);
+    pointer-events: none; white-space: nowrap;
+  }
+  @keyframes flick {
+    0%, 100% { opacity: 1; }
+    91% { opacity: 1; } 92% { opacity: .3; } 93% { opacity: 1; }
+    95% { opacity: .55; } 96% { opacity: 1; }
+  }
+  .topbar .right { display: flex; align-items: center; justify-content: flex-end; gap: 9px; min-width: 0; }
+  .topbar .left { display: flex; align-items: center; min-width: 0; }
+  .toolEntry {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+    border: 1.5px solid var(--bone-faint); border-radius: 225px 10px 255px 10px / 10px 255px 10px 225px;
+    background: rgba(0, 0, 0, .42); color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap;
+  }
+  .toolEntry:hover { color: var(--bone); border-color: var(--bone-soft); }
+  .toolEntry svg { width: 14px; height: 14px; }
+  .roleBadge {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 5px 13px;
+    border: 1.5px solid var(--bone-faint); border-radius: 225px 10px 255px 10px / 10px 255px 10px 225px;
+    background: rgba(0, 0, 0, .44); color: var(--bone); font-size: 13px; white-space: nowrap;
+  }
+  .roleBadge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  .iconBtn {
+    flex: 0 0 auto; width: 34px; height: 34px; cursor: pointer; padding: 0;
+    display: grid; place-items: center; color: var(--bone);
+    border: 1.5px solid var(--bone-faint); border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+    background: rgba(0, 0, 0, .44);
+  }
+  .iconBtn:hover { border-color: var(--blue-soft); color: #d6d4ff; }
+  .iconBtn svg { width: 17px; height: 17px; }
+
+  .err {
+    flex: 0 0 auto; margin: 4px 16px 0; border: 1.5px solid var(--blood-soft);
+    background: rgba(60, 10, 8, .58); color: #f0bdb8; border-radius: 12px 235px 14px 225px / 225px 14px 235px 12px;
+    padding: 7px 12px; font-size: 13px;
+  }
+  .lobby { flex: 1 1 auto; display: grid; place-items: center; padding: 24px; text-align: center; }
+  .lobby .box { max-width: 430px; line-height: 1.9; color: var(--dim); font-size: 14px; }
+  .lobby h3 { color: var(--bone); font-size: 20px; letter-spacing: .2em; margin: 0 0 8px; }
+
+  /* ---------- 房间布局：左汤面 / 右上提问 / 右下讨论 ---------- */
+  .room {
+    flex: 1 1 auto; min-height: 0; display: grid;
+    grid-template-columns: minmax(250px, 31%) minmax(0, 1fr);
+    gap: 16px; padding: 10px 16px 12px;
+  }
+  .left { min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: none; }
+  .left::-webkit-scrollbar { display: none; }
+  .right { min-height: 0; display: grid; grid-template-rows: minmax(0, 1.28fr) minmax(0, 1fr); gap: 14px; }
+  .pane { min-height: 0; display: flex; flex-direction: column; }
+
+  .soupText {
+    font-size: 15px; line-height: 1.95; color: #f1ede3; white-space: pre-wrap; word-break: break-word;
+    text-shadow: 1px 0 0 rgba(77, 71, 230, .35), -1px 0 0 rgba(179, 38, 30, .25);
+  }
+  .soupText.empty, .hint { font-size: 13px; color: var(--dim); line-height: 1.8; }
+  .hostLine { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cfcabd; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--bone-faint); }
+  .hostLine .avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #17161a; filter: grayscale(.5) contrast(1.15); }
+  .hostLine b { color: var(--bone); font-weight: 600; }
+  .roomInfo { margin-top: 8px; font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+
+  .remain { text-align: center; padding: 12px 10px 11px; }
+  .remain .label { font-size: 12px; color: var(--dim); letter-spacing: .16em; }
+  .remain .num { font-size: 46px; line-height: 1.08; margin: 4px 0 1px; font-weight: 700; filter: url(#roughText); }
+  .remain .num.green { color: var(--green); text-shadow: 0 0 18px rgba(147, 192, 138, .35); }
+  .remain .num.yellow { color: var(--yellow); text-shadow: 0 0 18px rgba(214, 178, 90, .35); }
+  .remain .num.red { color: var(--red); text-shadow: 0 0 18px rgba(217, 83, 74, .45); }
+  .remain .unit { font-size: 12px; color: var(--dim); letter-spacing: .1em; }
+  .remain .tiny { margin-top: 6px; font-size: 12px; color: var(--dim); }
+
+  .people { display: flex; flex-direction: column; gap: 4px; }
+  .peopleTitle { margin: 12px 0 7px; font-size: 13px; letter-spacing: .24em; color: var(--bone); display: flex; align-items: center; gap: 8px; filter: url(#roughText); }
+  .peopleTitle:first-child { margin-top: 0; }
+  .peopleTitle .rule { flex: 1 1 auto; height: 1px; background: repeating-linear-gradient(90deg, var(--bone-faint) 0 6px, transparent 6px 11px); }
+  .peopleTitle .cnt { font-size: 12px; letter-spacing: 0; color: var(--dim); font-weight: 400; }
+  .person { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 5px; }
+  .person.me { background: rgba(77, 71, 230, .12); box-shadow: inset 2px 0 0 var(--blue); }
+  .person img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #17161a; flex: 0 0 auto; filter: grayscale(.5) contrast(1.15); }
+  .person .nm { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #d9d5cb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person .tag { font-size: 11px; color: var(--dim); border: 1px solid var(--bone-faint); border-radius: 225px 8px 255px 8px / 8px 255px 8px 225px; padding: 0 7px; }
+  .person.host .tag { color: #f0bdb8; border-color: var(--blood-soft); }
+
+  /* ---------- 消息条目 ---------- */
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--bone-faint) transparent; }
+  .scroll::-webkit-scrollbar { width: 6px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--bone-faint); border-radius: 3px; }
+  .entry { position: relative; padding: 5px 2px 9px 14px; margin-bottom: 9px; border-left: 1.5px dashed var(--bone-faint); }
+  .entry::before { content: ''; position: absolute; left: -3.5px; top: 12px; width: 6px; height: 6px; background: var(--bone-soft); border-radius: 50% 40% 60% 45%; }
+  .entry.q { border-left-color: var(--blue-soft); }
+  .entry.q::before { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  .entry .head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .entry .head img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #17161a; filter: grayscale(.5) contrast(1.15); }
+  .entry .head .nm { font-size: 13px; color: var(--bone); font-weight: 600; }
+  .entry .head .tm { margin-left: auto; font-size: 11px; color: var(--dim); }
+  .entry .body { font-size: 15px; line-height: 1.75; color: #ece8de; word-break: break-word; white-space: pre-wrap; }
+  .entry.q .body::before { content: '问：'; color: #f0bdb8; }
+  .answerRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 7px; }
+  .answerBadge {
+    font-size: 14px; font-weight: 700; letter-spacing: .12em; padding: 1px 11px; color: var(--green);
+    border: 1.5px solid currentColor; border-radius: 225px 9px 255px 9px / 9px 255px 9px 225px;
+    transform: rotate(-2deg);
+  }
+  .answerBadge.no { color: var(--red); }
+  .answerBadge.yesno { color: var(--yellow); }
+  .answerBadge.irrelevant { color: var(--dim); }
+  .answerBtn {
+    border: 1.5px solid var(--bone-faint); background: rgba(0, 0, 0, .38); color: #d9d5cb; cursor: pointer;
+    border-radius: 225px 9px 255px 9px / 9px 255px 9px 225px; padding: 3px 11px; font-size: 13px;
+  }
+  .answerBtn:hover { border-color: var(--blue); color: #d6d4ff; }
+  .pending { margin-top: 6px; font-size: 12px; color: var(--dim); }
+
+  /* ---------- 输入 ---------- */
+  .composer { flex: 0 0 auto; display: flex; gap: 9px; padding-top: 9px; margin-top: 4px; border-top: 1px dashed var(--bone-faint); }
+  .composer input, .danmuBar .field, .field input, .field textarea {
+    flex: 1 1 auto; min-width: 0; color: var(--bone);
+    border: 1.5px solid var(--bone-faint); background: rgba(0, 0, 0, .44);
+    border-radius: 235px 12px 225px 12px / 12px 225px 12px 235px;
+    padding: 8px 13px; font-size: 14px;
+  }
+  .composer input::placeholder, .danmuBar .field::placeholder, .field input::placeholder, .field textarea::placeholder { color: #6f6a61; }
+  .composer input:focus, .danmuBar .field:focus, .field input:focus, .field textarea:focus { outline: none; border-color: var(--blue-soft); }
+  .composer input:disabled { opacity: .5; }
+  .btn {
+    flex: 0 0 auto; cursor: pointer; padding: 7px 16px; font-size: 14px; color: var(--bone);
+    border: 1.5px solid var(--bone-soft); background: rgba(0, 0, 0, .44);
+    border-radius: 225px 10px 255px 10px / 10px 255px 10px 225px;
+  }
+  .btn:hover { border-color: var(--blue); color: #dcdbff; box-shadow: 0 0 14px rgba(77, 71, 230, .35); }
+  .btn.primary { border-color: var(--blood-soft); background: rgba(179, 38, 30, .2); color: #f4dcd9; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+  /* ---------- 弹幕 ---------- */
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  .danmuItem {
+    position: absolute; left: 100%; white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: .06em;
+    color: #f2eee4; text-shadow: 0 2px 8px #000, 0 0 3px #000, 2px 0 0 rgba(77, 71, 230, .6), -2px 0 0 rgba(179, 38, 30, .45);
+    will-change: transform;
+  }
+  .danmuItem.danmuEmoji { display: flex; align-items: center; gap: 6px; }
+  .danmuEmoji img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 3px 8px #000); }
+  .danmuEmoji .emojiName { font-size: 13px; font-weight: 600; color: #f2eee4; text-shadow: 0 2px 6px #000; }
+  .danmuBar {
+    flex: 0 0 auto; display: flex; gap: 9px; align-items: center;
+    padding: 9px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px dashed var(--bone-faint); background: rgba(4, 4, 6, .8);
+  }
+  .emojiBtn {
+    flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; color: var(--bone);
+    border: 1.5px solid var(--bone-faint); background: rgba(0, 0, 0, .44);
+    border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  }
+  .emojiBtn svg { width: 21px; height: 21px; }
+  .emojiBtn:hover { border-color: var(--blue-soft); color: #dcdbff; }
+
+  /* ---------- 弹层 ---------- */
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(3, 3, 5, .8); display: grid; place-items: center; padding: 16px; }
+  .sheet {
+    position: relative; width: min(540px, 100%); max-height: 86vh; overflow: auto;
+    background: #0b0b0f; border: 1.5px solid var(--bone-soft);
+    border-radius: 255px 16px 225px 16px / 16px 225px 16px 255px; padding: 18px 18px 20px;
+  }
+  .sheet::after {
+    content: ''; position: absolute; inset: 5px; pointer-events: none;
+    border: 1.2px dashed var(--blue-soft);
+    border-radius: 18px 255px 12px 235px / 235px 12px 255px 18px;
+    filter: url(#rough);
+  }
+  .sheet h2 { margin: 0 0 6px; font-size: 17px; letter-spacing: .2em; color: var(--bone); font-weight: 600; }
+  .sheet .sub { font-size: 13px; color: var(--dim); margin-bottom: 12px; line-height: 1.7; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .field label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 5px; }
+  .field input, .field textarea { width: 100%; resize: vertical; }
+  .field textarea { min-height: 74px; line-height: 1.7; border-radius: 14px 235px 12px 225px / 225px 12px 235px 14px; }
+  .field input:disabled, .field textarea:disabled { opacity: .55; }
+  .modes { display: flex; gap: 10px; margin-top: 6px; }
+  .modes label { font-size: 13px; color: #d9d5cb; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .modes input { accent-color: var(--blue); }
+  .row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  .sectionTitle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--bone); margin: 15px 0 8px; letter-spacing: .16em; }
+  .emojiSheet { width: min(560px, 100%); }
+  .emojiGroups { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 12px; }
+  .emojiGroup {
+    border: 1.5px solid var(--bone-faint); background: rgba(0, 0, 0, .42); color: var(--dim); cursor: pointer;
+    border-radius: 225px 10px 255px 10px / 10px 255px 10px 225px; padding: 5px 13px; font-size: 13px;
+  }
+  .emojiGroup.on { border-color: var(--blue); color: #dcdbff; background: rgba(77, 71, 230, .2); }
+  .emojiGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+  .emojiCell {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    border: 1.5px solid var(--bone-faint); background: rgba(0, 0, 0, .38);
+    border-radius: 14px 235px 12px 225px / 225px 12px 235px 14px;
+    padding: 8px 4px 6px; transition: border-color .15s, transform .1s;
+  }
+  .emojiCell:hover { border-color: var(--blue); transform: translateY(-2px) rotate(-1deg); }
+  .emojiCell img { width: 56px; height: 56px; object-fit: contain; }
+  .emojiCell span { font-size: 12px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- 手机端 ---------- */
+  @media (max-width: 860px) {
+    body { overflow-y: auto; }
+    .app { height: auto; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .topbar { padding: 9px 12px 4px; }
+    .brand b { font-size: 18px; letter-spacing: .3em; text-indent: .3em; }
+    .brand .brandEye { width: 24px; height: 15px; }
+    .toolEntry span { display: none; }
+    .toolEntry { padding: 6px 9px; }
+    .roleBadge { font-size: 12px; padding: 4px 10px; }
+    .room { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 8px 12px 12px; }
+    .left { overflow: visible; }
+    .right { grid-template-rows: none; gap: 13px; }
+    .pane.ask { height: 62vh; min-height: 340px; }
+    .pane.talk { height: 46vh; min-height: 260px; }
+    .panel { padding: 13px 14px 13px; }
+    .soupText { font-size: 15px; }
+    .danmuBar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      background: rgba(4, 4, 6, .92);
+    }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+    .sheet { border-radius: 18px; }
+    .ink .hideSm { display: none; }
+  }
+  @media (max-width: 420px) {
+    .brand b { font-size: 16px; letter-spacing: .2em; text-indent: .2em; }
+    .remain .num { font-size: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ink .still, .ink .rewind, .ink .uf, .ink .pupil, .ink .rise, .ink .veilLayer, .brand b { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="ink" aria-hidden="true">
+  <div class="still">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <filter id="inkEdge" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="3" seed="5" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="inkLine" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="9" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="ghostBlur" x="-25%" y="-25%" width="150%" height="150%">
+        <feGaussianBlur stdDeviation="16"/>
+      </filter>
+      <filter id="hazeBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="30"/>
+      </filter>
+      <radialGradient id="irisG" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#030305"/>
+        <stop offset=".3" stop-color="#030305"/>
+        <stop offset=".34" stop-color="#8f1d17"/>
+        <stop offset=".58" stop-color="#3a35b8"/>
+        <stop offset=".9" stop-color="#0a0a14"/>
+        <stop offset="1" stop-color="#030305"/>
+      </radialGradient>
+      <g id="thorn">
+        <path d="M0 -336 L-4.5 -540 L0 -584 L4.5 -540 Z" fill="#e9e5db"/>
+        <path d="M0 -600 l10 10 -10 10 -10 -10 z" fill="none" stroke="#e9e5db" stroke-width="2"/>
+        <circle cx="0" cy="-590" r="2.6" fill="#b3261e"/>
+      </g>
+    </defs>
+
+    <!-- 泼墨：白墨团 + 垂落的墨滴 -->
+    <g filter="url(#inkEdge)" fill="#e9e5db" opacity=".12">
+      <path d="M100 240 C 200 110 430 80 570 170 C 710 260 760 400 690 520 C 620 640 420 690 280 610 C 140 530 40 370 100 240 Z"/>
+      <path d="M880 300 C 990 170 1210 150 1310 260 C 1410 370 1380 550 1260 630 C 1140 710 950 670 870 540 C 810 440 800 400 880 300 Z"/>
+      <path d="M560 630 C 660 570 830 590 890 690 C 950 790 890 890 770 910 C 650 930 520 870 480 790 C 440 710 480 680 560 630 Z"/>
+      <path d="M250 600 C 262 600 268 700 262 780 C 256 700 250 610 250 600 Z"/>
+      <path d="M420 660 C 434 660 438 760 430 860 C 424 760 416 670 420 660 Z"/>
+      <path d="M1180 660 C 1194 660 1198 750 1190 850 C 1184 750 1176 670 1180 660 Z"/>
+      <path d="M1000 640 C 1010 640 1014 720 1008 800 C 1002 720 996 650 1000 640 Z"/>
+      <circle cx="150" cy="150" r="9"/><circle cx="196" cy="118" r="5"/><circle cx="640" cy="120" r="7"/>
+      <circle cx="1320" cy="180" r="10"/><circle cx="1264" cy="140" r="5"/><circle cx="840" cy="800" r="8"/>
+    </g>
+
+    <!-- 逆流的墨：从底边向上生长 -->
+    <g filter="url(#inkEdge)" fill="#e9e5db" opacity=".2">
+      <path d="M96 900 C 104 900 110 800 104 720 C 98 800 92 900 96 900 Z"/>
+      <path d="M236 900 C 242 900 246 830 241 780 C 236 830 232 900 236 900 Z"/>
+      <path d="M1218 900 C 1226 900 1230 790 1224 700 C 1218 790 1212 900 1218 900 Z"/>
+      <path d="M1352 900 C 1358 900 1362 840 1357 790 C 1352 840 1348 900 1352 900 Z"/>
+    </g>
+
+    <!-- 面纱：自上垂下的薄纱 + 一道斜覆在眼睛上的纱 -->
+    <g filter="url(#hazeBlur)" fill="#e9e5db" opacity=".2">
+      <path d="M-80 -60 C 260 140 520 40 780 200 S 1320 320 1520 150 L1520 -60 Z"/>
+      <path d="M-80 260 C 300 420 640 300 900 460 S 1320 560 1520 420 L1520 250 C 1220 390 720 220 380 300 S 60 200 -80 160 Z" opacity=".65"/>
+      <path d="M-80 620 C 260 760 620 640 920 780 S 1340 860 1520 760 L1520 640 C 1200 760 700 620 360 700 S 40 620 -80 580 Z" opacity=".4"/>
+      <path d="M300 180 C 520 300 760 380 1120 470 L1140 640 C 780 560 500 480 260 330 Z" opacity=".5"/>
+    </g>
+
+    <!-- 尖刺放射（带符印） -->
+    <g transform="translate(720 430)" opacity=".26" filter="url(#inkLine)">
+      <use href="#thorn" transform="rotate(-64)"/>
+      <use href="#thorn" transform="rotate(-38) scale(.86)"/>
+      <use href="#thorn" transform="rotate(-14) scale(.95)"/>
+      <use href="#thorn" transform="rotate(16) scale(.9)"/>
+      <use href="#thorn" transform="rotate(42) scale(.82)"/>
+      <use href="#thorn" transform="rotate(68) scale(.92)"/>
+      <use href="#thorn" transform="rotate(104) scale(.8)"/>
+      <use href="#thorn" transform="rotate(142) scale(.88)"/>
+      <use href="#thorn" transform="rotate(196) scale(.9)"/>
+      <use href="#thorn" transform="rotate(232) scale(.84)"/>
+      <use href="#thorn" transform="rotate(288) scale(.86)"/>
+    </g>
+
+    <!-- 眼睛的失焦重影：看不清的那一层 -->
+    <g transform="translate(772 394)" filter="url(#ghostBlur)" opacity=".42">
+      <path d="M-320 0 C-210 -168 210 -168 320 0 C210 168 -210 168 -320 0 Z" fill="none" stroke="#e9e5db" stroke-width="10"/>
+      <circle r="120" fill="none" stroke="#4d47e6" stroke-width="16"/>
+      <circle r="44" fill="#e9e5db"/>
+    </g>
+
+    <!-- 巨眼本体 -->
+    <g transform="translate(720 430)" opacity=".34">
+      <path d="M-320 0 C-210 -168 210 -168 320 0 C210 168 -210 168 -320 0 Z" fill="#040407" fill-opacity=".78" stroke="#e9e5db" stroke-width="3" filter="url(#inkLine)"/>
+      <path d="M-320 0 C-210 -168 210 -168 320 0" fill="none" stroke="#e9e5db" stroke-width="8" stroke-linecap="round" filter="url(#inkLine)"/>
+      <path d="M-320 0 C-210 168 210 168 320 0" fill="none" stroke="#e9e5db" stroke-width="3" opacity=".55" filter="url(#inkLine)"/>
+      <circle r="124" fill="url(#irisG)"/>
+      <circle r="124" fill="none" stroke="#e9e5db" stroke-width="3" filter="url(#inkLine)"/>
+      <circle r="90" fill="none" stroke="#e9e5db" stroke-width="62" stroke-dasharray="2.4 8.2" opacity=".26"/>
+      <circle r="60" fill="none" stroke="#b3261e" stroke-width="3" opacity=".7" filter="url(#inkLine)"/>
+      <g stroke="#e9e5db" stroke-width="2.6" stroke-linecap="round" filter="url(#inkLine)">
+        <path d="M-250 -92 l-26 -40"/><path d="M-190 -128 l-18 -46"/><path d="M-120 -152 l-10 -50"/>
+        <path d="M-45 -164 l-4 -52"/><path d="M40 -164 l5 -52"/><path d="M120 -150 l14 -48"/>
+        <path d="M195 -126 l22 -44"/><path d="M255 -90 l28 -38"/>
+      </g>
+    </g>
+  </svg>
+  </div>
+
+  <!-- 动态层：逆流墨线 / 回溯刻度环 / 眼珠，无滤镜 -->
+  <div class="move">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <g class="upflow" fill="none" stroke="#e9e5db" stroke-width="1.8" stroke-linecap="round" opacity=".34">
+      <path class="uf a" d="M90 900 V0" stroke-dasharray="22 158"/>
+      <path class="uf b" d="M230 900 V0" stroke-dasharray="60 120"/>
+      <path class="uf c" d="M380 900 V0" stroke-dasharray="10 170"/>
+      <path class="uf d" d="M520 900 V0" stroke-dasharray="38 142"/>
+      <path class="uf e" d="M930 900 V0" stroke-dasharray="16 164"/>
+      <path class="uf f" d="M1090 900 V0" stroke-dasharray="52 128"/>
+      <path class="uf g" d="M1230 900 V0" stroke-dasharray="12 168"/>
+      <path class="uf h" d="M1360 900 V0" stroke-dasharray="30 150"/>
+    </g>
+
+    <!-- 逆流的墨滴：水往上流 -->
+    <g fill="#e9e5db">
+      <g transform="translate(160 870)"><g class="rise r1"><path d="M0 0 c-5 -9 -6 -17 0 -27 c6 10 5 18 0 27 z"/></g></g>
+      <g transform="translate(330 890)"><g class="rise r2"><path d="M0 0 c-4 -7 -5 -13 0 -21 c5 8 4 14 0 21 z"/></g></g>
+      <g transform="translate(590 880)"><g class="rise r3"><path d="M0 0 c-5 -9 -6 -17 0 -27 c6 10 5 18 0 27 z"/></g></g>
+      <g transform="translate(860 890)"><g class="rise r4"><path d="M0 0 c-4 -7 -5 -13 0 -21 c5 8 4 14 0 21 z"/></g></g>
+      <g transform="translate(1130 875)"><g class="rise r5"><path d="M0 0 c-5 -9 -6 -17 0 -27 c6 10 5 18 0 27 z"/></g></g>
+      <g transform="translate(1300 890)"><g class="rise r6"><path d="M0 0 c-4 -7 -5 -13 0 -21 c5 8 4 14 0 21 z"/></g></g>
+    </g>
+
+    <g class="hideSm" transform="translate(720 430)"><g class="rewind">
+      <circle r="292" fill="none" stroke="#e9e5db" stroke-width="1.6" stroke-dasharray="3 14" opacity=".42"/>
+      <circle r="338" fill="none" stroke="#4d47e6" stroke-width="2.4" stroke-dasharray="46 26" opacity=".5"/>
+      <circle r="384" fill="none" stroke="#e9e5db" stroke-width="1" stroke-dasharray="1 10" opacity=".32"/>
+      <path d="M0 -338 l-18 -13 v26 z" fill="#b3261e" opacity=".85"/>
+      <path d="M0 338 l18 13 v-26 z" fill="#e9e5db" opacity=".45"/>
+    </g></g>
+
+    <g transform="translate(720 430)"><g class="pupil" opacity=".5">
+      <circle r="42" fill="#020203"/>
+      <circle cx="-15" cy="-17" r="9" fill="#e9e5db" opacity=".85"/>
+      <circle cx="13" cy="14" r="4" fill="#e9e5db" opacity=".4"/>
+    </g></g>
+  </svg>
+  </div>
+
+  <div class="veilLayer"></div>
+</div>
+
+
+<!-- 手绘抖动滤镜：只作用在边框和标题上 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <filter id="roughText" x="-5%" y="-20%" width="110%" height="140%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="11" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.7" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="bg" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<canvas id="ash" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header class="topbar">
+    <div class="left">
+      <a class="toolEntry" href="/" title="返回论坛">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+        <span>返回论坛</span>
+      </a>
+    </div>
+    <div class="brand"><svg class="brandEye" viewBox="0 0 40 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12C9 4 31 4 38 12 31 20 9 20 2 12Z"/><circle cx="20" cy="12" r="4.6"/><circle cx="20" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><b data-t="海龟汤">海龟汤</b></div>
+    <div class="right">
+      <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
+      <button class="iconBtn" id="cfgOpen" type="button" title="房间设置" aria-label="房间设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1 1.5H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5-1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="err" id="err" hidden></div>
+
+  <section class="lobby" id="lobby" hidden>
+    <div class="box">
+      <h3>需要先登入论坛</h3>
+      <p>海龟汤使用论坛现有账号和头像，不需要另外注册。<br><a href="/">回到怪啖论坛登入</a></p>
+    </div>
+  </section>
+
+  <div class="room" id="game" hidden>
+    <aside class="left">
+      <section class="panel surface">
+        <h2 class="ptitle">
+          <svg class="doodle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13c0-5 3.6-8 8-8s8 3 8 8"/><path d="M2.5 13h19"/><path d="M7 13v-3M12 13V6M17 13v-3"/><path d="M6 16.5h12"/></svg>
+          <span>汤 面</span><i class="seal" title="表">表</i><span class="rule"></span>
+        </h2>
+        <i class="veilCover" aria-hidden="true"></i>
+        <div class="soupText" id="surface"></div>
+        <div class="hostLine" id="hostLine"></div>
+        <div class="roomInfo" id="roomInfo"></div>
+      </section>
+
+      <section class="panel remain">
+        <div class="label" id="remainLabel">我的剩余</div>
+        <div class="num" id="remainNum">—</div>
+        <div class="unit">次提问机会</div>
+        <div class="tiny" id="remainTiny"></div>
+      </section>
+
+      <section class="panel">
+        <div class="peopleTitle"><span>玩 家</span><span class="cnt" id="pCount"></span><span class="rule"></span></div>
+        <div class="people" id="players"></div>
+        <div class="peopleTitle"><span>旁 观</span><span class="cnt" id="sCount"></span><span class="rule"></span></div>
+        <div class="people" id="spectators"></div>
+      </section>
+    </aside>
+
+    <main class="right">
+      <section class="panel pane ask">
+        <h2 class="ptitle">
+          <svg class="doodle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 1 1 4.4 2.7c-.9.6-1.6 1.2-1.6 2.4"/><path d="M12 17.6v.2"/><circle cx="12" cy="12" r="9.5"/></svg>
+          <span>提 问 区</span><span class="cnt" id="qCnt"></span><span class="rule"></span>
+        </h2>
+        <div class="scroll" id="qScroll"><div id="questions"></div></div>
+        <div class="composer">
+          <input id="qInput" type="text" maxlength="200" placeholder="向主持人提问…">
+          <button class="btn primary" id="qSend" type="button">提问</button>
+        </div>
+      </section>
+
+      <section class="panel pane talk">
+        <h2 class="ptitle">
+          <svg class="doodle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17v11h-9l-4.5 3.6v-3.6h-3.5z"/><path d="M7.5 10h9M7.5 13.2h6"/></svg>
+          <span>讨 论 区</span><span class="cnt" id="dCnt"></span><span class="rule"></span>
+        </h2>
+        <div class="scroll" id="dScroll"><div id="discussions"></div></div>
+        <div class="composer">
+          <input id="dInput" type="text" maxlength="300" placeholder="自由讨论，主持人不会回复…">
+          <button class="btn" id="dSend" type="button">发言</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="danmuBar" id="danmuBar" hidden>
+    <button class="emojiBtn" type="button" id="emojiOpen" title="发表情包" aria-label="发表情包">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+    </button>
+    <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕吧~">
+    <button class="btn" type="button" id="danmuSend">发送</button>
+  </div>
+</div>
+
+<div id="danmuLayer" aria-hidden="true"></div>
+
+<div class="modal" id="emojiModal" hidden>
+  <div class="sheet emojiSheet">
+    <h2>表情包</h2>
+    <div class="emojiGroups" id="emojiGroups"></div>
+    <div class="emojiGrid" id="emojiGrid"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" type="button" id="emojiClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="cfgModal" hidden>
+  <div class="sheet">
+    <h2>房间设置</h2>
+    <div class="sub">只有一个房间。主持席先到先得，可以随时释放；人数满了只能旁观，但观众也能发弹幕。</div>
+    <div class="row" id="hostActions"></div>
+    <div class="sectionTitle">人数与提问限制</div>
+    <div class="grid2">
+      <div class="field"><label for="cfgCap">玩家人数（2–30）</label><input id="cfgCap" type="number" min="2" max="30" step="1"></div>
+      <div class="field"><label for="cfgPer">每人提问次数（默认 10）</label><input id="cfgPer" type="number" min="1" max="99" step="1"></div>
+      <div class="field"><label for="cfgTotal">全体提问次数（默认 50）</label><input id="cfgTotal" type="number" min="1" max="999" step="1"></div>
+      <div class="field">
+        <label>提问限制</label>
+        <div class="modes">
+          <label><input type="radio" name="cfgMode" value="person">每人 n 次</label>
+          <label><input type="radio" name="cfgMode" value="total">全体 m 次</label>
+        </div>
+      </div>
+    </div>
+    <div class="sectionTitle">汤面（所有人可见）<i class="seal" title="表">表</i></div>
+    <div class="field"><textarea id="cfgSurface" maxlength="2000" placeholder="写下故事的表面…"></textarea></div>
+    <div class="sectionTitle">汤底（只有主持人可见）<i class="seal li" title="里">里</i></div>
+    <div class="field"><textarea id="cfgBottom" maxlength="2000" placeholder="写下真相，只有你能看到…"></textarea></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" type="button" id="cfgSave">保存设置</button>
+      <button class="btn" type="button" id="cfgNew" hidden>新的一汤（清空提问）</button>
+      <button class="btn" type="button" id="cfgClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var view = null;
+  var qSig = '', dSig = '';
+
+  function showError(msg) {
+    var el = $('err'); el.textContent = msg || ''; el.hidden = !msg;
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmtTime(ts) {
+    var d = new Date(ts || Date.now());
+    function p(n) { return String(n).padStart(2, '0'); }
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function personNode(m, tag) {
+    var row = el('div', 'person' + (m.me ? ' me' : '') + (tag === '主持人' ? ' host' : ''));
+    if (m.avatar) {
+      var img = el('img'); img.src = m.avatar; img.alt = ''; img.loading = 'lazy';
+      row.appendChild(img);
+    } else {
+      row.appendChild(el('span', 'hint', '·'));
+    }
+    row.appendChild(el('span', 'nm', m.name));
+    if (tag) row.appendChild(el('span', 'tag', tag));
+    return row;
+  }
+  function avatarNode(m) {
+    var img = el('img');
+    img.src = m.avatar || '/assets/banned.svg';
+    img.alt = ''; img.loading = 'lazy';
+    img.className = 'avatar';
+    return img;
+  }
+
+  function act(payload) {
+    return fetch('/api/soup/act', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '操作失败'); return null; }
+        showError(''); return out.j;
+      }).catch(function () { showError('网络错误，请重试。'); return null; });
+  }
+
+  function loadState() {
+    return fetch('/api/soup/state', { credentials: 'same-origin' })
+      .then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+      })
+      .then(function (out) {
+        if (!out.ok) {
+          $('game').hidden = true; $('danmuBar').hidden = true; $('lobby').hidden = false;
+          $('roleText').textContent = out.status === 401 ? '未登入' : '暂不可用';
+          return null;
+        }
+        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
+        render(out.j);
+        return out.j;
+      })
+      .catch(function () { showError('无法连接论坛服务。'); });
+  }
+
+  function renderQuestions(v) {
+    var box = $('questions');
+    var sig = v.questions.map(function (q) { return q.id + (q.answer || ''); }).join(',');
+    if (sig !== qSig) {
+      qSig = sig; box.textContent = '';
+      if (!v.questions.length) box.appendChild(el('div', 'hint', '还没有人提问。'));
+      v.questions.forEach(function (q) {
+        var n = el('div', 'entry q');
+        var head = el('div', 'head');
+        head.appendChild(avatarNode(q));
+        head.appendChild(el('span', 'nm', q.byName));
+        head.appendChild(el('span', 'tm', fmtTime(q.at)));
+        n.appendChild(head);
+        n.appendChild(el('div', 'body', q.text));
+        if (q.answer) {
+          var row = el('div', 'answerRow');
+          row.appendChild(el('span', 'answerBadge ' + q.answer, q.answerLabel));
+          if (q.answeredBy) row.appendChild(el('span', 'hint', '· ' + q.answeredBy + ' 回复'));
+          n.appendChild(row);
+        } else if (v.viewerRole === 'host') {
+          var answers = [['yes', '是'], ['no', '不是'], ['yesno', '是或不是'], ['irrelevant', '无关']];
+          var bar = el('div', 'answerRow');
+          answers.forEach(function (pair) {
+            var b = el('button', 'answerBtn', pair[1]);
+            b.type = 'button';
+            b.onclick = function () { act({ type: 'answer', id: q.id, answer: pair[0] }); };
+            bar.appendChild(b);
+          });
+          n.appendChild(bar);
+        } else {
+          n.appendChild(el('div', 'pending', '等待主持人回复'));
+        }
+        box.appendChild(n);
+      });
+      $('qScroll').scrollTop = $('qScroll').scrollHeight;
+    }
+    $('qCnt').textContent = v.questions.length ? '(' + v.questions.length + ')' : '';
+  }
+
+  function renderDiscussions(v) {
+    var box = $('discussions');
+    var sig = v.discussions.map(function (d) { return d.id; }).join(',');
+    if (sig !== dSig) {
+      dSig = sig; box.textContent = '';
+      if (!v.discussions.length) box.appendChild(el('div', 'hint', '还没有人发言，讨论区主持人不会回复。'));
+      v.discussions.forEach(function (d) {
+        var n = el('div', 'entry');
+        var head = el('div', 'head');
+        head.appendChild(avatarNode(d));
+        head.appendChild(el('span', 'nm', d.byName));
+        head.appendChild(el('span', 'tm', fmtTime(d.at)));
+        n.appendChild(head);
+        n.appendChild(el('div', 'body', d.text));
+        box.appendChild(n);
+      });
+      $('dScroll').scrollTop = $('dScroll').scrollHeight;
+    }
+    $('dCnt').textContent = v.discussions.length ? '(' + v.discussions.length + ')' : '';
+  }
+
+  function render(v) {
+    view = v;
+    var roleText = { host: '主持人', player: '玩家', spectator: '旁观中', guest: '未进入' };
+    $('roleText').textContent = roleText[v.viewerRole] || '连接中';
+    $('surface').textContent = v.puzzle.surface || '主持人还没有写下汤面。';
+    $('surface').className = 'soupText' + (v.puzzle.surface ? '' : ' empty');
+
+    var hostLine = $('hostLine'); hostLine.textContent = '';
+    if (v.host) {
+      hostLine.appendChild(avatarNode(v.host));
+      hostLine.appendChild(el('b', '', v.host.name));
+      hostLine.appendChild(el('span', 'hint', '主持'));
+    } else {
+      hostLine.appendChild(el('span', 'hint', '主持席空着，点右上角齿轮申请。'));
+    }
+
+    $('roomInfo').textContent = '玩家上限 ' + v.capacity + ' 人 · ' +
+      (v.limitMode === 'person' ? ('每人 ' + v.perPerson + ' 次提问') : ('全体 ' + v.totalLimit + ' 次提问'));
+
+    var hostView = v.viewerRole === 'host';
+    var value = hostView ? v.remaining.total : (v.limitMode === 'total' ? v.remaining.total : v.remaining.personal);
+    $('remainLabel').textContent = (hostView || v.limitMode === 'total') ? '全体剩余' : '我的剩余';
+    $('remainNum').textContent = String(value);
+    $('remainNum').className = 'num ' + (value > 10 ? 'green' : (value >= 5 ? 'yellow' : 'red'));
+    $('remainTiny').textContent = '已用 ' + (hostView ? v.remaining.usedTotal : v.remaining.usedByMe) + ' 次';
+
+    var pl = $('players'); pl.textContent = '';
+    $('pCount').textContent = '(' + v.players.length + '/' + v.capacity + ')';
+    v.players.forEach(function (p) { pl.appendChild(personNode(p, v.host && p.id === v.host.id ? '主持人' : '')); });
+    if (!v.players.length) pl.appendChild(el('div', 'hint', '还没有玩家。'));
+    var sp = $('spectators'); sp.textContent = '';
+    $('sCount').textContent = '(' + v.spectators.length + ')';
+    v.spectators.forEach(function (p) { sp.appendChild(personNode(p, '')); });
+    if (!v.spectators.length) sp.appendChild(el('div', 'hint', '满员后后来的人会坐在这里。'));
+
+    renderQuestions(v); renderDiscussions(v);
+
+    var qInput = $('qInput');
+    qInput.disabled = !v.canAsk;
+    qInput.placeholder = v.viewerRole === 'spectator' ? '人满了，只能旁观发弹幕' :
+      (v.viewerRole === 'host' ? '主持人只在提问区回复' : (v.remaining.personal <= 0 ? '提问次数用完了' : '向主持人提问…'));
+    $('qSend').disabled = !v.canAsk;
+    var dInput = $('dInput');
+    dInput.disabled = !v.canDiscuss;
+    dInput.placeholder = v.viewerRole === 'player' ? '自由讨论，主持人不会回复…' : '只有玩家可以在讨论区发言';
+    $('dSend').disabled = !v.canDiscuss;
+  }
+
+  function sendAsk() {
+    var input = $('qInput');
+    var text = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 200);
+    if (!text) return;
+    act({ type: 'ask', text: text }).then(function (v) { if (v) { input.value = ''; render(v); } });
+  }
+  function sendDiscuss() {
+    var input = $('dInput');
+    var text = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+    if (!text) return;
+    act({ type: 'discuss', text: text }).then(function (v) { if (v) { input.value = ''; render(v); } });
+  }
+  $('qSend').onclick = sendAsk;
+  $('dSend').onclick = sendDiscuss;
+  $('qInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendAsk(); } });
+  $('dInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDiscuss(); } });
+
+  /* ---------- 房间设置 ---------- */
+  function modeInput() {
+    return Array.prototype.filter.call(document.getElementsByName('cfgMode'), function (r) { return r.checked; })[0];
+  }
+  function openCfg() {
+    if (!view) return;
+    var host = view.viewerRole === 'host';
+    $('cfgCap').value = view.capacity;
+    $('cfgPer').value = view.perPerson;
+    $('cfgTotal').value = view.totalLimit;
+    $('cfgSurface').value = view.puzzle.surface;
+    $('cfgBottom').value = view.puzzle.bottom;
+    Array.prototype.forEach.call(document.getElementsByName('cfgMode'), function (r) { r.checked = (r.value === view.limitMode); });
+    [$('cfgCap'), $('cfgPer'), $('cfgTotal'), $('cfgSurface'), $('cfgBottom')].forEach(function (n) { n.disabled = !host; });
+    $('cfgSave').hidden = !host;
+    $('cfgNew').hidden = !host;
+    var acts = $('hostActions'); acts.textContent = '';
+    if (host) {
+      var b = el('button', 'btn', '释放主持席'); b.type = 'button';
+      b.onclick = function () { act({ type: 'releaseHost' }).then(function (v) { if (v) { $('cfgModal').hidden = true; render(v); } }); };
+      acts.appendChild(b);
+    } else if (!view.host) {
+      var c = el('button', 'btn primary', '申请成为主持人'); c.type = 'button';
+      c.onclick = function () { act({ type: 'claimHost' }).then(function (v) { if (v) { render(v); openCfg(); } }); };
+      acts.appendChild(c);
+    } else {
+      acts.appendChild(el('span', 'hint', '当前主持人：' + view.host.name + (view.viewerRole === 'spectator' ? ' · 你在旁观' : '')));
+    }
+    $('cfgModal').hidden = false;
+  }
+  $('cfgOpen').onclick = openCfg;
+  $('cfgClose').onclick = function () { $('cfgModal').hidden = true; };
+  $('cfgModal').addEventListener('click', function (e) { if (e.target === $('cfgModal')) $('cfgModal').hidden = true; });
+  $('cfgSave').onclick = function () {
+    var m = modeInput();
+    act({
+      type: 'config',
+      capacity: Number($('cfgCap').value),
+      perPerson: Number($('cfgPer').value),
+      totalLimit: Number($('cfgTotal').value),
+      limitMode: m ? m.value : 'person',
+      surface: $('cfgSurface').value,
+      bottom: $('cfgBottom').value
+    }).then(function (v) { if (v) { $('cfgModal').hidden = true; render(v); } });
+  };
+  $('cfgNew').onclick = function () {
+    act({ type: 'newPuzzle' }).then(function (v) { if (v) { render(v); openCfg(); } });
+  };
+
+  /* ---------- 弹幕（与狼人房同一套） ---------- */
+  var danmuLane = 0;
+  function flyDanmu(n) {
+    var lanes = Math.max(1, Math.floor((window.innerHeight - 80) / 72));
+    n.style.top = (12 + (danmuLane++ % lanes) * 72) + 'px';
+    $('danmuLayer').appendChild(n);
+    var width = n.offsetWidth || 200;
+    var duration = Math.max(6000, Math.min(14000, Math.round((window.innerWidth + width) / 0.18)));
+    n.style.transition = 'transform ' + duration + 'ms linear';
+    requestAnimationFrame(function () { n.style.transform = 'translateX(calc(-100vw - ' + width + 'px))'; });
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, duration + 200);
+  }
+  function spawnDanmu(text) { flyDanmu(el('div', 'danmuItem', text)); }
+  function spawnEmojiDanmu(emoji) {
+    if (!emoji || !emoji.url) return;
+    var n = el('div', 'danmuItem danmuEmoji');
+    var img = el('img'); img.src = emoji.url; img.alt = emoji.name || '表情';
+    n.appendChild(img);
+    if (emoji.name) n.appendChild(el('span', 'emojiName', emoji.name));
+    flyDanmu(n);
+  }
+  function sendDanmu() {
+    var input = $('danmuText');
+    var text = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+    if (!text) return;
+    fetch('/api/soup/danmu', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '弹幕发送失败'); return; }
+        showError(''); input.value = '';
+      }).catch(function () { showError('弹幕发送失败，请重试。'); });
+  }
+  $('danmuSend').onclick = sendDanmu;
+  $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
+
+  /* ---------- 表情包面板（复用论坛全站表情，只读只发） ---------- */
+  var emojiCache = null, emojiGroup = null;
+  function loadEmojis() {
+    if (emojiCache) { renderEmojiPanel(); return; }
+    fetch('/api/emojis', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        emojiCache = d || { groups: [], emojis: [] };
+        emojiGroup = (emojiCache.groups[0] || {}).id || null;
+        renderEmojiPanel();
+      })
+      .catch(function () { $('emojiGrid').textContent = '表情加载失败，请重试。'; });
+  }
+  function renderEmojiPanel() {
+    var groups = $('emojiGroups'), grid = $('emojiGrid');
+    groups.textContent = ''; grid.textContent = '';
+    (emojiCache.groups || []).forEach(function (g) {
+      var b = el('button', 'emojiGroup' + (g.id === emojiGroup ? ' on' : ''), g.name);
+      b.type = 'button';
+      b.onclick = function () { emojiGroup = g.id; renderEmojiPanel(); };
+      groups.appendChild(b);
+    });
+    var list = (emojiCache.emojis || []).filter(function (e) { return e.groupId === emojiGroup; });
+    if (!list.length) { grid.appendChild(el('div', 'hint', '这个分组还没有表情。')); return; }
+    list.forEach(function (e) {
+      var cell = el('div', 'emojiCell');
+      var img = el('img'); img.src = e.url; img.alt = e.name || '表情';
+      cell.appendChild(img);
+      cell.appendChild(el('span', '', e.name || '表情'));
+      cell.title = '发送表情：' + (e.name || '表情');
+      cell.onclick = function () {
+        fetch('/api/soup/danmu', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emojiId: e.id })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (out) { if (out.ok) $('emojiModal').hidden = true; else showError(out.j.error || '表情发送失败'); })
+          .catch(function () { showError('表情发送失败，请重试。'); });
+      };
+      grid.appendChild(cell);
+    });
+  }
+  $('emojiOpen').onclick = function () { $('emojiModal').hidden = false; loadEmojis(); };
+  $('emojiClose').onclick = function () { $('emojiModal').hidden = true; };
+  $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
+
+  /* ---------- 飘灰：只做氛围，不参与任何交互 ---------- */
+  (function () {
+    var cv = $('ash');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d'), w = 0, h = 0, dots = [];
+    function resize() {
+      w = cv.width = window.innerWidth; h = cv.height = window.innerHeight;
+      var n = Math.max(18, Math.min(46, Math.round(w / 42)));
+      dots = [];
+      for (var i = 0; i < n; i++) {
+        dots.push({
+          x: Math.random() * w, y: Math.random() * h,
+          r: Math.random() * 1.6 + .5,
+          vx: (Math.random() - .5) * .22, vy: -(Math.random() * .28 + .06),
+          a: Math.random() * .45 + .12, s: Math.random() * 6.28
+        });
+      }
+    }
+    function tick() {
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < dots.length; i++) {
+        var d = dots[i];
+        d.s += .012;
+        d.x += d.vx + Math.sin(d.s) * .18;
+        d.y += d.vy;
+        if (d.y < -6) { d.y = h + 6; d.x = Math.random() * w; }
+        if (d.x < -6) d.x = w + 6; else if (d.x > w + 6) d.x = -6;
+        ctx.globalAlpha = d.a * (.6 + .4 * Math.sin(d.s * 1.7));
+        ctx.fillStyle = '#d8d2c6';
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.2832); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (!document.hidden) requestAnimationFrame(tick); else setTimeout(tick, 400);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(tick);
+  })();
+
+  loadState();
+  var es = new EventSource('/api/events?soup=1');
+  es.addEventListener('soup', function (e) { try { render(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener('soup_danmu', function (e) {
+    try {
+      var d = JSON.parse(e.data);
+      if (d.kind === 'emoji' && d.emoji) spawnEmojiDanmu(d.emoji);
+      else if (d.text) spawnDanmu(String(d.text));
+    } catch (_) {}
+  });
+  /* 自愈同步：常态 10 秒兜底；SSE 断线时加速到 3.5 秒，重连成功/回前台立即补拉，
+     避免手机切后台或网络抖动后，对方的操作必须手动刷新才看得到。 */
+  var pollMs = 10000, pollTimer = null;
+  function armPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = setInterval(function () { if (!document.hidden) loadState(); }, pollMs); }
+  es.addEventListener('open', function () { pollMs = 10000; armPoll(); loadState(); });
+  es.addEventListener('error', function () { pollMs = 3500; armPoll(); if (!document.hidden) loadState(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) loadState(); });
+  window.addEventListener('pagehide', function () { if (pollTimer) clearInterval(pollTimer); try { es.close(); } catch (_) {} });
+  armPoll();
+})();
+</script>
+<script src="/assets/store-player.js?v=3"></script>
+</body>
+</html>

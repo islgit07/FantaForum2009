@@ -6,6 +6,7 @@
 <link rel="icon" type="image/webp" href="/assets/openeye.webp">
 <title>怪啖论坛 · 帖子</title>
 <link rel="stylesheet" href="/assets/forum.css">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
 </head>
 <body data-section="thread" data-section-name="帖子">
 <header id="site-header"></header>
@@ -33,15 +34,17 @@
         <div id="replies"></div>
         <div class="reply-target" id="reply-target" hidden></div>
         <form id="reply-form" style="margin-top:14px">
-          <textarea class="field" id="reply-text" rows="3" maxlength="2000" placeholder="写下你的评论…"></textarea>
-          <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" type="button" id="reply-emoji" title="表情包">表情</button><button class="btn primary" type="submit">发送评论</button></div>
+          <textarea class="field" id="reply-text" rows="3" maxlength="5000" placeholder="写下你的评论…"></textarea>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" type="button" id="reply-emoji" title="表情包">表情</button><button class="btn primary" type="submit">发送评论</button><label class="ff-md-choice"><input type="checkbox" id="reply-md">使用 Markdown</label></div>
         </form>
       </div>
     </section>
   </main>
 </div>
 
-<script src="/assets/forum.js"></script>
+<script src="/assets/forum.js"></script><script src="/assets/image-lightbox.js?v=20091217a"></script>
+<script src="/assets/markdown-it-15.1.0.min.js"></script>
+<script src="/assets/ff-markdown.js?v=1"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -55,10 +58,17 @@ let me = null, cur = null, replyTarget = null;
 function userAttr(authorId, no) {
   return (authorId && authorId !== 'admin' && !no) ? ' data-user="' + FF.esc(authorId) + '"' : '';
 }
+/* 头像专用：酒店广告位即使没有主页也可点（data-hotel 决定跳转方式） */
+function avatarAttr(authorId, no) {
+  const hotel = FF.hotelMode(authorId);
+  const clickable = authorId && authorId !== 'admin' && (!no || !!hotel);
+  if (!clickable) return '';
+  return ' data-user="' + FF.esc(authorId) + '"' + (hotel ? ' data-hotel="' + hotel + '"' : '');
+}
 function avatarHtml(author, avatar, authorId, cls, no) {
   return avatar
-    ? '<img class="' + cls + '" src="' + FF.esc(avatar) + '" alt="头像"' + userAttr(authorId, no) + '>'
-    : '<span class="' + cls + ' avatar-ph"' + userAttr(authorId, no) + '>' + FF.esc(String(author || '?').slice(0, 1)) + '</span>';
+    ? '<img class="' + cls + '" src="' + FF.esc(avatar) + '" alt="头像"' + avatarAttr(authorId, no) + '>'
+    : '<span class="' + cls + ' avatar-ph"' + avatarAttr(authorId, no) + '>' + FF.esc(String(author || '?').slice(0, 1)) + '</span>';
 }
 
 function render(d) {
@@ -67,14 +77,22 @@ function render(d) {
   document.title = t.title + ' · 怪啖论坛';
   $('chan-name').textContent = d.channel ? '频道：' + d.channel.name : '帖子详情';
   $('t-title').textContent = t.title + (t.pinned ? ' 〔置顶〕' : '') + (t.locked ? ' 〔封锁〕' : '');
-  $('t-meta').textContent = (t.deleted ? '已删除' : FF.fmtTime(t.createdAt) + ' 发布');
+  $('t-meta').textContent = (t.deleted ? '已删除' : FF.fmtTime(t.createdAt) + ' 发布' + (t.editedAt ? ' · 已编辑 ' + FF.fmtTime(t.editedAt) : ''));
   const seal = document.getElementById('lock-seal');
   seal.hidden = !t.locked;
   seal.innerHTML = t.locked
     ? '<span class="lock-stripes"></span><span class="lock-label">⛔ 此帖已封锁 · 禁止回复</span><span class="lock-stripes"></span>'
     : '';
   $('replies').classList.toggle('locked-dim', !!t.locked);
-  FF.fillText($('t-body'), t.body);
+  const postBody = $('t-body');
+  const formatted = !!(t.markdown && window.forumMarkdown);
+  postBody.classList.toggle('ff-md', formatted);
+  if (formatted) {
+    postBody.classList.remove('ff-emoji-host');
+    delete postBody._ffText;
+    delete postBody._ffMentions;
+    postBody.innerHTML = window.forumMarkdown(t);
+  } else FF.fillText(postBody, t.body, t.mentions);
   $('t-images').innerHTML = (t.images || []).map(x => '<img loading="lazy" decoding="async" src="' + FF.esc(x) + '" alt="帖子配图">').join('');
   $('t-body').classList.toggle('del-mark', !!t.deleted);
   $('reply-count').textContent = t.replyCount + ' 条';
@@ -88,16 +106,17 @@ function render(d) {
     bar.hidden = false;
   } else {
     const likeBtn = logged ? '<button class="btn like-btn' + (t.likedByMe ? ' liked' : '') + '" type="button" data-act="like">♥ ' + t.likes + '</button>' : '<span class="btn-mimic">♥ ' + t.likes + '</span>';
+    const editBtn = (logged && isOwner) ? '<button class="btn" type="button" data-act="edit">编辑</button>' : '';
     const lockBtn = (isAdmin || isOwner) ? '<button class="btn' + (t.locked ? '' : ' ghost') + '" type="button" data-act="lock">' + (t.locked ? '解除封锁' : '禁止回复') + '</button>' : '';
     const pinBtn = isAdmin ? '<button class="btn' + (t.pinned ? '' : ' ghost') + '" type="button" data-act="pin">' + (t.pinned ? '取消置顶' : '置顶') + '</button>' : '';
     const delBtn = (isAdmin || isOwner) ? '<button class="btn danger" type="button" data-act="del">删除</button>' : '';
     bar.innerHTML =
       '<div class="tm-person">' +
         avatarHtml(t.author, t.avatar, t.authorId, 'tm-avatar', t.anon || t.authorNoProfile) +
-        '<div class="tm-id"><span class="tm-name"' + userAttr(t.authorId, t.anon || t.authorNoProfile) + '>' + FF.esc(t.author) + '</span>' + adminBadge(t.authorId) + (t.authorMuted ? '<span class="mute-tag">已禁言</span>' : '') +
-        '<span class="tm-time">' + FF.fmtTime(t.createdAt) + ' 发布</span></div>' +
+        '<div class="tm-id"><span class="tm-name"' + userAttr(t.authorId, t.anon || t.authorNoProfile) + '>' + FF.esc(t.author) + '</span>' + (t.authorBanned ? '<span class="ban-tag">已禁封</span>' : '') + adminBadge(t.authorId) + (t.authorMuted ? '<span class="mute-tag">已禁言</span>' : '') +
+        '<span class="tm-time">' + FF.fmtTime(t.createdAt) + ' 发布' + (t.editedAt ? ' · 已编辑 ' + FF.fmtTime(t.editedAt) : '') + '</span></div>' +
       '</div>' +
-      '<div class="tm-ops">' + likeBtn + lockBtn + pinBtn + delBtn + '</div>';
+      '<div class="tm-ops">' + likeBtn + editBtn + lockBtn + pinBtn + delBtn + '</div>';
     bar.hidden = false;
   }
   if (t.deleted) {
@@ -129,12 +148,14 @@ function renderReplies(t, isAdmin, isOwner, logged) {
     return '<div class="reply-item' + (gone ? ' deleted' : '') + (r.pinned ? ' pinned' : '') + '" data-floor="' + r.floor + '">' +
       '<div class="rp-head">' +
         avatarHtml(r.author, r.avatar, r.authorId, 'rp-avatar', r.authorNoProfile) +
-        '<div class="rp-id"><span class="rp-name"' + userAttr(r.authorId, r.authorNoProfile) + '>' + FF.esc(r.author) + '</span>' + adminBadge(r.authorId) + (r.authorMuted ? '<span class="mute-tag">已禁言</span>' : '') +
+        '<div class="rp-id"><span class="rp-name"' + userAttr(r.authorId, r.authorNoProfile) + '>' + FF.esc(r.author) + '</span>' + (r.authorBanned ? '<span class="ban-tag">已禁封</span>' : '') + adminBadge(r.authorId) + (r.authorMuted ? '<span class="mute-tag">已禁言</span>' : '') +
         '<span class="rp-floor">#' + r.floor + '楼</span>' +
         (r.pinned ? '<span class="pin-tag">置顶</span>' : '') +
         '<span class="rp-time">' + FF.fmtTime(r.createdAt) + '</span></div>' +
       '</div>' +
-      '<div class="rp-body">' + quote + '<span class="rp-text' + (gone ? ' del-mark' : '') + '">' + FF.renderText(r.body) + '</span></div>' +
+      '<div class="rp-body">' + quote + (r.markdown && window.forumMarkdown
+        ? '<div class="rp-text ff-md">' + window.forumMarkdown(r) + '</div>'
+        : '<span class="rp-text' + (gone ? ' del-mark' : '') + '">' + FF.renderText(r.body, r.mentions) + '</span>') + '</div>' +
       ops +
     '</div>';
   }).join('') : '<p class="hint">还没有评论，来抢沙发吧。</p>';
@@ -150,10 +171,90 @@ function setReplyTarget(r) {
   $('reply-text').focus();
 }
 
+/* 图片压缩（与频道页发帖同款） */
+function readImage(file, maxEdge) {
+  return new Promise((resolve, reject) => {
+    if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 64 * 1024 * 1024)
+      return reject(new Error('请选择 64 MB 以内的 PNG / JPG / WebP 图片。'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        try {
+          const webp = c.toDataURL('image/webp', 0.88);
+          if (webp.slice(0, 14) === 'data:image/webp') return resolve(webp);
+        } catch (e) {}
+        /* 不支持 WebP 时：照片退回 JPEG，只有带透明通道的 PNG 才保留 PNG。
+           否则 4MB 的 4K 照片会变成 20MB+ 的 PNG，撞上传上限。 */
+        resolve(c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92));
+      } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片无法打开。')); };
+    img.src = url;
+  });
+}
+
+/* 帖主编辑自己的帖子：标题、正文、配图（最多 3 张）、匿名状态（新增：发帖人编辑）
+ * 频道与发帖人不动（管理员改这些仍走后台接口） */
+function openPostEdit() {
+  const t = cur;
+  let images = (t.images || []).slice();   // 已有链接原样回传；新上传为 data URL
+  const back = FF.openModal(
+    '<h3 style="margin:0 0 12px;color:#ff5940">编辑帖子 · ' + FF.esc(t.title) + '</h3>' +
+    '<label class="lab">标题<input class="field" id="pe-title" maxlength="120" value="' + FF.esc(t.title) + '"></label>' +
+    '<label class="lab">正文<textarea class="field" id="pe-body" rows="12" maxlength="5000">' + FF.esc(t.body) + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="pe-md"' + (t.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
+    '<label class="lab">配图（最多 3 张，可选；重新选择文件会整体替换）<input type="file" id="pe-file" accept="image/png,image/jpeg,image/webp" multiple></label>' +
+    '<label class="lab" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pe-anon"' + (t.anon ? ' checked' : '') + '> 匿名发布（不显示你的网名与头像）</label>' +
+    '<div id="pe-preview" class="thread-images"></div>' +
+    '<p class="hint">仅你本人可编辑自己发布的帖子；频道与发帖人不可在此修改。</p>' +
+    '<div style="margin-top:12px"><button class="btn primary" type="button" id="pe-save">保存</button></div>' +
+    '<p class="status" id="pe-status"></p>', true);
+  const preview = () => {
+    back.querySelector('#pe-preview').innerHTML = images.map((x, i) =>
+      '<span class="pe-img"><img src="' + FF.esc(x) + '" alt="预览 ' + (i + 1) + '"><button type="button" class="btn ghost pe-rm" data-i="' + i + '">移除</button></span>'
+    ).join('');
+    back.querySelectorAll('.pe-rm').forEach(btn => {
+      btn.onclick = () => { images.splice(Number(btn.dataset.i), 1); preview(); };
+    });
+  };
+  preview();
+  back.querySelector('#pe-file').onchange = async e => {
+    const files = Array.from(e.target.files || []).slice(0, 3);
+    images = [];
+    for (const f of files) {
+      try { images.push(await readImage(f, 4800)); }
+      catch (err) { back.querySelector('#pe-status').textContent = err.message; }
+    }
+    preview();
+  };
+  back.querySelector('#pe-save').onclick = async () => {
+    const status = back.querySelector('#pe-status');
+    const title = back.querySelector('#pe-title').value.trim();
+    const body = back.querySelector('#pe-body').value.trim();
+    if (!title || !body) { status.textContent = '请填写标题和正文。'; return; }
+    status.textContent = '正在保存…';
+    try {
+      await FF.api('/api/threads/' + encodeURIComponent(tid) + '/edit', { body: {
+        title, body, markdown: back.querySelector('#pe-md').checked, anon: back.querySelector('#pe-anon').checked,
+        image: images[0], image2: images[1], image3: images[2]
+      } });
+      back.remove();
+      await load();
+    } catch (err) { status.textContent = err.message; }
+  };
+}
+
 $('t-authorbar').onclick = async e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act;
+  if (act === 'edit') { openPostEdit(); return; }
   if (act === 'pin' && !confirm(cur.pinned ? '取消置顶？' : '置顶这条帖子？')) return;
   if (act === 'del' && !confirm('删除这条帖子？删除后会标注操作人。')) return;
   if (act === 'lock' && !confirm(cur.locked ? '解除封锁，允许回复？' : '封锁此帖？封锁后所有人（包括管理员）都无法回复。')) return;
@@ -202,9 +303,10 @@ $('reply-form').onsubmit = async e => {
   if (!body) return;
   try {
     await FF.api('/api/threads/' + encodeURIComponent(tid) + '/replies', {
-      body: { body, replyToId: replyTarget ? replyTarget.id : undefined }
+      body: { body, markdown: $('reply-md').checked, replyToId: replyTarget ? replyTarget.id : undefined }
     });
     $('reply-text').value = '';
+    $('reply-md').checked = false;
     setReplyTarget(null);
     await load();
   } catch (err) { $('t-status').textContent = err.message; }

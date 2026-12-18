@@ -5,7 +5,8 @@
 <link rel="icon" type="image/webp" href="/assets/openeye.webp">
 <title>怪啖论坛 · 管理后台</title>
 <link rel="stylesheet" href="/assets/forum.css">
-<body data-section="admin" data-section-name="管理后台">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
+</head><body data-section="admin" data-section-name="管理后台">
 <header id="site-header"></header>
 
 <div class="auth-win" id="gate" hidden>
@@ -24,9 +25,11 @@
       <button class="btn" type="button" data-t="users">用户档案审核</button>
       <button class="btn" type="button" data-t="posts">怪谈审核</button>
       <button class="btn" type="button" data-t="messages">聊天管理</button>
+      <button class="btn" type="button" data-t="archives">存档管理</button>
       <button class="btn" type="button" data-t="channels">频道管理</button>
       <button class="btn" type="button" data-t="announce">公告管理</button>
       <button class="btn" type="button" data-t="threads">帖子管理</button>
+      <button class="btn" type="button" data-t="quests">委托管理</button>
       <button class="btn" type="button" data-t="system">系统设置</button>
       <button class="btn ghost" type="button" id="a-logout" style="margin-left:auto">退出管理登入</button>
     </div>
@@ -73,10 +76,10 @@ function htmlOverview() {
 function htmlUsers() {
   return '<table class="table"><tr><th>头像</th><th>角色 / 玩家</th><th>阵营</th><th>状态</th><th>操作</th></tr>' +
     data.users.map(u => '<tr>' +
-      '<td>' + (u.avatar ? '<img class="thumb" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" data-view="' + FF.esc(u.avatar) + '" data-view-title="头像 · ' + FF.esc(u.nickname) + '" alt="头像（点击查看）">' : '') + '</td>' +
+      '<td>' + (u.avatar ? '<img class="thumb" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" data-view="' + FF.esc(u.avatar) + '" data-view-title="头像 · ' + FF.esc(u.nickname) + '" alt="头像（点击查看）" data-shade-user="' + FF.esc(u.id) + '">' : '') + '</td>' +
       '<td><b style="color:#ffd9cf">' + FF.esc(u.nickname) + '</b><br><span class="hint">玩家 ' + FF.esc(u.playerName) + '</span><br><span class="hint">' + FF.esc((u.public || {}).signature || '') + '</span></td>' +
       '<td>' + factionText(u.faction, u) + '</td>' +
-      '<td>' + (FF.isUnknownUser(u) ? '未通过审核' : (STATUS_TEXT[u.status] || u.status)) + '<br><span class="hint">' + FF.fmtTime(u.createdAt) + '</span></td>' +
+      '<td>' + (u.banned ? '<span class="ban-tag">已禁封</span><br>' : '') + (FF.isUnknownUser(u) ? '未通过审核' : (STATUS_TEXT[u.status] || u.status)) + '<br><span class="hint">' + FF.fmtTime(u.createdAt) + '</span></td>' +
       '<td><div class="actions">' +
       '<button class="btn" type="button" data-edituser="' + u.id + '">编辑档案</button>' +
       (u.card ? '<button class="btn" type="button" data-view="' + FF.esc(u.card) + '" data-view-title="设卡 · ' + FF.esc(u.nickname) + '">查看设卡</button>' : '') +
@@ -112,6 +115,34 @@ function htmlMessages() {
       ' <button class="btn danger" type="button" data-act="messages/' + m.id + '/delete" data-mode="purge" data-confirm="无痕删除？整条消息彻底移除，不可恢复">无痕删除</button></td>' +
       '</tr>').join('') + '</table>';
 }
+/* 存档管理页签：所有聊天存档集中在这里（新增：聊天存档功能） */
+function htmlArchives() {
+  const archs = data.chatArchives || [];
+  return '<div class="profile-section"><h3>已封存的存档</h3>' +
+    (archs.length
+      ? '<table class="table"><tr><th>卷</th><th>存档名称</th><th>消息范围</th><th>条数</th><th>封存时间</th></tr>' +
+        archs.map(a => '<tr><td>第 ' + a.id + ' 卷</td><td>' + FF.esc(a.title) + '</td><td class="hint">#' + a.firstId + ' ~ #' + a.lastId + '</td><td>' + a.count + ' 条</td><td class="hint">' + FF.fmtTime(a.createdAt) + '</td></tr>').join('') + '</table>'
+      : '<p class="hint">还没有存档。</p>') +
+    '<p class="hint" style="margin-top:8px">封存后，聊天室主页只显示存档点之后的新消息（不设条数上限）；旧消息在聊天室顶部的「查看存档」入口随时翻看，各卷互不重复。</p>' +
+    '<div class="profile-section"><h3>封存新存档</h3>' +
+    '<label class="lab">存档名称（选填，留空自动按卷命名）<input class="field" id="arch-title" maxlength="60" placeholder="如：开坛第一夜"></label>' +
+    '<div style="margin-top:10px"><button class="btn primary" type="button" id="arch-new" data-confirm="确定把当前全部新消息封存为一个新存档？封存后聊天室主页将只显示之后的新消息。">把当前消息封存为新存档</button></div></div>';
+}
+function bindArchives() {
+  const btn = document.getElementById('arch-new');
+  if (!btn) return;
+  btn.onclick = async () => {
+    if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
+    statusEl.textContent = '封存中…';
+    try {
+      const title = document.getElementById('arch-title').value.trim();
+      const r = await FF.api('/api/admin/chat/archive', { method: 'POST', body: { title } });
+      statusEl.textContent = '已封存「' + r.archive.title + '」（' + r.archive.count + ' 条）。';
+      document.getElementById('arch-title').value = '';
+      await refresh();
+    } catch (err) { statusEl.textContent = err.message; }
+  };
+}
 function htmlChannels() {
   const list = (data.channels || []).map(c =>
     '<tr><td>' + FF.esc(c.name) + '</td><td>' + FF.esc(c.desc || '') + '</td><td>' + (c.count || 0) + ' 篇</td><td>' + FF.fmtTime(c.createdAt) + '</td></tr>').join('');
@@ -122,6 +153,206 @@ function htmlChannels() {
     '<div class="profile-section"><h3>现有频道</h3><table class="table"><tr><th>名称</th><th>简介</th><th>帖子</th><th>创建时间</th></tr>' +
     (list || '<tr><td colspan="4" class="hint">暂无频道</td></tr>') + '</table></div>';
 }
+
+/* ---------- 委托管理（调查委托模块） ---------- */
+let questAdmin = null;
+let questAdminCover = '';
+
+function questKindTag(q) {
+  return q.kind === 'main'
+    ? '<span class="q-kind main">重要</span>'
+    : '<span class="q-kind side">普通</span>';
+}
+
+function htmlQuests() {
+  if (!questAdmin) return '<p class="hint">读取委托列表…</p>';
+  const rows = questAdmin.map(q =>
+    '<tr>' +
+      '<td><b style="color:#f0d1c6">' + FF.esc(q.title) + '</b><br>' +
+        '<span class="hint">' + FF.esc(q.place || '—') + (q.when ? ' · ' + FF.esc(q.when) : '') + '</span></td>' +
+      '<td>' + questKindTag(q) + '</td>' +
+      '<td>' + (q.status === 'closed' ? '已结案' : '进行中') + '</td>' +
+      '<td>' + FF.esc(q.author || '—') + '</td>' +
+      '<td>' + (q.voteTotal ? q.voteTotal + ' 票' : '—') +
+        (q.participantCount ? '<br><span class="hint">报名 ' + q.participantCount + ' 人</span>' : '') + '</td>' +
+      '<td class="hint">' + FF.fmtTime(q.createdAt) + '</td>' +
+      '<td><div class="actions">' +
+        '<button class="btn" type="button" data-quest-edit="' + FF.esc(q.id) + '">编辑</button>' +
+        '<a class="btn" href="quest.html?id=' + FF.esc(q.id) + '" target="_blank" rel="noopener">查看</a>' +
+        '<button class="btn danger" type="button" data-quest-del="' + FF.esc(q.id) + '">删除</button>' +
+      '</div></td>' +
+    '</tr>').join('');
+
+  return '<div class="profile-section"><h3>新建委托</h3>' +
+    '<label class="lab">类型<select class="field" id="aq-kind"><option value="side">普通委托（白色标记）</option><option value="main">重要委托（红色标记）</option></select></label>' +
+    '<label class="lab">委托标题<input class="field" id="aq-title" maxlength="80"></label>' +
+    '<label class="lab">委托图片（可选）<input type="file" id="aq-file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<label class="lab">委托描述<textarea class="field" id="aq-desc" rows="6" maxlength="10000"></textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="aq-md">使用 Markdown</label>' +
+    '<label class="lab">委托地点<input class="field" id="aq-place" maxlength="120"></label>' +
+    '<label class="lab">委托时间<input class="field" id="aq-when" maxlength="120"></label>' +
+    '<label class="lab">委托要求<input class="field" id="aq-req" maxlength="600"></label>' +
+    '<label class="lab">投票选项（一行一个，可留空，2~6 项）<textarea class="field" id="aq-options" rows="3" maxlength="400"></textarea></label>' +
+    '<label class="lab">投票开放时间（站点纪元，留空 = 立即开放）<input class="field" id="aq-vote-open" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<label class="lab">投票截止时间（站点纪元，留空 = 不设截止）<input class="field" id="aq-vote-close" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<div style="margin-top:10px"><button class="btn primary" type="button" id="aq-go">发布委托</button></div></div>' +
+    '<div class="profile-section"><h3>现有委托</h3><table class="table">' +
+    '<tr><th>标题</th><th>类型</th><th>状态</th><th>委托人</th><th>投票</th><th>发布</th><th>操作</th></tr>' +
+    (rows || '<tr><td colspan="7" class="hint">还没有委托</td></tr>') + '</table>' +
+    '<p class="hint" style="margin-top:8px">委托人、投票选项与开放时间都可在此修改；已有投票记录时只能改选项文字，不能增删选项。</p></div>';
+}
+
+function bindQuests() {
+  const panel = document.getElementById('panel');
+  if (!questAdmin) {
+    FF.api('/api/quests?status=all')
+      .then(r => { questAdmin = r.quests || []; render(); })
+      .catch(err => { panel.innerHTML = '<p class="hint">' + FF.esc(err.message) + '</p>'; });
+    return;
+  }
+
+  const file = document.getElementById('aq-file');
+  questAdminCover = '';
+  if (file) file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) { questAdminCover = ''; return; }
+    try {
+      questAdminCover = await readImage(f, 2400);
+      statusEl.textContent = '封面已就绪。';
+    } catch (err) { questAdminCover = ''; statusEl.textContent = err.message; }
+  };
+
+  const go = document.getElementById('aq-go');
+  if (go) go.onclick = async () => {
+    const kind = document.getElementById('aq-kind').value;
+    const title = document.getElementById('aq-title').value.trim();
+    const desc = document.getElementById('aq-desc').value.trim();
+    if (!title || !desc) { statusEl.textContent = '请填写委托标题与委托描述。'; return; }
+    const options = document.getElementById('aq-options').value.split('\n').map(x => x.trim()).filter(Boolean);
+    const openRaw = document.getElementById('aq-vote-open').value;
+    const closeRaw = document.getElementById('aq-vote-close').value;
+    const aqOpen = FF.parseEraTime(openRaw), aqClose = FF.parseEraTime(closeRaw);
+    if (Number.isNaN(aqOpen) || Number.isNaN(aqClose)) {
+      statusEl.textContent = '投票时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (aqOpen && aqClose && aqClose <= aqOpen) {
+      statusEl.textContent = '投票截止时间需要晚于开放时间。'; return;
+    }
+    go.disabled = true;
+    try {
+      await FF.api('/api/quests', { body: {
+        kind, title, desc,
+        markdown: document.getElementById('aq-md').checked,
+        place: document.getElementById('aq-place').value.trim(),
+        when: document.getElementById('aq-when').value.trim(),
+        requirements: document.getElementById('aq-req').value.trim(),
+        image: questAdminCover || '',
+        options,
+        vote: options.length > 0,
+        voteOpenAt: aqOpen,
+        voteCloseAt: aqClose
+      } });
+      statusEl.textContent = '委托已发布。';
+      questAdminCover = '';
+      questAdmin = null;
+      render();
+    } catch (err) { statusEl.textContent = err.message; go.disabled = false; }
+  };
+
+  panel.querySelectorAll('[data-quest-edit]').forEach(b => {
+    b.onclick = () => openQuestEditor(b.dataset.questEdit);
+  });
+  panel.querySelectorAll('[data-quest-del]').forEach(b => {
+    b.onclick = async () => {
+      if (!confirm('确定删除这条委托？删除后列表不再显示。')) return;
+      b.disabled = true; statusEl.textContent = '删除中…';
+      try {
+        await FF.api('/api/quests/' + encodeURIComponent(b.dataset.questDel) + '/delete', { body: {} });
+        statusEl.textContent = '已删除。';
+        questAdmin = null; render();
+      } catch (err) { statusEl.textContent = err.message; b.disabled = false; }
+    };
+  });
+}
+
+async function openQuestEditor(id) {
+  let q;
+  try { q = (await FF.api('/api/quests/' + encodeURIComponent(id))).quest; }
+  catch (err) { statusEl.textContent = err.message; return; }
+  let cover = '';
+  const back = FF.openModal(
+    '<h3 style="margin:0 0 6px;color:#ff5940">编辑委托</h3>' +
+    '<p class="hint" style="margin:0 0 8px">ID ' + FF.esc(q.id) + ' · 委托人 ' + FF.esc(q.author || '—') + '</p>' +
+    '<label class="lab">类型<select class="field" id="eq-kind">' +
+      '<option value="side"' + (q.kind === 'side' ? ' selected' : '') + '>普通委托</option>' +
+      '<option value="main"' + (q.kind === 'main' ? ' selected' : '') + '>重要委托</option></select></label>' +
+    '<label class="lab">状态<select class="field" id="eq-status">' +
+      '<option value="open"' + (q.status === 'open' ? ' selected' : '') + '>进行中</option>' +
+      '<option value="closed"' + (q.status === 'closed' ? ' selected' : '') + '>已结案</option></select></label>' +
+    '<label class="lab">委托人<select class="field" id="eq-author">' +
+      '<option value=""' + (!q.rawAuthorId ? ' selected' : '') + '>委托发布处（匿名）</option>' +
+      (data.users || []).map(u => '<option value="' + FF.esc(u.id) + '"' + (u.id === q.rawAuthorId ? ' selected' : '') + '>' +
+        FF.esc((u.nickname || u.playerName || u.id) + (u.playerName ? '（玩家 ' + u.playerName + '）' : '')) + '</option>').join('') +
+    '</select></label>' +
+    '<label class="lab">委托标题<input class="field" id="eq-title" maxlength="80" value="' + FF.esc(q.title) + '"></label>' +
+    '<label class="lab">封面<input type="file" id="eq-file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<div style="margin-top:6px"><img src="' + FF.esc(q.cover) + '" alt="当前封面" style="width:96px;height:96px;object-fit:cover;border:1px solid #ad2217"></div>' +
+    '<label class="lab" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="eq-clear"> 清空封面（用默认图标）</label>' +
+    '<label class="lab">委托描述<textarea class="field" id="eq-desc" rows="7" maxlength="10000">' + FF.esc(q.desc) + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="eq-md"' + (q.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
+    '<label class="lab">委托地点<input class="field" id="eq-place" maxlength="120" value="' + FF.esc(q.place) + '"></label>' +
+    '<label class="lab">委托时间<input class="field" id="eq-when" maxlength="120" value="' + FF.esc(q.when) + '"></label>' +
+    '<label class="lab">委托要求<input class="field" id="eq-req" maxlength="600" value="' + FF.esc(q.requirements) + '"></label>' +
+    '<label class="lab">投票选项（一行一个，可留空，2~6 项）<textarea class="field" id="eq-options" rows="3" maxlength="400">' +
+      FF.esc((q.votes || []).map(v => v.label).join('\n')) + '</textarea></label>' +
+    '<label class="lab">投票开放时间（站点纪元，留空 = 立即开放）<input class="field" id="eq-vote-open" value="' + FF.esc(FF.eraInput(q.voteOpenAt)) + '" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<label class="lab">投票截止时间（站点纪元，留空 = 不设截止）<input class="field" id="eq-vote-close" value="' + FF.esc(FF.eraInput(q.voteCloseAt)) + '" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<div style="margin-top:12px;display:flex;gap:8px"><button class="btn primary" type="button" id="eq-go">保存</button></div>' +
+    '<p class="status" id="eq-status-note"></p>', true);
+
+  const file = back.querySelector('#eq-file');
+  file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) { cover = ''; return; }
+    try { cover = await readImage(f, 2400); back.querySelector('#eq-status-note').textContent = '新封面已就绪，保存后生效。'; }
+    catch (err) { cover = ''; back.querySelector('#eq-status-note').textContent = err.message; }
+  };
+
+  back.querySelector('#eq-go').onclick = async () => {
+    const note = back.querySelector('#eq-status-note');
+    const eqOpen = FF.parseEraTime(back.querySelector('#eq-vote-open').value);
+    const eqClose = FF.parseEraTime(back.querySelector('#eq-vote-close').value);
+    if (Number.isNaN(eqOpen) || Number.isNaN(eqClose)) {
+      note.textContent = '投票时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (eqOpen && eqClose && eqClose <= eqOpen) {
+      note.textContent = '投票截止时间需要晚于开放时间。'; return;
+    }
+    const body = {
+      kind: back.querySelector('#eq-kind').value,
+      status: back.querySelector('#eq-status').value,
+      title: back.querySelector('#eq-title').value.trim(),
+      desc: back.querySelector('#eq-desc').value.trim(),
+      markdown: back.querySelector('#eq-md').checked,
+      place: back.querySelector('#eq-place').value.trim(),
+      when: back.querySelector('#eq-when').value.trim(),
+      requirements: back.querySelector('#eq-req').value.trim(),
+      options: back.querySelector('#eq-options').value.split('\n').map(x => x.trim()).filter(Boolean),
+      authorId: back.querySelector('#eq-author').value || null,
+      voteOpenAt: eqOpen,
+      voteCloseAt: eqClose
+    };
+    if (back.querySelector('#eq-clear').checked) body.cover = '';
+    else if (cover) body.cover = cover;
+    try {
+      await FF.api('/api/quests/' + encodeURIComponent(q.id) + '/edit', { body });
+      back.remove();
+      statusEl.textContent = '委托已保存。';
+      questAdmin = null; render();
+    } catch (err) { note.textContent = err.message; }
+  };
+}
+
 let announceImg = null;
 function htmlAnnounce() {
   const a = data.announcement;
@@ -162,14 +393,16 @@ function htmlSystem() {
 
 function render() {
   document.getElementById('tab-title').textContent =
-    { overview: '概览', users: '用户档案审核', posts: '怪谈审核', messages: '聊天管理', channels: '频道管理', announce: '公告管理', threads: '帖子管理', system: '系统设置' }[tab];
+    { overview: '概览', users: '用户档案审核', posts: '怪谈审核', messages: '聊天管理', archives: '存档管理', channels: '频道管理', announce: '公告管理', threads: '帖子管理', quests: '委托管理', system: '系统设置' }[tab];
   panel.innerHTML = !data ? '<p class="hint">读取中…</p>' :
     tab === 'overview' ? htmlOverview() : tab === 'users' ? htmlUsers() : tab === 'posts' ? htmlPosts() :
-    tab === 'messages' ? htmlMessages() : tab === 'channels' ? htmlChannels() : tab === 'announce' ? htmlAnnounce() :
-    tab === 'threads' ? htmlThreads() : htmlSystem();
+    tab === 'messages' ? htmlMessages() : tab === 'archives' ? htmlArchives() : tab === 'channels' ? htmlChannels() : tab === 'announce' ? htmlAnnounce() :
+    tab === 'threads' ? htmlThreads() : tab === 'quests' ? htmlQuests() : htmlSystem();
   if (tab === 'system') bindSystem();
   if (tab === 'channels') bindChannels();
   if (tab === 'announce') bindAnnounce();
+  if (tab === 'archives') bindArchives();
+  if (tab === 'quests') bindQuests();
 }
 function bindSystem() {
   document.getElementById('cfg-save').onclick = async () => {
@@ -233,6 +466,7 @@ function openThreadEdit(t) {
     '<h3 style="margin:0 0 12px;color:#ff5940">编辑帖子 · ' + FF.esc(t.title) + '</h3>' +
     '<label class="lab">标题<input class="field" id="et-title" maxlength="120" value="' + FF.esc(t.title) + '"></label>' +
     '<label class="lab">正文<textarea class="field" id="et-body" rows="10" maxlength="5000">' + FF.esc(t.body) + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="et-md"' + (t.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
     '<label class="lab">移动到频道<select class="field" id="et-channel">' +
       (data.channels || []).map(c => '<option value="' + FF.esc(c.id) + '"' + (c.id === t.channelId ? ' selected' : '') + '>' + FF.esc(c.name) + '</option>').join('') +
     '</select></label>' +
@@ -252,7 +486,7 @@ function openThreadEdit(t) {
     try {
       await FF.api('/api/admin/threads/' + encodeURIComponent(t.id) + '/edit', { body: {
         title: back.querySelector('#et-title').value.trim(),
-        body: back.querySelector('#et-body').value.trim(),
+        body: back.querySelector('#et-body').value.trim(), markdown: back.querySelector('#et-md').checked,
         channelId: back.querySelector('#et-channel').value,
         authorMode, authorId, author
       } });
@@ -286,15 +520,24 @@ function openUserEdit(u) {
   const back = FF.openModal(
     '<h3 style="margin:0 0 8px;color:#ff5940;letter-spacing:2px">编辑用户档案 · ' + FF.esc(u.nickname) + '</h3>' +
     '<label class="lab">网名（网站显示名）<input class="field" id="eu-nickname" maxlength="24" value="' + FF.esc(u.nickname || '') + '"></label>' +
+    '<label class="lab" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="eu-banned"' + (u.banned ? ' checked' : '') + '> 禁封该账号</label>' +
+    '<p class="hint" style="margin:2px 0 10px">禁封后该角色无法登入；其聊天、帖子与评论会显示【已清除】并换成封号头像。</p>' +
     '<div class="pf-uploads">' +
       '<div class="pf-upload-item"><div class="pf-upload-label">头像</div>' +
         '<button type="button" class="pf-upload-box" id="eu-up-avatar-box"><img id="eu-up-avatar-img" src="' + FF.esc(u.avatar || '') + '"' + (u.avatar ? '' : ' hidden') + ' alt="头像预览"><span>点击更换头像</span></button>' +
         '<input type="file" id="eu-up-avatar-file" accept="image/png,image/jpeg,image/webp" hidden>' +
-        '<div class="pf-upload-tip">点击图片选择文件</div></div>' +
+        '<div class="pf-upload-tip">点击图片选择文件</div>' +
+        '<button class="btn ghost pf-mask-btn" type="button" data-mask="avatar">黑方块打码</button></div>' +
       '<div class="pf-upload-item"><div class="pf-upload-label">人设卡</div>' +
         '<button type="button" class="pf-upload-box card" id="eu-up-card-box"><img id="eu-up-card-img" src="' + FF.esc(u.card || '') + '"' + (u.card ? '' : ' hidden') + ' alt="设卡预览"><span>点击上传人设卡</span></button>' +
         '<input type="file" id="eu-up-card-file" accept="image/png,image/jpeg,image/webp" hidden>' +
-        '<div class="pf-upload-tip">制卡工具导出 PNG 后上传</div></div>' +
+        '<div class="pf-upload-tip">制卡工具导出 PNG 后上传</div>' +
+        '<button class="btn ghost pf-mask-btn" type="button" data-mask="card">黑方块打码</button></div>' +
+      '<div class="pf-upload-item"><div class="pf-upload-label">人物形象 / 立绘</div>' +
+        '<button type="button" class="pf-upload-box card" id="eu-up-portrait-box"><img id="eu-up-portrait-img" src="' + FF.esc(u.portrait || '') + '"' + (u.portrait ? '' : ' hidden') + ' alt="形象预览"><span>点击上传形象</span></button>' +
+        '<input type="file" id="eu-up-portrait-file" accept="image/png,image/jpeg,image/webp" hidden>' +
+        '<div class="pf-upload-tip">个人主页「个人形象」处显示</div>' +
+        '<button class="btn ghost pf-mask-btn" type="button" data-mask="portrait">黑方块打码</button></div>' +
     '</div>' +
     '<label class="lab">公开性别<input class="field" id="eu-gender" maxlength="12" value="' + FF.esc(p.gender || '') + '"></label>' +
     '<label class="lab">公开年龄<input class="field" id="eu-age" maxlength="4" value="' + FF.esc(p.age || '') + '"></label>' +
@@ -310,14 +553,15 @@ function openUserEdit(u) {
     '<p class="status" id="eu-status" role="status"></p>', true);
   const g = id => back.querySelector('#' + id).value;
   const status = () => back.querySelector('#eu-status');
-  const staged = { avatar: null, card: null };
+  const staged = { avatar: null, card: null, portrait: null };
+  const stagedMasks = { avatar: null, card: null, portrait: null };
   function bindUpload(slot, boxId, fileId, imgId, maxEdge) {
     const box = back.querySelector('#' + boxId), file = back.querySelector('#' + fileId);
     const img = back.querySelector('#' + imgId);
     box.onclick = () => file.click();
     file.onchange = async () => {
       if (!file.files[0]) return;
-      status.textContent = '正在读取' + (slot === 'avatar' ? '头像' : '人设卡') + '…';
+      status.textContent = '正在读取' + ({ avatar: '头像', card: '人设卡', portrait: '人物形象' }[slot] || '图片') + '…';
       try {
         const dataUrl = await readImage(file.files[0], maxEdge);
         staged[slot] = dataUrl;
@@ -329,6 +573,17 @@ function openUserEdit(u) {
   }
   bindUpload('avatar', 'eu-up-avatar-box', 'eu-up-avatar-file', 'eu-up-avatar-img', 1024);
   bindUpload('card', 'eu-up-card-box', 'eu-up-card-file', 'eu-up-card-img', 4800);
+  bindUpload('portrait', 'eu-up-portrait-box', 'eu-up-portrait-file', 'eu-up-portrait-img', 2048);
+  back.querySelectorAll('[data-mask]').forEach(btn => btn.onclick = () => {
+    const slot = btn.dataset.mask, img = back.querySelector('#eu-up-' + slot + '-img');
+    const src = staged[slot] || (img.hidden ? null : img.src);
+    if (!src) { status.textContent = '请先上传图片，再打码。'; return; }
+    const current = stagedMasks[slot] || (u.masks && u.masks[slot]) || [];
+    FF.openBlackMask(src, ({ avatar: '头像', card: '人设卡', portrait: '人物形象' }[slot] || '图片'), current, boxes => {
+      stagedMasks[slot] = boxes;
+      status.textContent = '已设置 ' + boxes.length + ' 块黑方块，点「保存」生效（原图不动）。';
+    });
+  });
   back.querySelector('#eu-save').onclick = async () => {
     const btn = back.querySelector('#eu-save');
     btn.disabled = true;
@@ -336,13 +591,21 @@ function openUserEdit(u) {
     try {
       await FF.api('/api/admin/users/' + u.id + '/edit', { body: {
         nickname: g('eu-nickname'),
+        banned: back.querySelector('#eu-banned').checked,
         public: { gender: g('eu-gender'), age: g('eu-age'), signature: g('eu-signature'), intro: g('eu-intro') },
         archive: { realName: g('eu-realName'), realGender: g('eu-realGender'), realAge: g('eu-realAge'), species: g('eu-species'), height: g('eu-height'), history: g('eu-history') }
       } });
-      for (const slot of ['avatar', 'card']) {
+      for (const slot of ['avatar', 'card', 'portrait']) {
         if (staged[slot]) await FF.api('/api/admin/image', { body: { kind: 'users', id: u.id, slot, dataUrl: staged[slot] } });
       }
-      staged.avatar = staged.card = null;
+      if (stagedMasks.avatar !== null || stagedMasks.card !== null || stagedMasks.portrait !== null) {
+        await FF.api('/api/admin/masks', { body: { kind: 'users', id: u.id, masks: {
+          avatar: stagedMasks.avatar !== null ? stagedMasks.avatar : (u.masks && u.masks.avatar) || [],
+          card: stagedMasks.card !== null ? stagedMasks.card : (u.masks && u.masks.card) || [],
+          portrait: stagedMasks.portrait !== null ? stagedMasks.portrait : (u.masks && u.masks.portrait) || []
+        } } });
+      }
+      staged.avatar = staged.card = staged.portrait = null;
       status.textContent = '已保存。';
       await refresh();
       back.remove();
@@ -357,11 +620,13 @@ function openPostEdit(p) {
       '<div class="pf-upload-item"><div class="pf-upload-label">怪谈卡面</div>' +
         '<button type="button" class="pf-upload-box card" id="ep-up-card-box"><img id="ep-up-card-img" src="' + FF.esc(p.card || '') + '"' + (p.card ? '' : ' hidden') + ' alt="卡面预览"><span>点击上传卡面</span></button>' +
         '<input type="file" id="ep-up-card-file" accept="image/png,image/jpeg,image/webp" hidden>' +
-        '<div class="pf-upload-tip">制卡工具导出 PNG 后上传</div></div>' +
+        '<div class="pf-upload-tip">制卡工具导出 PNG 后上传</div>' +
+        '<button class="btn ghost pf-mask-btn" type="button" data-mask="card">黑方块打码</button></div>' +
       '<div class="pf-upload-item"><div class="pf-upload-label">形象 / 立绘</div>' +
         '<button type="button" class="pf-upload-box" id="ep-up-portrait-box"><img id="ep-up-portrait-img" src="' + FF.esc(p.portrait || '') + '"' + (p.portrait ? '' : ' hidden') + ' alt="形象预览"><span>点击上传形象</span></button>' +
         '<input type="file" id="ep-up-portrait-file" accept="image/png,image/jpeg,image/webp" hidden>' +
-        '<div class="pf-upload-tip">点击图片选择文件</div></div>' +
+        '<div class="pf-upload-tip">点击图片选择文件</div>' +
+        '<button class="btn ghost pf-mask-btn" type="button" data-mask="portrait">黑方块打码</button></div>' +
     '</div>' +
     '<label class="lab">怪谈名称<input class="field" id="ep-name" maxlength="60" value="' + FF.esc(p.name) + '"></label>' +
     '<label class="lab">类型<select class="field" id="ep-type"><option value="combat"' + (p.type === 'combat' ? ' selected' : '') + '>【战斗】</option><option value="puzzle"' + (p.type === 'puzzle' ? ' selected' : '') + '>【谜题】</option></select></label>' +
@@ -378,6 +643,7 @@ function openPostEdit(p) {
   const g = id => back.querySelector('#' + id).value;
   const status = () => back.querySelector('#ep-status');
   const staged = { card: null, portrait: null };
+  const stagedMasks = { card: null, portrait: null };
   function bindUpload(slot, boxId, fileId, imgId, label, maxEdge) {
     const box = back.querySelector('#' + boxId), file = back.querySelector('#' + fileId);
     const img = back.querySelector('#' + imgId);
@@ -396,6 +662,16 @@ function openPostEdit(p) {
   }
   bindUpload('card', 'ep-up-card-box', 'ep-up-card-file', 'ep-up-card-img', '卡面', 4800);
   bindUpload('portrait', 'ep-up-portrait-box', 'ep-up-portrait-file', 'ep-up-portrait-img', '形象', 2048);
+  back.querySelectorAll('[data-mask]').forEach(btn => btn.onclick = () => {
+    const slot = btn.dataset.mask, img = back.querySelector('#ep-up-' + slot + '-img');
+    const src = staged[slot] || (img.hidden ? null : img.src);
+    if (!src) { status.textContent = '请先上传图片，再打码。'; return; }
+    const current = stagedMasks[slot] || (p.masks && p.masks[slot]) || [];
+    FF.openBlackMask(src, slot === 'card' ? '怪谈卡面' : '形象 / 立绘', current, boxes => {
+      stagedMasks[slot] = boxes;
+      status.textContent = '已设置 ' + boxes.length + ' 块黑方块，点「保存」生效（原图不动）。';
+    });
+  });
   back.querySelector('#ep-save').onclick = async () => {
     const btn = back.querySelector('#ep-save');
     btn.disabled = true;
@@ -404,6 +680,12 @@ function openPostEdit(p) {
       await FF.api('/api/admin/posts/' + p.id + '/edit', { body: { name: g('ep-name'), type: g('ep-type'), area: g('ep-area'), mechanism: g('ep-mechanism'), countermeasures: g('ep-counter'), sharing: g('ep-sharing'), authorId: g('ep-author') || null, owner: g('ep-owner') } });
       for (const slot of ['card', 'portrait']) {
         if (staged[slot]) await FF.api('/api/admin/image', { body: { kind: 'posts', id: p.id, slot, dataUrl: staged[slot] } });
+      }
+      if (stagedMasks.card !== null || stagedMasks.portrait !== null) {
+        await FF.api('/api/admin/masks', { body: { kind: 'posts', id: p.id, masks: {
+          card: stagedMasks.card !== null ? stagedMasks.card : (p.masks && p.masks.card) || [],
+          portrait: stagedMasks.portrait !== null ? stagedMasks.portrait : (p.masks && p.masks.portrait) || []
+        } } });
       }
       staged.card = staged.portrait = null;
       status.textContent = '已保存。';

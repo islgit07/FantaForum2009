@@ -6,6 +6,7 @@
 <link rel="icon" type="image/webp" href="/assets/openeye.webp">
 <title>怪啖论坛 · 频道</title>
 <link rel="stylesheet" href="/assets/forum.css">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
 </head>
 <body data-section="channel" data-section-name="频道">
 <header id="site-header"></header>
@@ -24,7 +25,7 @@
   </main>
 </div>
 
-<script src="/assets/forum.js"></script>
+<script src="/assets/forum.js"></script><script src="/assets/image-lightbox.js?v=20091217a"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -72,21 +73,23 @@ function renderThreads(data) {
         '<div class="t-main"><span class="del-mark">' + FF.esc(t.title) + '</span>' +
         '<div class="t-sub">该帖子已被删除</div></div></li>';
     }
+    const hotel = FF.hotelMode(t.authorId);
+    const avatarAttr = (hotel && t.authorId) ? ' data-user="' + FF.esc(t.authorId) + '" data-hotel="' + hotel + '"' : userAttr(t);
     const avatar = t.avatar
-      ? '<img class="tr-avatar" loading="lazy" decoding="async" src="' + FF.esc(t.avatar) + '" alt="头像"' + userAttr(t) + '>'
-      : '<span class="tr-avatar ph"' + userAttr(t) + '>' + FF.esc(String(t.author || '?').slice(0, 1)) + '</span>';
+      ? '<img class="tr-avatar" loading="lazy" decoding="async" src="' + FF.esc(t.avatar) + '" alt="头像"' + avatarAttr + '>'
+      : '<span class="tr-avatar ph"' + avatarAttr + '>' + FF.esc(String(t.author || '?').slice(0, 1)) + '</span>';
     const author = (t.authorId && t.authorId !== 'admin')
       ? '<a class="tr-author" href="profile.html?id=' + FF.esc(t.authorId) + '">' + FF.esc(t.author) + '</a>'
       : '<span class="tr-author">' + FF.esc(t.author) + '</span>';
     const excerpt = String(t.body || '').replace(/\[emoji:\d+\]/g, '〔表情〕').replace(/\s+/g, ' ').trim();
     return '<li class="thread-row' + (t.pinned ? ' pinned' : '') + '">' +
-      '<a class="tr-avatar-link" href="' + (t.authorId && t.authorId !== 'admin' ? 'profile.html?id=' + FF.esc(t.authorId) : 'javascript:void(0)') + '">' + avatar + '</a>' +
+      '<a class="tr-avatar-link" href="' + (hotel === 'only' ? FF.esc(FF.HOTEL_AD_URL) : (t.authorId && t.authorId !== 'admin' ? 'profile.html?id=' + FF.esc(t.authorId) : 'javascript:void(0)')) + '">' + avatar + '</a>' +
       '<div class="t-main">' +
         '<a class="t-title" href="thread.html?id=' + FF.esc(t.id) + '">' + FF.esc(t.title) +
           (t.pinned ? ' <span class="pin-tag">〔置顶:' + FF.esc(t.pinnedBy && t.pinnedBy.name || '') + '〕</span>' : '') +
           (t.locked ? ' <span class="lock-tag">〔禁止回复〕</span>' : '') + '</a>' +
         '<div class="tr-excerpt">' + FF.esc(excerpt) + '</div>' +
-        '<div class="t-sub">' + author + ' · ' + FF.fmtTime(t.createdAt) + '</div>' +
+        '<div class="t-sub">' + author + (t.authorBanned ? ' <span class="ban-tag">已禁封</span>' : '') + ' · ' + FF.fmtTime(t.createdAt) + '</div>' +
       '</div>' +
       '<div class="t-stats"><span>♥ ' + t.likes + '</span><span>回复 ' + t.replyCount + '</span></div>' +
     '</li>';
@@ -99,6 +102,7 @@ function openNewThread() {
     '<h3 style="margin:0 0 12px;color:#ff5940">发起新帖</h3>' +
     '<label class="lab">标题<input class="field" id="nt-title" maxlength="120"></label>' +
     '<label class="lab">正文<textarea class="field" id="nt-body" rows="8" maxlength="5000"></textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="nt-md">使用 Markdown</label>' +
     '<label class="lab">配图（最多 3 张，可选）<input type="file" id="nt-file" accept="image/png,image/jpeg,image/webp" multiple></label>' +
     '<label class="lab" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="nt-anon"> 匿名发布（不显示你的网名与头像）</label>' +
     '<div id="nt-preview" class="thread-images"></div>' +
@@ -132,7 +136,7 @@ function openNewThread() {
     const btn = back.querySelector('#nt-go'); btn.disabled = true;
     try {
       await FF.api('/api/channels/' + encodeURIComponent(cid) + '/threads', {
-        body: { title, body, anon: back.querySelector('#nt-anon').checked, image: images[0], image2: images[1], image3: images[2] }
+        body: { title, body, markdown: back.querySelector('#nt-md').checked, anon: back.querySelector('#nt-anon').checked, image: images[0], image2: images[1], image3: images[2] }
       });
       back.remove(); await load();
     } catch (e) { back.querySelector('#nt-status').textContent = e.message; btn.disabled = false; }
@@ -149,7 +153,12 @@ function eatenTakeover() {
   setTimeout(() => veil.classList.remove('eaten-shake'), 900);
 }
 async function load() {
-  try { renderThreads(await FF.api('/api/channels/' + encodeURIComponent(cid) + '/threads')); }
+  try {
+    const data = await FF.api('/api/channels/' + encodeURIComponent(cid) + '/threads');
+    /* 被独立模块接管的频道（如「调查委托」）直接跳过去，旧链接仍然有效 */
+    if (data.channel && data.channel.route) { location.replace(data.channel.route); return; }
+    renderThreads(data);
+  }
   catch (err) {
     if (/未找到/.test(err.message)) eatenTakeover();
     else $('status').textContent = err.message;

@@ -1,0 +1,74 @@
+/**
+ * 【皮肤 02 · 阴暗式样】ABYSS // 里界平行偏移暗黑 Y2K 风
+ * 对标参考图：《PARALLEL UNIVERSE SHIFTER》千禧年工业监控台 ×《恐怖的世界》暗底模式
+ * 基调：深碳近黑(#080A0F) + 光核冷白线框 + 电光钴蓝(#165DFF) & 警示荧光朱红(#EB4025) 双强调色 + 蓝红半调网点色带
+ */
+[data-theme="abyss"] {
+  --bg-canvas: #07090e;
+  --bg-grid-fine: rgba(232, 238, 250, 0.055);
+  --bg-grid-major: rgba(232, 238, 250, 0.14);
+  --bg-panel: #0d111a;
+  --bg-panel-alt: #131926;
+  --bg-panel-elevated: #171f30;
+  --bg-header: #165dff;
+  --fg-header: #f6f9ff;
+
+  --fg-primary: #f2f5fc;
+  --fg-secondary: #a9b4c9;
+  --fg-muted: #66738c;
+  --fg-inverse: #07090e;
+
+  --border-strong: #dce3f2;
+  --border-mid: #3a4969;
+  --border-subtle: #1f293d;
+
+  /* 双核高饱和强调色（注意：钴蓝块上强制配光核冷白字以保障 >8.0 阅读明度差） */
+  --accent-primary: #165dff;       /* 电光钴蓝：空间锚点、系统头部、半调网点条带 */
+  --accent-primary-fg: #f6f9ff;
+  --accent-danger: #eb4025;        /* 警示荧光朱红：当前选中反相条、小队坐标★、原体警报 */
+  --accent-danger-fg: #ffffff;
+  --accent-amber: #38bdf8;         /* 极光冷青亮色：高可读性钥匙/权限高亮 */
+  --accent-portal: #a855f7;        /* 阈限紫：异空间传送门 */
+
+  /* 3D 共面楼层板与房间贴片专属变量 */
+  --slab-bg: rgba(12, 16, 25, 0.93);
+  --slab-bg-inactive: rgba(9, 12, 19, 0.72);
+  --slab-border: #d8e0f0;
+  --slab-thickness: #165dff;
+  --slab-grid: rgba(22, 93, 255, 0.22);
+  --slab-watermark-stroke: rgba(242, 245, 252, 0.24);
+
+  --room-bg-visited: #131b2b;
+  --room-bg-fog: #0b0f18;
+  --room-bg-current: #eb4025;
+  --room-fg-current: #ffffff;
+  --room-bg-guide: #0f295c;
+  --room-bg-stairs: #102a38;
+  --room-bg-elite: #381317;
+  --room-border: #dce3f2;
+  --room-side-shade: #165dff;
+
+  /* 1-bit 电光钴蓝棋盘有序网点阴影图案 */
+  --dither-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='2' height='2' fill='%23165dff' fill-opacity='0.52'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23165dff' fill-opacity='0.52'/%3E%3C/svg%3E");
+  --dither-accent-strip: repeating-linear-gradient(
+    90deg,
+    #165dff 0px,
+    #165dff 10px,
+    #07090e 10px,
+    #07090e 13px,
+    #eb4025 13px,
+    #eb4025 20px,
+    #07090e 20px,
+    #07090e 24px,
+    #f2f5fc 24px,
+    #f2f5fc 27px,
+    #07090e 27px,
+    #07090e 32px
+  );
+
+  --ruler-tick: rgba(242, 245, 252, 0.45);
+  --crosshair-color: rgba(242, 245, 252, 0.82);
+  --osc-line-safe: #38bdf8;
+  --osc-line-warn: #eb4025;
+  --avatar-paper-light: #e8eef7;
+}

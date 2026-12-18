@@ -1,0 +1,2652 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-canvas.svg">
+<title>怪啖论坛 · 涂鸦墙</title>
+<style>
+  :root {
+    --paper: #fbfaf6; --panel: #1b1f25f2; --line: #ffffff26; --txt: #d7dee6;
+    --dim: #8b96a3; --acc: #ed3828; --ok: #8fe39b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #1c2026; color: var(--txt);
+    font: 13px/1.5 "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  /* 画布外面是深色墙面（棋盘格），白纸矩形才是唯一能画的地方 */
+  #stage {
+    position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: crosshair;
+    background-color: #1c2026;
+    background-image:
+      linear-gradient(45deg, #262c34 25%, transparent 25%, transparent 75%, #262c34 75%, #262c34),
+      linear-gradient(45deg, #262c34 25%, transparent 25%, transparent 75%, #262c34 75%, #262c34);
+    background-size: 32px 32px; background-position: 0 0, 16px 16px;
+  }
+  /* 可画范围：3840×2160 的白纸，红框 + 投影，缩放平移时跟着瓦片一起走 */
+  #sheet {
+    position: absolute; left: 0; top: 0; width: 3840px; height: 2160px;
+    background: var(--paper); pointer-events: none; transform-origin: 0 0;
+    outline: 3px solid var(--acc); outline-offset: 0;
+    box-shadow: 0 0 0 12px #ffffff1c, 0 20px 70px #000a;
+  }
+  #tiles { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+  #tiles canvas { position: absolute; display: block; }
+  #grid {
+    position: absolute; left: 0; top: 0; width: 3840px; height: 2160px; display: none;
+    background-image:
+      linear-gradient(#00000012 1px, transparent 1px),
+      linear-gradient(90deg, #00000012 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  #grid.on { display: block; }
+  #overlay { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 3; }
+  #ring {
+    position: fixed; left: 0; top: 0; display: none; pointer-events: none; z-index: 4;
+    border: 1px solid #000000cc; box-shadow: 0 0 0 1px #ffffffcc; border-radius: 50%;
+  }
+  #cursors { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; }
+  .rc { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+  .rc i {
+    display: block; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+    border: 1px solid #fff; box-shadow: 0 0 0 1px #0006; overflow: hidden;
+  }
+  .rc i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rc span {
+    display: inline-block; margin: 2px 0 0 6px; padding: 0 5px; font-size: 11px; line-height: 16px;
+    background: #1b1f25e6; color: #fff; border-radius: 2px;
+  }
+
+  .ui { position: fixed; z-index: 5; }
+  #chip {
+    left: 10px; top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    max-width: calc(100vw - 20px);
+    padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+  }
+  #chip b { letter-spacing: 2px; color: #fff; }
+  #chip a { color: var(--dim); text-decoration: none; }
+  #chip a:hover { color: #fff; }
+  #status { color: var(--dim); min-height: 1em; }
+  #guest-tip { color: #ffb4a8; }
+  #guest-tip button {
+    margin-left: 6px; cursor: pointer; background: #262c34; color: var(--txt);
+    border: 1px solid var(--line); border-radius: 2px; padding: 2px 8px; font: inherit;
+  }
+
+  /* 在线的人 */
+  #people {
+    right: 10px; top: 10px; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 20px);
+    padding: 5px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+  }
+  #people .cnt { color: var(--dim); margin-right: 2px; white-space: nowrap; }
+  #people .av { display: flex; gap: 3px; overflow: hidden; }
+  #people img, #people .gh {
+    width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block;
+    border: 1px solid #ffffff33; background: #262c34; flex: none;
+  }
+  #people .gh { color: var(--dim); font-size: 12px; line-height: 20px; text-align: center; }
+
+  #dock {
+    left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 5px; align-items: center;
+    max-width: calc(100vw - 12px);
+    padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+  }
+  .row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .grp { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-left: 1px solid var(--line); }
+  .grp:first-child { border-left: 0; }
+  .ui button {
+    min-width: 30px; height: 28px; padding: 0 6px; cursor: pointer;
+    background: #262c34; color: var(--txt); border: 1px solid var(--line); border-radius: 2px;
+    font: inherit; line-height: 1; white-space: nowrap;
+  }
+  .ui button:hover { border-color: #ffd9cf; color: #fff; }
+  .ui button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .boardbar { display: inline-flex; gap: 3px; margin-left: 10px; }
+  .boardbar button { min-width: 26px; padding: 2px 6px; }
+  .ui button:disabled { opacity: .35; cursor: default; }
+  .swatches { display: flex; gap: 3px; flex-wrap: wrap; max-width: 232px; }
+  .swatches i {
+    width: 20px; height: 20px; border: 1px solid #00000066; border-radius: 2px; cursor: pointer; display: block;
+  }
+  .swatches i.on { outline: 2px solid #fff; outline-offset: 1px; }
+  .color-input { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+  .color-hex {
+    width: 74px; height: 28px; padding: 0 6px; background: #12161b; color: var(--txt);
+    border: 1px solid var(--line); border-radius: 2px; font: 12px/1 Consolas, monospace;
+    -webkit-user-select: text; user-select: text;
+  }
+  .ui input[type=range] { width: 92px; accent-color: var(--acc); }
+  .num {
+    width: 48px; height: 26px; padding: 0 4px; text-align: center; color: var(--txt);
+    background: #12161b; border: 1px solid var(--line); border-radius: 2px;
+    font: 12px/1 Consolas, monospace; font-variant-numeric: tabular-nums;
+    -webkit-user-select: text; user-select: text;
+  }
+  .lab { color: var(--dim); }
+
+  /* 面板：快捷键 / PS 笔刷 / 选区菜单 */
+  .panel {
+    display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+    padding: 10px 12px;
+  }
+  .panel.show { display: block; }
+  #help {
+    right: 10px; top: 48px; max-width: 360px; max-height: calc(100vh - 160px); overflow: auto;
+  }
+  #help h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: 2px; color: #fff; }
+  #help table { border-collapse: collapse; }
+  #help td { padding: 2px 0; vertical-align: top; }
+  #help td:first-child { padding-right: 12px; color: #fff; white-space: nowrap; }
+  #help td:last-child { color: var(--dim); }
+
+  #pslist {
+    left: 50%; bottom: 96px; transform: translateX(-50%);
+    width: min(720px, calc(100vw - 16px)); max-height: min(56vh, 460px); overflow: auto;
+  }
+  #pslist h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 2px; color: #fff; }
+  #pslist .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 5px; }
+  #pslist .grid button {
+    height: auto; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    white-space: normal; line-height: 1.25; font-size: 12px;
+  }
+  #pslist .grid button img {
+    width: 44px; height: 44px; object-fit: contain; display: block;
+    background: #12161b; border: 1px solid var(--line); border-radius: 2px;
+  }
+  #pslist .grid button .dot {
+    width: 30px; height: 30px; border-radius: 50%; display: block;
+    background: radial-gradient(circle, #d7dee6 0%, #d7dee6 55%, #d7dee600 100%);
+  }
+  #pslist .grid button span { color: var(--dim); font-size: 11px; }
+
+  #selmenu { left: 50%; bottom: 96px; transform: translateX(-50%); }
+  #selmenu .row { justify-content: flex-start; }
+
+  /* 自由变换的确认条 */
+  #tfbar {
+    left: 50%; top: 52px; transform: translateX(-50%); display: none; align-items: center; gap: 6px;
+    padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+  }
+  #tfbar.show { display: flex; }
+  #tfbar .lab { margin-right: 4px; }
+
+  /* ---------- 触屏：底部精简条 + 上滑面板 ---------- */
+  #mbar, #msheet { display: none; }
+  body.touch #dock { display: none; }
+  body.touch #mbar {
+    display: flex; left: 0; right: 0; bottom: 0; gap: 4px; justify-content: space-between;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  body.touch #mbar button {
+    flex: 1 1 0; min-width: 0; height: 44px; padding: 0 2px; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  body.touch #mbar button em { font-style: normal; font-size: 17px; line-height: 1; }
+  body.touch #msheet {
+    display: block; left: 0; right: 0; bottom: 0; z-index: 6;
+    max-height: 72vh; overflow: auto;
+    padding: 10px 10px calc(64px + env(safe-area-inset-bottom, 0px));
+    background: #1b1f25fa; border-top: 1px solid var(--line);
+    transform: translateY(105%); transition: transform .18s ease-out;
+  }
+  body.touch #msheet.open { transform: translateY(0); }
+  #msheet .sec { margin-bottom: 12px; }
+  #msheet .sec > .lab { display: block; margin-bottom: 5px; }
+  #msheet .ui-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  #msheet button { height: 36px; min-width: 40px; }
+  #msheet .swatches { max-width: none; }
+  #msheet .swatches i { width: 28px; height: 28px; }
+  #msheet input[type=range] { flex: 1 1 120px; width: auto; }
+  body.touch #pslist, body.touch #selmenu {
+    left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto;
+    max-height: 72vh; z-index: 7; border-radius: 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  body.touch #help { left: 10px; right: 10px; top: 48px; max-width: none; max-height: 60vh; }
+  body.touch #tfbar { top: 48px; }
+  body.touch #chip { max-width: calc(100vw - 20px); font-size: 12px; }
+  body.touch #people { top: auto; bottom: 60px; right: 8px; }
+  .fgbox { position: relative; width: 34px; height: 34px; flex: none; }
+  .fgbox i {
+    position: absolute; left: 0; top: 0; width: 22px; height: 22px; box-sizing: border-box;
+    border: 1px solid var(--line); border-radius: 3px; pointer-events: none; z-index: 2;
+  }
+  .fgbox input {
+    position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; padding: 0;
+    border: 1px solid var(--line); border-radius: 3px;
+  }
+  body.bare #dock, body.bare #mbar, body.bare #msheet, body.bare #chip, body.bare #people { display: none; }
+  @media (max-width: 760px) {
+    .ui input[type=range] { width: 62px; }
+    .swatches { max-width: 150px; }
+  }
+</style>
+</head>
+<body data-section="canvas" data-section-name="涂鸦墙">
+
+<div id="stage"><div id="sheet"><div id="grid"></div></div><div id="tiles"></div></div>
+<canvas id="overlay"></canvas>
+<div id="ring"></div>
+<div id="cursors"></div>
+
+<div class="ui" id="chip">
+  <b>涂鸦墙</b>
+  <span class="boardbar" id="boardbar"><button type="button" data-board="0" class="on" title="画布 1">1</button><button type="button" data-board="1" title="画布 2">2</button><button type="button" data-board="2" title="画布 3">3</button><button type="button" data-board="3" title="画布 4">4</button><button type="button" data-board="4" title="画布 5">5</button></span>
+  <a href="/home.html">返回首页</a>
+  <span id="status" role="status"></span>
+  <span id="guest-tip" hidden>访客只能看，不能画。<button type="button" data-act="login">登入</button></span>
+</div>
+
+<div class="ui" id="people"><span class="cnt">在线</span><span class="av"></span></div>
+
+<div class="ui panel" id="help">
+  <h3>快捷键（Photoshop 键位）</h3>
+  <table>
+    <tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>撤回 / 重做（Ctrl+Y 也行）</td></tr>
+    <tr><td>B / E / I / G</td><td>画笔 / 橡皮擦 / 吸管 / 油漆桶</td></tr>
+    <tr><td>L / M / W</td><td>套索（再按切多边形）/ 选框（再按切椭圆）/ 魔棒</td></tr>
+    <tr><td>U</td><td>形状：矩形 → 椭圆 → 直线（再按切换）</td></tr>
+    <tr><td>V</td><td>移动：把选区抬起来（等同 Ctrl+T）</td></tr>
+    <tr><td>H / Z / R</td><td>抓手 / 缩放（按住 Alt 点一下缩小）/ 旋转视图（拖动）</td></tr>
+    <tr><td>[ / ]</td><td>笔刷变小 / 变大</td></tr>
+    <tr><td>Shift+[ / ]</td><td>硬度减 / 加</td></tr>
+    <tr><td>1–9 / 0</td><td>浓度 10%–90% / 100%</td></tr>
+    <tr><td>D / X</td><td>默认前景背景色 / 交换前景背景色</td></tr>
+    <tr><td>Ctrl+T</td><td>自由变换：移动 / 缩放 / 旋转 / 翻转</td></tr>
+    <tr><td>Enter / Esc</td><td>确认变换 / 取消变换或取消选区</td></tr>
+    <tr><td>Ctrl+A / Ctrl+D / Delete</td><td>全选 / 取消选区 / 清空选区内容（可撤回）</td></tr>
+    <tr><td>按住空格 / 中键</td><td>临时抓手，拖动画布</td></tr>
+    <tr><td>按住 Alt</td><td>临时吸管，点一下取色</td></tr>
+    <tr><td>Ctrl+= / Ctrl+- / 滚轮</td><td>放大 / 缩小</td></tr>
+    <tr><td>Ctrl+0 / Ctrl+1</td><td>适应全部内容 / 实际大小</td></tr>
+    <tr><td>Ctrl+'</td><td>格线开关</td></tr>
+    <tr><td>\ / F / Tab / ?</td><td>重置旋转翻转 / 全屏 / 隐藏界面 / 开关本面板</td></tr>
+  </table>
+  <p class="lab" style="margin:8px 0 0">5 张画布（不是图层），每张 3840×2160，点顶部的数字切换。手机上一根手指画，两根手指平移缩放，双指轻点＝撤回。数位板和鼠标始终是电脑端布局。</p>
+</div>
+
+<div class="ui panel" id="pslist">
+  <h3>PS 笔刷 <span class="lab" id="ps-count"></span></h3>
+  <div class="grid" id="ps-grid"></div>
+</div>
+
+<div class="ui panel" id="selmenu">
+  <div class="row">
+    <span class="lab">选区</span>
+    <button type="button" data-tool="lasso">套索</button>
+    <button type="button" data-tool="poly">多边形</button>
+    <button type="button" data-tool="mrect">矩形</button>
+    <button type="button" data-tool="melli">椭圆</button>
+    <button type="button" data-tool="wand">魔棒</button>
+    <button type="button" data-act="sel-all">全选</button>
+    <button type="button" data-act="sel-clear">取消选区</button>
+    <button type="button" data-act="del-sel">清空选区内容</button>
+    <button type="button" data-act="tf">自由变换</button>
+  </div>
+</div>
+
+<div class="ui" id="tfbar">
+  <span class="lab">自由变换</span>
+  <button type="button" data-act="tf-ok" title="确认（Enter）">✓ 确认</button>
+  <button type="button" data-act="tf-cancel" title="取消（Esc）">✕ 取消</button>
+  <button type="button" data-act="tf-flipx">左右翻转</button>
+  <button type="button" data-act="tf-flipy">上下翻转</button>
+</div>
+
+<div class="ui" id="dock">
+  <div class="row">
+    <div class="grp" id="tools"></div>
+    <div class="grp" id="brushes"></div>
+    <div class="grp">
+      <button type="button" data-act="pslist" id="btn-ps">PS 笔刷</button>
+      <button type="button" data-act="selmenu" id="btn-sel">选区</button>
+    </div>
+    <div class="grp">
+      <div class="swatches" data-swatches></div>
+      <input type="color" class="color-input" data-color-input value="#1c1f24" title="任意颜色">
+      <input type="text" class="color-hex" data-color-hex value="#1c1f24" maxlength="7" spellcheck="false" autocomplete="off" title="十六进制颜色，如 #ed3828">
+      <span class="fgbox" title="前景 / 背景色（D 默认，X 交换）"><i data-fg></i><input type="color" data-bg-input value="#ffffff" title="背景色"></span>
+    </div>
+  </div>
+  <div class="row">
+    <div class="grp">
+      <span class="lab">大小</span><input type="range" data-size-input min="0" max="100" value="30"><input type="number" class="num" data-size-num min="1" max="1024" value="6">
+    </div>
+    <div class="grp">
+      <span class="lab">浓度</span><input type="range" data-opa-input min="5" max="100" value="100"><span class="lab" data-opa-num>100</span>
+    </div>
+    <div class="grp">
+      <span class="lab">硬度</span><input type="range" data-hard-input min="0" max="100" value="100"><span class="lab" data-hard-num>100</span>
+    </div>
+    <div class="grp">
+      <button type="button" data-act="undo" title="撤回（Ctrl+Z）">↶</button>
+      <button type="button" data-act="redo" title="重做（Ctrl+Shift+Z）">↷</button>
+    </div>
+    <div class="grp">
+      <button type="button" data-act="zoom-out" title="缩小（Ctrl+-）">−</button>
+      <span class="lab" data-zoom-label>100%</span>
+      <button type="button" data-act="zoom-in" title="放大（Ctrl+=）">+</button>
+      <button type="button" data-act="fit" title="适应全部内容（Ctrl+0）">适应</button>
+      <button type="button" data-act="100" title="实际大小（Ctrl+1）">1:1</button>
+    </div>
+    <div class="grp">
+      <button type="button" data-act="rot-l" title="逆时针旋转（也可用 R 工具拖动）">↺</button>
+      <button type="button" data-act="rot-r" title="顺时针旋转（也可用 R 工具拖动）">↻</button>
+      <button type="button" data-act="flip" title="左右镜像翻转">⇋</button>
+      <button type="button" data-act="reset" title="重置旋转与翻转（\\）">复位</button>
+      <button type="button" data-act="grid" title="格线（Ctrl+'）">格线</button>
+    </div>
+    <div class="grp">
+      <button type="button" data-act="full" title="全屏（F）">⛶</button>
+      <button type="button" data-act="help" title="快捷键（?）">?</button>
+    </div>
+  </div>
+</div>
+
+<div class="ui" id="mbar">
+  <button type="button" data-tool="brush"><em>✎</em>画笔</button>
+  <button type="button" data-tool="eraser"><em>⌫</em>橡皮</button>
+  <button type="button" data-tool="fill"><em>▣</em>填充</button>
+  <button type="button" data-act="selmenu"><em>⬚</em>选区</button>
+  <button type="button" data-act="tf"><em>⤡</em>变换</button>
+  <button type="button" data-act="undo"><em>↶</em>撤回</button>
+  <button type="button" data-act="redo"><em>↷</em>重做</button>
+  <button type="button" data-act="hand" id="btn-hand"><em>✥</em>手</button>
+  <button type="button" data-act="sheet"><em>☰</em>更多</button>
+</div>
+
+<div class="ui" id="msheet">
+  <div class="sec">
+    <span class="lab">笔刷</span>
+    <div class="ui-row" id="m-brushes"></div>
+    <div class="ui-row" style="margin-top:5px"><button type="button" data-act="pslist">PS 笔刷库</button></div>
+  </div>
+  <div class="sec">
+    <span class="lab">大小 / 浓度 / 硬度</span>
+    <div class="ui-row"><span class="lab">大小</span><input type="range" data-size-input min="0" max="100" value="30"><input type="number" class="num" data-size-num min="1" max="1024" value="6"></div>
+    <div class="ui-row"><span class="lab">浓度</span><input type="range" data-opa-input min="5" max="100" value="100"><span class="lab" data-opa-num>100</span></div>
+    <div class="ui-row"><span class="lab">硬度</span><input type="range" data-hard-input min="0" max="100" value="100"><span class="lab" data-hard-num>100</span></div>
+  </div>
+  <div class="sec">
+    <span class="lab">颜色</span>
+    <div class="ui-row">
+      <div class="swatches" data-swatches></div>
+      <input type="color" class="color-input" data-color-input value="#1c1f24">
+      <input type="text" class="color-hex" data-color-hex value="#1c1f24" maxlength="7" spellcheck="false" autocomplete="off">
+      <span class="fgbox" title="前景 / 背景色（D 默认，X 交换）"><i data-fg></i><input type="color" data-bg-input value="#ffffff" title="背景色"></span>
+    </div>
+  </div>
+  <div class="sec">
+    <span class="lab">工具</span>
+    <div class="ui-row" id="m-tools"></div>
+  </div>
+  <div class="sec">
+    <span class="lab">画布</span>
+    <div class="ui-row">
+      <button type="button" data-act="zoom-out">−</button>
+      <span class="lab" data-zoom-label>100%</span>
+      <button type="button" data-act="zoom-in">+</button>
+      <button type="button" data-act="fit">适应</button>
+      <button type="button" data-act="100">1:1</button>
+      <button type="button" data-act="rot-l">↺</button>
+      <button type="button" data-act="rot-r">↻</button>
+      <button type="button" data-act="flip">⇋</button>
+      <button type="button" data-act="reset">复位</button>
+      <button type="button" data-act="grid">格线</button>
+      <button type="button" data-act="full">⛶</button>
+      <button type="button" data-act="help">?</button>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/forum.js?v=20091130"></script>
+<script>
+(function () {
+  'use strict';
+  /* ---------- 固定 4K 画布 ----------
+   * 画面由一张张 512×512 的「瓦片」拼成，8×5 块正好铺满 3840×2160 的白纸。
+   * 笔画数据全在服务端（永久保留），这里只是把它按笔刷参数画出来；
+   * 油漆桶填充与自由变换的结果是位图，客户端把那一块交回服务端存成图片记录，同样能撤回。 */
+  /* 5 张固定画布（不是图层），每张 4K：3840×2160 = 8×5 块 512 瓦片，总共 40 块。
+     不再按需生长，内存恒定；画布之间用 cv=0..4 区分，切换时整张重绘。 */
+  const T = 512, BOARD_N = 5, BOARD_W = 3840, BOARD_H = 2160;
+  const TILE_TX = BOARD_W / T, TILE_TY = BOARD_H / T;
+  const MIN_S = 0.04, MAX_S = 24;
+  const PAPER = '#fbfaf6';
+  const FILL_WIN = 4096;                      // 油漆桶 / 魔棒一次最多处理 4096×4096
+  const MAX_PATCH = 4096;                     // 变换后交回服务端的位图上限
+  const PS_DIR = '/assets/psbrush/';
+  const PRESETS = [
+    '#1c1f24', '#ed3828', '#ff9d2e', '#ffd23e', '#4ade80', '#22d3ee',
+    '#3b82f6', '#a855f7', '#ec4899', '#7a4a2e', '#9ca3af', '#ffffff'
+  ];
+  const BRUSHES = [
+    { id: 'pen', name: '钢笔' }, { id: 'pencil', name: '铅笔' }, { id: 'marker', name: '马克笔' },
+    { id: 'watercolor', name: '水彩' }, { id: 'airbrush', name: '喷枪' }, { id: 'crayon', name: '蜡笔' }
+  ];
+  const BRUSH_MAP = new Map(BRUSHES.map(b => [b.id, b]));
+  /* 键位照 Photoshop 默认来：同组的工具共用一个键，再按一次（或加 Shift）在组内轮换 */
+  const TOOLS = [
+    { id: 'brush', name: '画笔', key: 'B', icon: '✎' },
+    { id: 'eraser', name: '橡皮擦', key: 'E', icon: '⌫' },
+    { id: 'pick', name: '吸管', key: 'I', icon: '◈' },
+    { id: 'fill', name: '油漆桶', key: 'G', icon: '▣' },
+    { id: 'lasso', name: '套索', key: 'L', icon: '⬚' },
+    { id: 'poly', name: '多边形套索', key: 'L', icon: '⬠', hide: true },
+    { id: 'mrect', name: '矩形选框', key: 'M', icon: '▢' },
+    { id: 'melli', name: '椭圆选框', key: 'M', icon: '◯', hide: true },
+    { id: 'wand', name: '魔棒', key: 'W', icon: '✦' },
+    { id: 'rect', name: '矩形', key: 'U', icon: '▭' },
+    { id: 'ellipse', name: '椭圆', key: 'U', icon: '◯', hide: true },
+    { id: 'line', name: '直线', key: 'U', icon: '╱', hide: true },
+    { id: 'pan', name: '抓手', key: 'H', icon: '✥' },
+    { id: 'zoom', name: '缩放', key: 'Z', icon: '⊕' },
+    { id: 'rot', name: '旋转视图', key: 'R', icon: '⟳' }
+  ];
+  const SHAPES = { line: 1, rect: 1, ellipse: 1 };
+  const SEL_TOOLS = { lasso: 1, poly: 1, mrect: 1, melli: 1, wand: 1 };
+  const DRAW_TOOLS = { brush: 1, eraser: 1, fill: 1, line: 1, rect: 1, ellipse: 1 };
+  const VIEW_TOOLS = { pan: 1, zoom: 1, rot: 1 };
+  const ALL_DRAW = Object.assign({}, DRAW_TOOLS, SEL_TOOLS);
+  const TOOL_GROUPS = { l: ['lasso', 'poly'], m: ['mrect', 'melli'], u: ['rect', 'ellipse', 'line'] };
+  /* 组里第二、三支在工具栏上没有自己的按钮：点哪个键就由这一组的按钮代为高亮 */
+  const GROUP_REP = { poly: 'lasso', melli: 'mrect', ellipse: 'rect', line: 'rect' };
+  const TOOL_DEF = new Map(TOOLS.map(t => [t.id, t]));
+  const TOOL_KEYS = { b: 'brush', e: 'eraser', i: 'pick', g: 'fill', w: 'wand', h: 'pan', z: 'zoom', r: 'rot' };
+
+  const stage = document.getElementById('stage');
+  const sheetEl = document.getElementById('sheet');
+  const tilesBox = document.getElementById('tiles');
+  const gridEl = document.getElementById('grid');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const ring = document.getElementById('ring');
+  const cursorsBox = document.getElementById('cursors');
+  const statusEl = document.getElementById('status');
+  const guestTip = document.getElementById('guest-tip');
+  const helpEl = document.getElementById('help');
+  const psListEl = document.getElementById('pslist');
+  const selMenuEl = document.getElementById('selmenu');
+  const tfBar = document.getElementById('tfbar');
+  const mSheet = document.getElementById('msheet');
+  const peopleBox = document.getElementById('people');
+
+  const tiles = new Map();
+  const strokes = [];
+  const myGestures = new Set();
+  const undoStacks = Array.from({ length: BOARD_N }, () => []);
+  const redoStacks = Array.from({ length: BOARD_N }, () => []);
+  let undoStack = undoStacks[0], redoStack = redoStacks[0];
+  let board = 0;                            // 当前画布编号 0..4
+  const remote = new Map();                 // 远端光标：uid → { el, wx, wy, timer }
+  const view = { s: 1, x: 0, y: 0, r: 0, fx: 1 };
+
+  let myId = null, canEdit = false;
+  let tool = 'brush', prefTool = 'brush', brush = 'pen';
+  let color = '#1c1f24', bgColor = '#ffffff', size = 6, opacity = 1, hardness = 1;
+  let maxW = 96, limit = 200000;
+  let mode = null;                          // 'draw' | 'shape' | 'pan' | 'pinch' | 'sel' | 'tf'
+  let cur = null, shape = null;
+  let sel = null;                           // 选区：{ polys: [[ [x,y],... ],...], box }
+  let floating = null;                      // 自由变换中被抬起来的那一层
+  let selDraft = null;                      // 正在画的选区
+  let polyPts = null;                       // 多边形套索已落的顶点
+  let ants = 0, antsTimer = null;
+  let touchPan = false;                     // 触屏「手/笔」切换：true = 单指平移
+  let spaceDown = false;
+  let sayTimer = null, lost = false, wantReload = false;
+  let lastCurSend = 0, tap2 = null;
+  let rotStart = null;                     // 旋转视图工具：按下时的角度与位置
+
+  /* ---------- 小工具 ---------- */
+  function say(msg) {
+    statusEl.textContent = msg || '';
+    clearTimeout(sayTimer);
+    if (msg) sayTimer = setTimeout(() => { statusEl.textContent = ''; }, 5000);
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function gid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function union(a, b) {
+    if (!a) return b ? b.slice() : null;
+    if (!b) return a;
+    return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+  }
+  function boxOf(p, w) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of p) {
+      if (q[0] < x0) x0 = q[0];
+      if (q[0] > x1) x1 = q[0];
+      if (q[1] < y0) y0 = q[1];
+      if (q[1] > y1) y1 = q[1];
+    }
+    return [x0 - w, y0 - w, x1 + w, y1 + w];
+  }
+  function polysBox(polys) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const poly of polys) {
+      for (const p of poly) {
+        if (p[0] < x0) x0 = p[0];
+        if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1];
+        if (p[1] > y1) y1 = p[1];
+      }
+    }
+    return [x0, y0, x1, y1];
+  }
+  function hexToRgb(c) {
+    const v = String(c || '#000000').replace('#', '');
+    const n = parseInt(v.length === 3 ? v.split('').map(x => x + x).join('') : v, 16);
+    if (!Number.isFinite(n)) return [0, 0, 0];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  /* 确定性伪随机：同一个点、同一个序号，所有人画出来的颗粒位置都一样 */
+  function hash2(x, y, i) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(i | 0, 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  /* 路径：把一组多边形写进当前路径 */
+  function tracePolys(c, polys) {
+    c.beginPath();
+    for (const poly of polys) {
+      if (!poly.length) continue;
+      c.moveTo(poly[0][0], poly[0][1]);
+      for (let i = 1; i < poly.length; i++) c.lineTo(poly[i][0], poly[i][1]);
+      c.closePath();
+    }
+  }
+  function norm(s) {
+    const seq = s.seq == null ? null : Number(s.seq);
+    const g = s.g || '', u = s.u || '', d = !!s.d;
+    const cv = clamp(Math.round(Number(s.cv) || 0), 0, BOARD_N - 1);
+    if (s.t === 'i') {
+      const x = Number(s.x) || 0, y = Number(s.y) || 0;
+      const pw = Number(s.w) || 0, ph = Number(s.h) || 0;
+      return { seq, cv, g, u, t: 'i', x, y, pw, ph, f: s.f || '', img: null, box: [x, y, x + pw, y + ph], d };
+    }
+    if (s.t === 'c') {
+      const polys = Array.isArray(s.s) ? s.s.map(p => p.map(q => [Number(q[0]) || 0, Number(q[1]) || 0])) : [];
+      return { seq, cv, g, u, t: 'c', polys, box: polys.length ? polysBox(polys) : [0, 0, 0, 0], d };
+    }
+    const p = Array.isArray(s.p) ? s.p : [];
+    const w = Number(s.w) || 1;
+    const polys = Array.isArray(s.s) ? s.s.map(q => q.map(v => [Number(v[0]) || 0, Number(v[1]) || 0])) : null;
+    return {
+      seq, cv, g, u, t: 's',
+      c: s.c || '#000000', w, b: s.b || 'pen',
+      o: s.o == null ? 1 : Number(s.o), h: s.h == null ? 1 : Number(s.h), e: s.e ? 1 : 0,
+      k: Number(s.k) || 0, acc: 0,
+      p, polys,
+      box: boxOf(p.length ? p : [[0, 0]], w), d
+    };
+  }
+  function insertSorted(rec) {
+    if (rec.seq == null) { strokes.push(rec); return; }
+    let lo = 0, hi = strokes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const ms = strokes[mid].seq;
+      if (ms == null || ms > rec.seq) hi = mid; else lo = mid + 1;
+    }
+    strokes.splice(lo, 0, rec);
+  }
+
+  /* ---------- 瓦片 ----------
+   * 固定 40 块铺满一张 4K 画布，不再无限生长、不再淘汰。
+   * 瓦片内容随时能从当前画布的 strokes 重放出来。 */
+  let paintingRec = null;
+  function repaintTile(t) {
+    const c = t.ctx;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, T, T);
+    c.translate(-t.x, -t.y);
+    let needImg = null;
+    for (const s of strokes) {
+      if (s.d || s.cv !== board || s === paintingRec) continue;   // 只画当前画布；正在画的那笔由调用方补上
+      if (s.box[2] < t.x || s.box[0] > t.x + T || s.box[3] < t.y || s.box[1] > t.y + T) continue;
+      if (s.t === 'i' && !s.img) { needImg = s; continue; }
+      drawRec(c, s);
+    }
+    c.restore();
+    if (needImg && !needImg.__retried) {
+      needImg.__retried = 1;
+      ensureImg(needImg).then(im => { if (im && tiles.get(t.k) === t) repaintTile(t); });
+    }
+  }
+  function getTile(tx, ty, create) {
+    /* 画布外面没有瓦片，落笔会被 withinLimit 挡住；这里再兜一层，绝不越界生成 */
+    if (tx < 0 || ty < 0 || tx >= TILE_TX || ty >= TILE_TY) return null;
+    const k = tx + ',' + ty;
+    let t = tiles.get(k);
+    if (t) return t;
+    if (!create) return null;
+    const cv = document.createElement('canvas');
+    cv.width = T; cv.height = T;
+    cv.style.left = (tx * T) + 'px';
+    cv.style.top = (ty * T) + 'px';
+    cv.style.width = T + 'px';
+    cv.style.height = T + 'px';
+    tilesBox.appendChild(cv);
+    t = { k, cv, ctx: cv.getContext('2d'), x: tx * T, y: ty * T };
+    tiles.set(k, t);
+    repaintTile(t);                 // 新瓦片从笔画记录恢复内容，不再是空白纸
+    return t;
+  }
+  function tilesFor(box, create) {
+    const out = [];
+    let miss = false;
+    const tx0 = Math.max(0, Math.floor(box[0] / T)), tx1 = Math.min(TILE_TX - 1, Math.floor(box[2] / T));
+    const ty0 = Math.max(0, Math.floor(box[1] / T)), ty1 = Math.min(TILE_TY - 1, Math.floor(box[3] / T));
+    for (let tx = tx0; tx <= tx1; tx++) {
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const t = getTile(tx, ty, create);
+        if (t) out.push(t); else miss = true;
+      }
+    }
+    return (create && miss) ? null : out;
+  }
+  function clearTiles() {
+    for (const t of tiles.values()) { if (t.cv.parentNode) t.cv.parentNode.removeChild(t.cv); }
+    tiles.clear();
+  }
+
+  /* ---------- PS 笔刷：笔尖位图 + 按间距盖章 ---------- */
+  const tipImg = new Map();                  // 文件名 → Image
+  const tipTint = new Map();                 // 文件名|颜色 → 染好色的 canvas
+  function loadTip(file) {
+    if (tipImg.has(file)) return tipImg.get(file);
+    const im = new Image();
+    im.onload = () => { im.__ok = true; };
+    im.onerror = () => { im.__bad = true; };
+    im.src = PS_DIR + file;
+    tipImg.set(file, im);
+    return im;
+  }
+  function tipCanvas(file, col) {
+    const key = file + '|' + col;
+    let cv = tipTint.get(key);
+    if (cv) return cv;
+    const im = tipImg.get(file);
+    if (!im || !im.__ok || !im.naturalWidth) return null;
+    cv = document.createElement('canvas');
+    cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const c = cv.getContext('2d');
+    c.drawImage(im, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = col;
+    c.fillRect(0, 0, cv.width, cv.height);
+    tipTint.set(key, cv);
+    if (tipTint.size > 14) tipTint.delete(tipTint.keys().next().value);
+    return cv;
+  }
+  /* ---------- PS 笔刷纹理：钉在画布上平铺（和 PS 一样，纹理不跟着笔走） ----------
+   * 网点、宣纸、加厚画布这些笔刷在 PS 里都是「笔刷蒙版 × 纹理图案」，
+   * 不做纹理的话，间距 25% 的圆点会叠成一坨（就是之前网点笔刷画出来那样）。 */
+  const texImg = new Map();                  // 文件名 → Image
+  const texMask = new Map();                 // 笔刷 id → 烘焙好的 alpha 图案（已按缩放）
+  const texPat = new Map();                  // 笔刷 id → CanvasPattern
+  const texWait = new Map();                 // 文件名 → Promise
+  function loadTex(file) {
+    if (texWait.has(file)) return texWait.get(file);
+    const pr = new Promise(res => {
+      const im = new Image();
+      im.onload = () => { texImg.set(file, im); res(im); };
+      im.onerror = () => { texImg.set(file, null); res(null); };
+      im.src = PS_DIR + file;
+    });
+    texWait.set(file, pr);
+    return pr;
+  }
+  /* 把纹理图案按这支笔刷的参数（反相 / 亮度 / 对比度 / 深度 / 混合 / 缩放）烘焙成一张 alpha 图 */
+  function bakeTex(br) {
+    const im = texImg.get(br.tx);
+    if (!im || !im.naturalWidth) return null;
+    const w = im.naturalWidth, h = im.naturalHeight;
+    const src = document.createElement('canvas');
+    src.width = w; src.height = h;
+    const sc = src.getContext('2d');
+    sc.drawImage(im, 0, 0);
+    const img = sc.getImageData(0, 0, w, h);
+    const px = img.data;
+    const inv = !!br.txInv;
+    const depth = clamp((br.txDepth == null ? 100 : br.txDepth) / 100, 0, 1);
+    const bright = ((br.txBright || 0) / 150) * 0.5;
+    const con = clamp((br.txContrast || 0) / 100, -1, 1);
+    const f = clamp(Math.tan((con + 1) * Math.PI / 4), 0.05, 40);
+    const sub = br.txMode === 'Sbtr';
+    for (let i = 0; i < px.length; i += 4) {
+      let v = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+      if (inv) v = 1 - v;
+      v = clamp(v + bright, 0, 1);
+      v = clamp((v - 0.5) * f + 0.5, 0, 1);
+      const m = sub ? 1 - v : v;              // 减去 = 纹理亮的地方少上色
+      px[i] = 255; px[i + 1] = 255; px[i + 2] = 255;
+      px[i + 3] = Math.round(255 * (1 - depth * (1 - m)));
+    }
+    sc.putImageData(img, 0, 0);
+    const k = clamp((br.txScale == null ? 100 : br.txScale) / 100, 0.02, 8);
+    const tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
+    const out = document.createElement('canvas');
+    out.width = tw; out.height = th;
+    const oc = out.getContext('2d');
+    oc.imageSmoothingEnabled = true;
+    oc.drawImage(src, 0, 0, tw, th);
+    return out;
+  }
+  /* 这支笔刷的纹理图案；还没加载完就先返回 null（照常画），等它到了再把用到它的笔画局部重画一遍 */
+  function texFor(br) {
+    if (!br || !br.tx) return null;
+    const have = texMask.get(br.id);
+    if (have !== undefined) return have;
+    const im = texImg.get(br.tx);
+    if (im === undefined) {
+      texMask.set(br.id, null);
+      loadTex(br.tx).then(img => {
+        texMask.delete(br.id);
+        texPat.delete(br.id);
+        const m = img ? bakeTex(br) : null;
+        texMask.set(br.id, m);
+        if (m) refreshTex(br);
+      });
+      return null;
+    }
+    const m = im ? bakeTex(br) : null;
+    texMask.set(br.id, m);
+    return m;
+  }
+  function refreshTex(br) {
+    const boxes = [];
+    for (const st of strokes) {
+      if (st.d || st.t === 'i' || st.t === 'c') continue;
+      const def = BRUSH_MAP.get(st.b);
+      if (def && def.tx === br.tx) boxes.push(st.box);
+    }
+    if (!boxes.length) return;
+    if (boxes.length > 60) { redrawAll(); return; }
+    for (const b of boxes) renderRegion(b);
+  }
+  /* 一颗印章画进 ctx（透明度与合成方式由调用方给） */
+  function dabInto(c, x, y, st, br, alpha, op) {
+    c.save();
+    c.globalCompositeOperation = op;
+    c.translate(x, y);
+    c.rotate(((br.a || 0) * Math.PI) / 180);
+    const rr = clamp((br.r == null ? 100 : br.r) / 100, 0.05, 1);
+    c.scale(br.fx ? -1 : 1, (br.fy ? -1 : 1) * rr);
+    if (br.tip) {
+      const cv = tipCanvas(br.tip, st.e ? '#000000' : st.c);
+      if (cv) {
+        const sc = st.w / Math.max(cv.width, cv.height);
+        c.globalAlpha = alpha;
+        c.drawImage(cv, -(cv.width * sc) / 2, -(cv.height * sc) / 2, cv.width * sc, cv.height * sc);
+      }
+    } else {
+      const r = st.w / 2;
+      const hard = clamp((br.hd == null ? 100 : br.hd) / 100, 0, 1);
+      if (hard >= 0.98) {
+        c.globalAlpha = alpha;
+        c.fillStyle = st.c;
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+      } else {
+        const rgb = hexToRgb(st.c);
+        const g = c.createRadialGradient(0, 0, r * hard * 0.9, 0, 0, r);
+        g.addColorStop(0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')');
+        g.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+      }
+    }
+    c.restore();
+  }
+  let scratch = null, sctx = null;
+  function scratchCtx(size) {
+    if (!scratch) { scratch = document.createElement('canvas'); sctx = scratch.getContext('2d'); }
+    if (scratch.width < size || scratch.height < size) {
+      scratch.width = Math.max(scratch.width, size);
+      scratch.height = Math.max(scratch.height, size);
+    }
+    return sctx;
+  }
+  /* 一个印章：笔尖位图按「笔刷直径 = 笔尖最长边」缩放，带角度、圆度、翻转。
+     带纹理的笔刷先把印章画进暂存画布，再用钉在画布上的纹理把它镂空，最后整块落到瓦片上。 */
+  function stampAt(c, x, y, st, br) {
+    const o = st.o == null ? 1 : st.o;
+    const op = st.e ? 'destination-out' : 'source-over';
+    const mask = br.tx ? texFor(br) : null;
+    if (!mask) { dabInto(c, x, y, st, br, o, op); return; }
+    const r = st.w * 0.75 + 2;
+    const bx = Math.floor(x - r), by = Math.floor(y - r);
+    const size = Math.ceil(r * 2);
+    const sc = scratchCtx(size);
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.globalAlpha = 1;
+    sc.globalCompositeOperation = 'source-over';
+    sc.clearRect(0, 0, size, size);
+    sc.save();
+    sc.translate(-bx, -by);
+    dabInto(sc, x, y, st, br, 1, 'source-over');
+    sc.restore();
+    let pat = texPat.get(br.id);
+    if (!pat) { pat = sc.createPattern(mask, 'repeat'); texPat.set(br.id, pat); }
+    sc.save();
+    sc.translate(-bx, -by);                 // 图案原点 = 世界坐标原点，所以纹理钉在墙上不跟着笔走
+    sc.globalCompositeOperation = 'destination-in';
+    sc.fillStyle = pat;
+    sc.fillRect(bx, by, size, size);
+    sc.restore();
+    c.save();
+    c.globalCompositeOperation = op;
+    c.globalAlpha = o;
+    c.drawImage(scratch, 0, 0, size, size, bx, by, size, size);
+    c.restore();
+  }
+  /* 沿这一段按固定间距盖章。st.acc 是这一段开始前笔已经走过的长度，
+     所以实时画和事后重放落下的印章位置完全一致。 */
+  function stampSeg(c, a, b, st, br) {
+    const step = Math.max(0.75, st.w * ((br.sp == null ? 25 : br.sp) / 100));
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return;
+    const acc = st.acc || 0;
+    let d = step - (acc % step);
+    if (d < 1e-9) d = step;
+    while (d <= len) {
+      const t = d / len;
+      stampAt(c, a[0] + dx * t, a[1] + dy * t, st, br);
+      d += step;
+    }
+  }
+  function advance(a, b, st) { st.acc = (st.acc || 0) + Math.hypot(b[0] - a[0], b[1] - a[1]); }
+
+  /* ---------- 内置笔刷画法（所有人用同一套函数，重放出来才一致） ---------- */
+  function speckle(c, a, b, st, br) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const n = Math.min(24, Math.max(2, Math.round(len / 2)));
+    const r = Math.max(0.6, st.w * (br === 'crayon' ? 0.22 : 0.16));
+    c.globalAlpha = (st.o == null ? 1 : st.o) * 0.5;
+    for (let i = 0; i < n; i++) {
+      const t = hash2(a[0], a[1], i + Math.round(b[0] * 31 + b[1] * 17));
+      const u = hash2(b[0], b[1], i * 7 + 3) - 0.5;
+      const x = a[0] + dx * t - (dy / len) * u * st.w;
+      const y = a[1] + dy * t + (dx / len) * u * st.w;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  function stampSoft(c, a, b, st, br) {
+    const o = st.o == null ? 1 : st.o;
+    const hard = st.h == null ? 1 : st.h;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    const r = Math.max(0.5, st.w / 2);
+    const step = Math.max(1, r * (br === 'airbrush' ? 0.45 : 0.6));
+    const n = Math.max(1, Math.ceil(len / step));
+    const rgb = hexToRgb(st.c);
+    const alpha = o * (br === 'airbrush' ? 0.14 : 0.08);
+    for (let i = 0; i <= n; i++) {
+      const t = n ? i / n : 0;
+      const x = a[0] + dx * t, y = a[1] + dy * t;
+      if (r < 1.2 || hard >= 0.98) {
+        c.globalAlpha = Math.min(1, alpha * (br === 'airbrush' ? 3 : 2));
+        c.fillStyle = st.c;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        continue;
+      }
+      const g = c.createRadialGradient(x, y, r * hard * 0.85, x, y, r);
+      g.addColorStop(0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')');
+      g.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+      c.globalAlpha = 1;
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  /* 画一小段。注意：这里不改 st.acc（同一段要画进好几块瓦片），acc 由调用方推进。 */
+  function drawSeg(c, a, b, st) {
+    const def = st.e ? null : BRUSH_MAP.get(st.b);
+    if (def && def.tip !== undefined) { stampSeg(c, a, b, st, def); return; }
+    if (def && def.kind === 'computed') { stampSeg(c, a, b, st, def); return; }
+    const br = st.e ? 'pen' : (st.b || 'pen');
+    const o = st.o == null ? 1 : st.o;
+    c.save();
+    c.lineJoin = 'round';
+    c.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
+    c.strokeStyle = st.c;
+    c.fillStyle = st.c;
+    if (br === 'airbrush' || br === 'watercolor') { stampSoft(c, a, b, st, br); c.restore(); return; }
+    c.lineCap = br === 'marker' ? 'butt' : 'round';
+    c.lineWidth = br === 'marker' ? st.w * 1.3 : st.w;
+    if (br === 'pencil') { c.globalAlpha = o * 0.85; c.setLineDash([st.w * 0.9, st.w * 0.5]); }
+    else if (br === 'crayon') { c.globalAlpha = o * 0.8; c.setLineDash([st.w * 0.4, st.w * 0.45]); }
+    else if (br === 'marker') { c.globalAlpha = o * 0.55; }
+    else { c.globalAlpha = o; }
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+    c.setLineDash([]);
+    if (br === 'pencil' || br === 'crayon') speckle(c, a, b, st, br);
+    c.restore();
+  }
+  function drawDot(c, p, st) {
+    const def = st.e ? null : BRUSH_MAP.get(st.b);
+    if (def && (def.tip !== undefined || def.kind === 'computed')) { stampAt(c, p[0], p[1], st, def); return; }
+    const br = st.e ? 'pen' : (st.b || 'pen');
+    const o = st.o == null ? 1 : st.o;
+    c.save();
+    c.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
+    c.globalAlpha = o * (br === 'marker' ? 0.55 : (br === 'pencil' ? 0.85 : (br === 'crayon' ? 0.8 : 1)));
+    c.fillStyle = st.c;
+    c.beginPath();
+    c.arc(p[0], p[1], Math.max(0.5, st.w / 2), 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  function strokePath(c, s) {
+    const p = s.p;
+    if (!p || !p.length) return;
+    const def = s.e ? null : BRUSH_MAP.get(s.b);
+    const stamped = def && (def.tip !== undefined || def.kind === 'computed');
+    if (stamped) {
+      /* 印章笔刷：起点先落一个章，再按间距沿路径盖下去 */
+      s.acc = Number(s.k) || 0;
+      stampAt(c, p[0][0], p[0][1], s, def);
+      for (let i = 1; i < p.length; i++) {
+        drawSeg(c, p[i - 1], p[i], s);
+        advance(p[i - 1], p[i], s);
+      }
+      return;
+    }
+    if (p.length === 1) { drawDot(c, p[0], s); return; }
+    for (let i = 1; i < p.length; i++) drawSeg(c, p[i - 1], p[i], s);
+  }
+
+  /* ---------- 画进瓦片 ---------- */
+  function ensureImg(rec) {
+    if (rec.img) return Promise.resolve(rec.img);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => { rec.img = im; res(im); };
+      im.onerror = () => { rec.img = null; res(null); };
+      im.src = rec.f + (rec.f.indexOf('?') < 0 ? '?' : '&') + 'v=' + (rec.seq || Date.now());
+    });
+  }
+  /* 一条记录画进当前 ctx：笔画 / 位图 / 按多边形清空 */
+  function drawRec(c, s) {
+    if (s.t === 'i') { if (s.img) c.drawImage(s.img, s.x, s.y); return; }
+    if (s.t === 'c') {
+      c.save();
+      tracePolys(c, s.polys);
+      c.clip('nonzero');
+      c.globalCompositeOperation = 'destination-out';
+      c.fillRect(s.box[0], s.box[1], s.box[2] - s.box[0] + 2, s.box[3] - s.box[1] + 2);
+      c.restore();
+      return;
+    }
+    if (s.polys && s.polys.length) {
+      c.save();
+      tracePolys(c, s.polys);
+      c.clip('nonzero');
+      strokePath(c, s);
+      c.restore();
+      return;
+    }
+    strokePath(c, s);
+  }
+  function paintStroke(rec) {
+    const prev = paintingRec;
+    paintingRec = rec;
+    const ts = tilesFor(rec.box, true);
+    paintingRec = prev;
+    if (!ts) return false;
+    for (const t of ts) {
+      const c = t.ctx;
+      c.save();
+      c.translate(-t.x, -t.y);
+      drawRec(c, rec);
+      c.restore();
+    }
+    return true;
+  }
+  function withClip(c, polys, fn) {
+    if (!polys || !polys.length) { fn(); return; }
+    c.save();
+    tracePolys(c, polys);
+    c.clip('nonzero');
+    fn();
+    c.restore();
+  }
+  function paintSeg(a, b, st) {
+    const box = [Math.min(a[0], b[0]) - st.w, Math.min(a[1], b[1]) - st.w,
+                 Math.max(a[0], b[0]) + st.w, Math.max(a[1], b[1]) + st.w];
+    const ts = tilesFor(box, true);
+    if (!ts) return false;
+    for (const t of ts) {
+      const c = t.ctx;
+      c.save();
+      c.translate(-t.x, -t.y);
+      withClip(c, st.s, () => drawSeg(c, a, b, st));
+      c.restore();
+    }
+    advance(a, b, st);
+    return true;
+  }
+  function paintDot(p, st) {
+    const ts = tilesFor([p[0] - st.w, p[1] - st.w, p[0] + st.w, p[1] + st.w], true);
+    if (!ts) return false;
+    for (const t of ts) {
+      const c = t.ctx;
+      c.save();
+      c.translate(-t.x, -t.y);
+      withClip(c, st.s, () => drawDot(c, p, st));
+      c.restore();
+    }
+    return true;
+  }
+  /* 局部重画：撤回 / 重做 / 别人改墙时，只重画受影响的那一块 */
+  function renderRegion(box) {
+    if (!box) return;
+    const x0 = Math.floor(box[0]) - 2, y0 = Math.floor(box[1]) - 2;
+    const x1 = Math.ceil(box[2]) + 2, y1 = Math.ceil(box[3]) + 2;
+    for (const t of tilesFor([x0, y0, x1, y1], false)) {
+      const c = t.ctx;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(x0 - t.x, y0 - t.y, x1 - x0, y1 - y0);
+      c.beginPath();
+      c.rect(x0 - t.x, y0 - t.y, x1 - x0, y1 - y0);
+      c.clip();
+      c.translate(-t.x, -t.y);
+      for (const s of strokes) {
+        if (s.d || s.cv !== board) continue;
+        if (s.box[2] < x0 || s.box[0] > x1 || s.box[3] < y0 || s.box[1] > y1) continue;
+        drawRec(c, s);
+      }
+      c.restore();
+    }
+  }
+  function redrawAll() {
+    clearTiles();
+    /* 只建当前画布里有内容的瓦片；空白瓦片不建，纸色就是底色 */
+    const has = new Set();
+    for (const s of strokes) {
+      if (s.d || s.cv !== board) continue;
+      const tx0 = Math.max(0, Math.floor(s.box[0] / T)), tx1 = Math.min(TILE_TX - 1, Math.floor(s.box[2] / T));
+      const ty0 = Math.max(0, Math.floor(s.box[1] / T)), ty1 = Math.min(TILE_TY - 1, Math.floor(s.box[3] / T));
+      for (let tx = tx0; tx <= tx1; tx++)
+        for (let ty = ty0; ty <= ty1; ty++) has.add(tx + ',' + ty);
+    }
+    for (let tx = 0; tx < TILE_TX; tx++)
+      for (let ty = 0; ty < TILE_TY; ty++)
+        if (has.has(tx + ',' + ty)) getTile(tx, ty, true);
+  }
+
+  /* ---------- 视野（缩放 / 平移 / 旋转 / 翻转） ----------
+   * 屏幕坐标一律用 PointerEvent 的 clientX/clientY（视口坐标）；瓦片层真正的位置还要加上
+   * #stage 自己的左上角偏移。手机上浏览器工具栏收放、安全区 / 页面缩放时这个偏移不一定是 0，
+   * 之前硬当成 (0,0)，所以手指点和落笔点会错开一截。 */
+  function stageOrigin() {
+    const r = stage.getBoundingClientRect();
+    return [r.left, r.top];
+  }
+  function stageCenter() {
+    const r = stage.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }
+  function toWorld(cx, cy) {
+    const o = stageOrigin();
+    const dx = cx - o[0] - view.x, dy = cy - o[1] - view.y;
+    const c = Math.cos(-view.r), s = Math.sin(-view.r);
+    const vx = dx * c - dy * s, vy = dx * s + dy * c;
+    return [Math.round(vx / (view.s * view.fx)), Math.round(vy / view.s)];
+  }
+  function toScreen(wx, wy) {
+    const o = stageOrigin();
+    const sx = wx * view.s * view.fx, sy = wy * view.s;
+    const c = Math.cos(view.r), s = Math.sin(view.r);
+    return [o[0] + view.x + sx * c - sy * s, o[1] + view.y + sx * s + sy * c];
+  }
+  function place(wx, wy, cx, cy) {
+    const p = toScreen(wx, wy);
+    view.x += cx - p[0];
+    view.y += cy - p[1];
+  }
+  function applyView() {
+    const tf = 'translate(' + view.x + 'px,' + view.y + 'px) rotate(' + view.r + 'rad) scale(' + (view.s * view.fx) + ',' + view.s + ')';
+    tilesBox.style.transform = tf;
+    sheetEl.style.transform = tf;              /* 纸面边界和瓦片用同一套变换 */
+    /* 缩放会把描边一起缩放，反向补偿，让红框在屏幕上始终约 5px */
+    sheetEl.style.outlineWidth = Math.round(clamp(5 / Math.max(view.s, 0.02), 2, 60)) + 'px';
+    for (const el of document.querySelectorAll('[data-zoom-label]')) el.textContent = Math.round(view.s * 100) + '%';
+    for (const r of remote.values()) {
+      const p = toScreen(r.wx, r.wy);
+      r.el.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px)';
+    }
+    redrawOverlay();
+  }
+  function zoomAt(cx, cy, f) {
+    const w = toWorld(cx, cy);
+    view.s = clamp(view.s * f, MIN_S, MAX_S);
+    place(w[0], w[1], cx, cy);
+    applyView();
+  }
+  function zoomStep(f) { const c = stageCenter(); zoomAt(c[0], c[1], f); }
+  function rotateBy(dr) {
+    const ctr = stageCenter(), cx = ctr[0], cy = ctr[1];
+    const w = toWorld(cx, cy);
+    view.r += dr;
+    place(w[0], w[1], cx, cy);
+    applyView();
+  }
+  function flipX() {
+    const ctr = stageCenter(), cx = ctr[0], cy = ctr[1];
+    const w = toWorld(cx, cy);
+    view.fx = -view.fx;
+    place(w[0], w[1], cx, cy);
+    applyView();
+  }
+  function resetPlane() {
+    const ctr = stageCenter(), cx = ctr[0], cy = ctr[1];
+    const w = toWorld(cx, cy);
+    view.r = 0;
+    view.fx = 1;
+    place(w[0], w[1], cx, cy);
+    applyView();
+  }
+  function contentBounds() {
+    let b = null;
+    for (const s of strokes) { if (!s.d) b = union(b, s.box); }
+    return b;
+  }
+  function fitView() {
+    /* 固定画布：把整张 4K 画布装进屏幕，而不是跟着内容跑 */
+    const pad = 60;
+    const bw = BOARD_W + pad * 2, bh = BOARD_H + pad * 2;
+    const r = stage.getBoundingClientRect();
+    view.s = clamp(Math.min((r.width || window.innerWidth) / bw, (r.height || window.innerHeight) / bh), MIN_S, 4);
+    const ctr = stageCenter();
+    place(BOARD_W / 2, BOARD_H / 2, ctr[0], ctr[1]);
+    applyView();
+  }
+  function zoom100() { const c = stageCenter(); zoomAt(c[0], c[1], 1 / view.s); }
+
+  /* ---------- 覆盖层：形状预览 / 选区蚂蚁线 / 被抬起来的那一层 ---------- */
+  function resizeOverlay() {
+    overlay.width = window.innerWidth;
+    overlay.height = window.innerHeight;
+    overlay.style.width = window.innerWidth + 'px';
+    overlay.style.height = window.innerHeight + 'px';
+  }
+  function shapePoints(kind, a, b) {
+    if (kind === 'line') return [a, b];
+    if (kind === 'rect' || kind === 'mrect') return [a, [b[0], a[1]], b, [a[0], b[1]], a];
+    const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+    const rx = Math.abs(b[0] - a[0]) / 2, ry = Math.abs(b[1] - a[1]) / 2;
+    const n = 48, out = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * Math.PI * 2;
+      out.push([Math.round(cx + rx * Math.cos(t)), Math.round(cy + ry * Math.sin(t))]);
+    }
+    out[out.length - 1] = out[0].slice();
+    return out;
+  }
+  function setWorldTransform(c) {
+    const o = stageOrigin();
+    const cr = Math.cos(view.r), sr = Math.sin(view.r);
+    const sx = view.s * view.fx, sy = view.s;
+    c.setTransform(cr * sx, sr * sx, -sr * sy, cr * sy, o[0] + view.x, o[1] + view.y);
+  }
+  function antsPath(polys) {
+    octx.beginPath();
+    for (const poly of polys) {
+      if (!poly.length) continue;
+      const q0 = toScreen(poly[0][0], poly[0][1]);
+      octx.moveTo(q0[0], q0[1]);
+      for (let i = 1; i < poly.length; i++) {
+        const q = toScreen(poly[i][0], poly[i][1]);
+        octx.lineTo(q[0], q[1]);
+      }
+      octx.closePath();
+    }
+  }
+  function redrawOverlay() {
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    /* 形状预览 */
+    if (shape) {
+      setWorldTransform(octx);
+      const pts = shapePoints(shape.kind, shape.a, shape.b);
+      shape.st.acc = 0;
+      for (let i = 1; i < pts.length; i++) {
+        drawSeg(octx, pts[i - 1], pts[i], shape.st);
+        advance(pts[i - 1], pts[i], shape.st);
+      }
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    /* 选区蚂蚁线 */
+    const polys = selDraft ? [selDraft.pts] : (sel ? sel.polys : null);
+    if (polys && polys.length && !floating) {
+      octx.lineWidth = 1;
+      octx.strokeStyle = '#000000';
+      antsPath(polys); octx.stroke();
+      octx.strokeStyle = '#ffffff';
+      octx.setLineDash([6, 6]);
+      octx.lineDashOffset = -ants;
+      antsPath(polys); octx.stroke();
+      octx.setLineDash([]);
+      octx.lineDashOffset = 0;
+    }
+    /* 多边形套索已落的顶点 */
+    if (polyPts && polyPts.length) {
+      octx.lineWidth = 1;
+      octx.strokeStyle = '#000000';
+      octx.beginPath();
+      polyPts.forEach((p, i) => {
+        const q = toScreen(p[0], p[1]);
+        if (i) octx.lineTo(q[0], q[1]); else octx.moveTo(q[0], q[1]);
+      });
+      octx.stroke();
+      octx.fillStyle = '#ed3828';
+      for (const p of polyPts) {
+        const q = toScreen(p[0], p[1]);
+        octx.fillRect(q[0] - 3, q[1] - 3, 6, 6);
+      }
+    }
+    /* 自由变换：被抬起来的那一层 + 控制框 */
+    if (floating) drawFloating();
+  }
+  function tfCorners() {
+    const f = floating;
+    const c = Math.cos(f.rot), s = Math.sin(f.rot);
+    const hw = f.w / 2, hh = f.h / 2;
+    return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(q => {
+      const wx = f.cx + (q[0] * f.fx) * c - (q[1] * f.fy) * s;
+      const wy = f.cy + (q[0] * f.fx) * s + (q[1] * f.fy) * c;
+      return toScreen(wx, wy);
+    });
+  }
+  function drawFloating() {
+    const f = floating;
+    setWorldTransform(octx);
+    octx.save();
+    octx.translate(f.cx, f.cy);
+    octx.rotate(f.rot);
+    octx.scale(f.fx, f.fy);
+    octx.drawImage(f.img, -f.w / 2, -f.h / 2, f.w, f.h);
+    octx.restore();
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    const cs = tfCorners();
+    octx.lineWidth = 1;
+    octx.strokeStyle = '#000000';
+    octx.beginPath();
+    cs.forEach((q, i) => { if (i) octx.lineTo(q[0], q[1]); else octx.moveTo(q[0], q[1]); });
+    octx.closePath(); octx.stroke();
+    octx.strokeStyle = '#ffffff';
+    octx.setLineDash([5, 5]);
+    octx.stroke();
+    octx.setLineDash([]);
+    /* 八个控制点 */
+    const hs = tfHandles();
+    for (const h of hs) {
+      octx.fillStyle = '#ffffff';
+      octx.strokeStyle = '#000000';
+      octx.fillRect(h.p[0] - 4, h.p[1] - 4, 8, 8);
+      octx.strokeRect(h.p[0] - 4, h.p[1] - 4, 8, 8);
+    }
+  }
+  function tfHandles() {
+    const cs = tfCorners();
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const out = [];
+    const kinds = ['c', 'c', 'c', 'c', 'e', 'e', 'e', 'e'];
+    const pts = [cs[0], cs[1], cs[2], cs[3],
+                 mid(cs[0], cs[1]), mid(cs[1], cs[2]), mid(cs[2], cs[3]), mid(cs[3], cs[0])];
+    for (let i = 0; i < 8; i++) out.push({ p: pts[i], kind: kinds[i], i });
+    return out;
+  }
+
+  /* ---------- 加载 / 同步 ---------- */
+  async function loadBrushes() {
+    try {
+      const r = await fetch(PS_DIR + 'brushes.json', { cache: 'no-cache' });
+      if (!r.ok) return;
+      const list = await r.json();
+      if (!Array.isArray(list)) return;
+      for (const b of list) {
+        if (!b || !b.id) continue;
+        BRUSH_MAP.set(b.id, b);
+        if (b.tip) loadTip(b.tip);
+      }
+      renderPsList(list);
+    } catch (err) { /* 笔刷库读不到就只用内置六种 */ }
+  }
+  function renderPsList(list) {
+    const grid = document.getElementById('ps-grid');
+    const cnt = document.getElementById('ps-count');
+    cnt.textContent = '（' + list.length + ' 支）';
+    grid.innerHTML = list.map(b => {
+      const thumb = b.tip
+        ? '<img src="' + PS_DIR + b.tip + '" alt="" loading="lazy">'
+        : '<i class="dot"></i>';
+      return '<button type="button" data-b="' + b.id + '">' + thumb +
+        '<b>' + (b.name || b.id).replace(/[<>&"]/g, '') + '</b>' +
+        '<span>' + Math.round(b.d || 0) + 'px · 间距 ' + Math.round(b.sp || 0) + '%</span></button>';
+    }).join('');
+  }
+  async function loadAll(keepView) {
+    const st = await FF.api('/api/canvas');
+    myId = st.me || null;
+    canEdit = !!st.canEdit;
+    maxW = Number(st.maxW) || 96;
+    limit = Number(st.limit) || 200000;
+    if (st.boards && board >= st.boards) board = 0;
+    for (const el of document.querySelectorAll('[data-size-num]')) el.max = String(maxW);
+    if (size > maxW) setSize(maxW);
+    strokes.length = 0;
+    for (const s of (st.strokes || [])) strokes.push(norm(s));
+    strokes.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    await Promise.all(strokes.filter(s => s.t === 'i').map(ensureImg));
+    /* 墙上已有的笔画用到的纹理先等到位，不然第一眼会少一层纹理 */
+    const used = new Set();
+    for (const s of strokes) if (s.t === 's' && s.b) used.add(s.b);
+    await Promise.all(Array.from(used).map(id => BRUSH_MAP.get(id))
+      .filter(d => d && d.tx).map(d => loadTex(d.tx)));
+    redrawAll();
+    if (!keepView) fitView(); else applyView();
+    guestTip.hidden = canEdit;
+    setTool(prefTool);
+  }
+  function addStroke(s, paint) {
+    const rec = norm(s);
+    if (rec.seq == null) strokes.push(rec);
+    else {
+      const i = strokes.findIndex(x => x.seq === rec.seq);
+      if (i >= 0) strokes[i] = rec; else insertSorted(rec);
+    }
+    if (paint && !rec.d && rec.cv === board) {
+      if (rec.t === 'i') ensureImg(rec).then(() => { if (!rec.d && rec.cv === board) paintStroke(rec); });
+      else paintStroke(rec);
+    }
+    return rec;
+  }
+
+  /* ---------- 落笔 ---------- */
+  function withinLimit(p) {
+    /* 和那张看得见的白纸严格对齐：纸外一律不落笔，纸内（含边框线）才能画 */
+    return p[0] >= 0 && p[0] <= BOARD_W && p[1] >= 0 && p[1] <= BOARD_H;
+  }
+  function curStyle() {
+    return {
+      c: tool === 'eraser' ? '#000000' : color, w: size, b: brush, o: opacity, h: hardness,
+      e: tool === 'eraser' ? 1 : 0, acc: 0, s: sel ? sel.polys : null
+    };
+  }
+  function sendChunk(g, st, pts, rec, k, clip) {
+    const body = { cv: board, g, c: st.c, w: st.w, b: st.b, o: st.o, h: st.h, e: st.e, pts, k: k || 0 };
+    if (clip) body.s = clip;                 // 选区只在第一批带上，服务端会顺着 g 继承
+    return FF.api('/api/canvas/stroke', { body })
+      .then(r => { if (r && r.seq && rec && rec.seq == null) rec.seq = r.seq; })
+      .catch(err => {
+        say(err.message);
+        if (rec && !rec.d) { rec.d = true; renderRegion(rec.box); }
+        if (cur) cur.failed = true;
+      });
+  }
+  /* 一次提交整条折线（形状用），按 400 点一批切开，批与批之间带上衔接点 */
+  function sendWhole(g, st, pts, rec) {
+    let from = 0, dist = 0;
+    while (from < pts.length) {
+      const chunk = pts.slice(from, Math.min(pts.length, from + 400));
+      if (chunk.length) {
+        sendChunk(g, st, chunk, rec, dist, from === 0 ? st.s : null);
+        for (let i = 1; i < chunk.length; i++) dist += Math.hypot(chunk[i][0] - chunk[i - 1][0], chunk[i][1] - chunk[i - 1][1]);
+      }
+      if (from + 400 >= pts.length) break;
+      from += 399;                          // 下一批带上这一批的最后一个点，线才连得上
+      dist -= Math.hypot(pts[from][0] - pts[from - 1][0], pts[from][1] - pts[from - 1][1]);
+    }
+  }
+  function startStroke(e) {
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) { say('白纸外面画不了，请在边框内落笔。'); return; }
+    if (floating) { say('先确认或取消自由变换。'); return; }
+    const g = gid();
+    const st = curStyle();
+    const rec = norm({ seq: null, cv: board, g, u: myId, c: st.c, w: st.w, b: st.b, o: st.o, h: st.h, e: st.e, k: 0, s: st.s, p: [p] });
+    if (!paintDot(p, st)) { say('这面墙已经画到内存上限了，换个地方画吧。'); return; }
+    strokes.push(rec);
+    myGestures.add(g);
+    redoStack.length = 0;
+    cur = { g, st, batch: [p], last: p, accStart: 0, clipSent: false, lastSend: Date.now(), rec, failed: false };
+    mode = 'draw';
+  }
+  function addPoint(e) {
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) { endStroke(); say('白纸外面画不了，请在边框内落笔。'); return; }
+    if (p[0] === cur.last[0] && p[1] === cur.last[1]) return;
+    if (!cur.batch.length) { cur.batch.push(cur.last); cur.accStart = cur.st.acc; }
+    if (!paintSeg(cur.last, p, cur.st)) { endStroke(); say('这面墙已经画到内存上限了。'); return; }
+    cur.rec.p.push(p);
+    cur.rec.box = union(cur.rec.box, [p[0] - cur.st.w, p[1] - cur.st.w, p[0] + cur.st.w, p[1] + cur.st.w]);
+    cur.batch.push(p);
+    cur.last = p;
+    if (cur.batch.length >= 60 || Date.now() - cur.lastSend > 140) {
+      const pts = cur.batch, g = cur.g, st = cur.st, rec = cur.rec, k = cur.accStart;
+      const clip = cur.clipSent ? null : st.s;
+      cur.clipSent = true;
+      cur.batch = [];
+      cur.lastSend = Date.now();
+      sendChunk(g, st, pts, rec, k, clip);
+    }
+  }
+  function endStroke() {
+    if (mode === 'draw' && cur) {
+      if (cur.batch.length) {
+        sendChunk(cur.g, cur.st, cur.batch, cur.rec, cur.accStart, cur.clipSent ? null : cur.st.s);
+      }
+      if (!cur.failed) undoStack.push(cur.g);
+    }
+    cur = null;
+    if (mode === 'draw') mode = null;
+  }
+  function startShape(e) {
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) { say('白纸外面画不了，请在边框内落笔。'); return; }
+    if (floating) { say('先确认或取消自由变换。'); return; }
+    shape = { kind: tool, a: p, b: p, st: curStyle(), g: gid() };
+    myGestures.add(shape.g);
+    redoStack.length = 0;
+    mode = 'shape';
+    redrawOverlay();
+  }
+  function moveShape(e) {
+    if (!shape) return;
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) return;
+    shape.b = p;
+    redrawOverlay();
+  }
+  function endShape() {
+    if (mode !== 'shape' || !shape) return;
+    const sh = shape;
+    shape = null;
+    mode = null;
+    redrawOverlay();
+    const pts = shapePoints(sh.kind, sh.a, sh.b);
+    const rec = norm({ seq: null, cv: board, g: sh.g, u: myId, c: sh.st.c, w: sh.st.w, b: sh.st.b, o: sh.st.o, h: sh.st.h, e: 0, k: 0, s: sh.st.s, p: pts });
+    if (!paintStroke(rec)) { say('这面墙已经画到内存上限了。'); return; }
+    strokes.push(rec);
+    undoStack.push(sh.g);
+    sendWhole(sh.g, sh.st, pts, rec);
+  }
+
+  /* ---------- 油漆桶 ---------- */
+  function composeWindow(wp) {
+    const x0 = wp[0] - (FILL_WIN >> 1), y0 = wp[1] - (FILL_WIN >> 1);
+    const cv = document.createElement('canvas');
+    cv.width = FILL_WIN; cv.height = FILL_WIN;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.fillStyle = PAPER;
+    c.fillRect(0, 0, FILL_WIN, FILL_WIN);
+    for (const t of tilesFor([x0, y0, x0 + FILL_WIN - 1, y0 + FILL_WIN - 1], false)) {
+      c.drawImage(t.cv, t.x - x0, t.y - y0);
+    }
+    let img;
+    try { img = c.getImageData(0, 0, FILL_WIN, FILL_WIN); }
+    catch (err) { return null; }
+    return { img, x0, y0 };
+  }
+  /* 从 (sx,sy) 出发把相连的同色区域扫出来，返回 mask 与范围 */
+  function floodMask(img, sx, sy, tol) {
+    const d = img.data, W = FILL_WIN, H = FILL_WIN;
+    const base = (sy * W + sx) * 4;
+    const tr = d[base], tg = d[base + 1], tb = d[base + 2], ta = d[base + 3];
+    const mask = new Uint8Array(W * H);
+    const match = i => Math.abs(d[i] - tr) <= tol && Math.abs(d[i + 1] - tg) <= tol &&
+                        Math.abs(d[i + 2] - tb) <= tol && Math.abs(d[i + 3] - ta) <= tol;
+    const stack = [sx, sy];
+    let count = 0, minX = W, minY = H, maxX = -1, maxY = -1, edge = false;
+    while (stack.length) {
+      const y = stack.pop(), x = stack.pop();
+      if (mask[y * W + x]) continue;
+      if (!match((y * W + x) * 4)) continue;
+      let xl = x, xr = x;
+      while (xl > 0 && match((y * W + xl - 1) * 4)) xl--;
+      while (xr < W - 1 && match((y * W + xr + 1) * 4)) xr++;
+      for (let xx = xl; xx <= xr; xx++) {
+        if (mask[y * W + xx]) continue;
+        mask[y * W + xx] = 1;
+        count++;
+        if (xx < minX) minX = xx;
+        if (xx > maxX) maxX = xx;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      if (xl === 0 || xr === W - 1 || y === 0 || y === H - 1) edge = true;
+      for (let yy = y - 1; yy <= y + 1; yy += 2) {
+        if (yy < 0 || yy >= H) continue;
+        let inRun = false;
+        for (let xx = xl; xx <= xr; xx++) {
+          const ok = !mask[yy * W + xx] && match((yy * W + xx) * 4);
+          if (ok && !inRun) { stack.push(xx, yy); inRun = true; }
+          else if (!ok) inRun = false;
+        }
+      }
+    }
+    return { mask, count, minX, minY, maxX, maxY, edge, tr, tg, tb, ta };
+  }
+  function fillAt(cx, cy) {
+    const wp = toWorld(cx, cy);
+    if (!withinLimit(wp)) { say('白纸外面画不了，请在边框内落笔。'); return; }
+    if (floating) { say('先确认或取消自由变换。'); return; }
+    const win = composeWindow(wp);
+    if (!win) { say('读取画面失败，填不了。'); return; }
+    const { img, x0, y0 } = win;
+    const sx = wp[0] - x0, sy = wp[1] - y0;
+    const rgb = hexToRgb(color);
+    const f = floodMask(img, sx, sy, 26);
+    if (!f.count) { say('这里没什么可填的。'); return; }
+    if (Math.abs(f.tr - rgb[0]) <= 3 && Math.abs(f.tg - rgb[1]) <= 3 && Math.abs(f.tb - rgb[2]) <= 3) {
+      say('这里已经是这个颜色了。');
+      return;
+    }
+    const W = FILL_WIN;
+    const bw = f.maxX - f.minX + 1, bh = f.maxY - f.minY + 1;
+    const pc = document.createElement('canvas');
+    pc.width = bw; pc.height = bh;
+    const pctx = pc.getContext('2d');
+    const out = pctx.createImageData(bw, bh);
+    const a = Math.round(clamp(opacity, 0.05, 1) * 255);
+    for (let yy = 0; yy < bh; yy++) {
+      for (let xx = 0; xx < bw; xx++) {
+        if (!f.mask[(yy + f.minY) * W + (xx + f.minX)]) continue;
+        const o = (yy * bw + xx) * 4;
+        out.data[o] = rgb[0]; out.data[o + 1] = rgb[1]; out.data[o + 2] = rgb[2]; out.data[o + 3] = a;
+      }
+    }
+    pctx.putImageData(out, 0, 0);
+    const g = gid();
+    myGestures.add(g);
+    redoStack.length = 0;
+    const rec = norm({ seq: null, cv: board, g, u: myId, t: 'i', x: x0 + f.minX, y: y0 + f.minY, w: bw, h: bh, f: '' });
+    rec.img = pc;
+    if (!paintStroke(rec)) { say('这面墙已经画到内存上限了。'); return; }
+    strokes.push(rec);
+    undoStack.push(g);
+    pc.toBlob(async blob => {
+      if (!blob) { say('填充图生成失败。'); return; }
+      const dataUrl = await new Promise(res => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.readAsDataURL(blob);
+      });
+      try {
+        const r = await FF.api('/api/canvas/patch', { body: { cv: board, g, x: rec.x, y: rec.y, w: bw, h: bh, dataUrl } });
+        if (r && r.seq) rec.seq = r.seq;
+        if (r && r.f) rec.f = r.f;
+      } catch (err) {
+        say(err.message);
+        if (!rec.d) { rec.d = true; renderRegion(rec.box); }
+      }
+    }, 'image/png');
+    say(f.edge ? '填好了（这块太大，边缘没填满，可以再点一次）。' : '填好了。');
+  }
+
+  /* ---------- 选区 ---------- */
+  function setSel(polys, quiet) {
+    if (!polys || !polys.length) { clearSel(); return; }
+    const clean = [];
+    let total = 0;
+    for (const poly of polys) {
+      if (!poly || poly.length < 3) continue;
+      const pts = poly.map(p => [Math.round(p[0]), Math.round(p[1])]);
+      clean.push(pts);
+      total += pts.length;
+    }
+    if (!clean.length) { clearSel(); return; }
+    sel = { polys: clean, box: polysBox(clean) };
+    if (!quiet) say('选好了。Ctrl+T 抬起变换，Esc 取消选区。');
+    startAnts();
+    redrawOverlay();
+  }
+  function clearSel() {
+    if (!sel && !selDraft && !polyPts) return;
+    sel = null; selDraft = null; polyPts = null;
+    if (mode === 'sel') mode = null;
+    stopAnts();
+    redrawOverlay();
+  }
+  function startAnts() {
+    if (antsTimer) return;
+    antsTimer = setInterval(() => { ants = (ants + 1) % 12; if (sel && !floating) redrawOverlay(); }, 90);
+  }
+  function stopAnts() {
+    clearInterval(antsTimer);
+    antsTimer = null;
+  }
+  function selectAll() {
+    const b = contentBounds() || [-800, -450, 800, 450];
+    setSel([[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]], true);
+    say('全选了（墙上所有内容）。');
+  }
+  /* 把 mask 的边界描成一圈圈多边形：mask=1 的格子，四条边里哪条边外面是空的，就沿那条边走。
+     走的方向固定，于是外轮廓和孔洞的绕向相反，用 nonzero 填充规则正好能把孔挖掉。 */
+  function traceContours(mask, W, H) {
+    const next = new Map();
+    const add = (x1, y1, x2, y2) => {
+      const k = x1 * 100000 + y1;
+      let a = next.get(k);
+      if (!a) { a = []; next.set(k, a); }
+      a.push([x2, y2]);
+    };
+    const at = (x, y) => (x >= 0 && y >= 0 && x < W && y < H) ? mask[y * W + x] : 0;
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        if (!mask[row + x]) continue;
+        if (!at(x - 1, y)) add(x, y, x, y + 1);
+        if (!at(x + 1, y)) add(x + 1, y + 1, x + 1, y);
+        if (!at(x, y - 1)) add(x + 1, y, x, y);
+        if (!at(x, y + 1)) add(x, y + 1, x + 1, y + 1);
+      }
+    }
+    if (next.size > 260000) return null;
+    const loops = [];
+    for (const [k, arr] of next) {
+      while (arr.length) {
+        const sx = Math.floor(k / 100000), sy = k % 100000;
+        let cx = sx, cy = sy;
+        const loop = [[cx, cy]];
+        let guard = 0;
+        while (guard++ < 200000) {
+          const a = next.get(cx * 100000 + cy);
+          if (!a || !a.length) break;
+          const nb = a.pop();
+          cx = nb[0]; cy = nb[1];
+          if (cx === sx && cy === sy) { loop.push([cx, cy]); break; }
+          loop.push([cx, cy]);
+        }
+        if (loop.length > 4) loops.push(loop);
+      }
+    }
+    return loops;
+  }
+  function rdp(pts, tol) {
+    if (pts.length < 3) return pts;
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      if (b - a < 2) continue;
+      const ax = pts[a][0], ay = pts[a][1], bx = pts[b][0], by = pts[b][1];
+      const dx = bx - ax, dy = by - ay;
+      const len2 = dx * dx + dy * dy || 1;
+      let worst = -1, wi = -1;
+      for (let i = a + 1; i < b; i++) {
+        const px = pts[i][0] - ax, py = pts[i][1] - ay;
+        const t = clamp((px * dx + py * dy) / len2, 0, 1);
+        const d = Math.hypot(px - dx * t, py - dy * t);
+        if (d > worst) { worst = d; wi = i; }
+      }
+      if (worst > tol && wi > 0) {
+        keep[wi] = 1;
+        stack.push([a, wi], [wi, b]);
+      }
+    }
+    const out = [];
+    for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+    return out;
+  }
+  function simplifyClosed(loop, tol) {
+    if (loop.length < 8) return loop;
+    /* 从离起点最远的点把环切成两半，各自做 Douglas-Peucker，再拼回来 */
+    let far = 0, fd = -1;
+    for (let i = 1; i < loop.length; i++) {
+      const d = Math.hypot(loop[i][0] - loop[0][0], loop[i][1] - loop[0][1]);
+      if (d > fd) { fd = d; far = i; }
+    }
+    const a = rdp(loop.slice(0, far + 1), tol);
+    const b = rdp(loop.slice(far), tol);
+    return a.slice(0, -1).concat(b);
+  }
+  function polyArea(loop) {
+    let s = 0;
+    for (let i = 0; i < loop.length; i++) {
+      const p = loop[i], q = loop[(i + 1) % loop.length];
+      s += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(s) / 2;
+  }
+  function wandAt(cx, cy) {
+    const wp = toWorld(cx, cy);
+    if (!withinLimit(wp)) { say('白纸外面画不了，请在边框内落笔。'); return; }
+    const win = composeWindow(wp);
+    if (!win) { say('读取画面失败，选不了。'); return; }
+    const f = floodMask(win.img, wp[0] - win.x0, wp[1] - win.y0, 26);
+    if (!f.count) { say('这里没什么可选的。'); return; }
+    /* 先把 mask 缩一半再描边：点少一半，描出来的多边形也够用 */
+    const W = FILL_WIN, H = FILL_WIN, S = 2;
+    const w2 = W / S, h2 = H / S;
+    const m2 = new Uint8Array(w2 * h2);
+    for (let y = 0; y < h2; y++) {
+      for (let x = 0; x < w2; x++) {
+        const i = (y * S) * W + x * S;
+        m2[y * w2 + x] = f.mask[i] | f.mask[i + 1] | f.mask[i + W] | f.mask[i + W + 1];
+      }
+    }
+    const loops = traceContours(m2, w2, h2);
+    if (!loops) { say('这一块太碎了，魔棒描不出边界，换个地方试试。'); return; }
+    let polys = null, tol = 1.2;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      polys = [];
+      let total = 0;
+      for (const lp of loops) {
+        if (polyArea(lp) < 6) continue;
+        const sm = simplifyClosed(lp, tol);
+        if (sm.length < 3) continue;
+        polys.push(sm);
+        total += sm.length;
+      }
+      if (total <= 1800) break;
+      tol *= 1.7;
+    }
+    if (!polys.length) { say('这里没什么可选的。'); return; }
+    setSel(polys.map(p => p.map(q => [win.x0 + q[0] * S, win.y0 + q[1] * S])), true);
+    say(f.edge ? '选好了（这块太大，边缘没选全，可以再点一次）。' : '选好了。Ctrl+T 抬起变换。');
+  }
+  function startSel(e) {
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) { say('白纸外面画不了，请在边框内落笔。'); return; }
+    if (floating) { say('先确认或取消自由变换。'); return; }
+    if (tool === 'wand') { wandAt(e.clientX, e.clientY); return; }
+    if (tool === 'poly') {
+      /* 多边形套索：点一下加一个顶点，敲回车 / 双击 / 点回起点闭合 */
+      if (!polyPts) polyPts = [];
+      const first = polyPts[0];
+      if (first && polyPts.length >= 3 && Math.hypot(toScreen(first[0], first[1])[0] - e.clientX, toScreen(first[0], first[1])[1] - e.clientY) < 14) {
+        const pts = polyPts.slice();
+        polyPts = null;
+        setSel([pts]);
+        return;
+      }
+      polyPts.push(p);
+      mode = 'sel';
+      redrawOverlay();
+      return;
+    }
+    if (tool === 'lasso') {
+      selDraft = { pts: [p] };
+      mode = 'sel';
+      redrawOverlay();
+      return;
+    }
+    selDraft = { kind: tool, a: p, b: p, pts: shapePoints(tool, p, p) };
+    mode = 'sel';
+    redrawOverlay();
+  }
+  function moveSel(e) {
+    if (polyPts && mode === 'sel') { redrawOverlay(); return; }
+    if (!selDraft) return;
+    const p = toWorld(e.clientX, e.clientY);
+    if (!withinLimit(p)) return;
+    if (selDraft.kind) {
+      selDraft.b = p;
+      selDraft.pts = shapePoints(selDraft.kind, selDraft.a, p);
+    } else {
+      const last = selDraft.pts[selDraft.pts.length - 1];
+      if (!last || last[0] !== p[0] || last[1] !== p[1]) selDraft.pts.push(p);
+    }
+    redrawOverlay();
+  }
+  function endSel() {
+    if (polyPts) return;                  // 多边形套索要靠回车 / 双击闭合
+    if (mode !== 'sel' || !selDraft) return;
+    const d = selDraft;
+    selDraft = null;
+    mode = null;
+    setSel([d.pts]);
+  }
+  function closePoly() {
+    if (!polyPts || polyPts.length < 3) { polyPts = null; mode = null; redrawOverlay(); return; }
+    const pts = polyPts.slice();
+    polyPts = null;
+    mode = null;
+    setSel([pts]);
+  }
+
+  /* ---------- 自由变换（Ctrl+T） ---------- */
+  function liftSelection() {
+    if (!canEdit) { say('访客只能看墙上的画，先登入吧。'); return; }
+    if (floating) { say('已经在变换了。'); return; }
+    if (!sel) { say('先用套索或选框圈一块，再按 Ctrl+T。'); return; }
+    const b = sel.box;
+    const w = Math.max(1, Math.ceil(b[2] - b[0])), h = Math.max(1, Math.ceil(b[3] - b[1]));
+    if (w > MAX_PATCH || h > MAX_PATCH) { say('选区太大了（最多 4096×4096），分几块来。'); return; }
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    c.translate(-b[0], -b[1]);
+    for (const t of tilesFor([b[0], b[1], b[2], b[3]], false)) c.drawImage(t.cv, t.x, t.y);
+    /* 只留选区里的像素。
+     * 注意 sel.polys 是世界坐标，必须带着 -b[0],-b[1] 的平移去裁剪这张局部小图；
+     * 之前先把 transform 复位再裁剪，路径几乎全落在小画布外面，抬起来的图层是空的。 */
+    c.globalCompositeOperation = 'destination-in';
+    c.setTransform(1, 0, 0, 1, -b[0], -b[1]);
+    tracePolys(c, sel.polys);
+    c.fill('nonzero');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    floating = {
+      polys: sel.polys, srcBox: b, img: cv,
+      cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2,
+      w0: w, h0: h, w, h, rot: 0, fx: 1, fy: 1, g: gid()
+    };
+    myGestures.add(floating.g);
+    redoStack.length = 0;
+    /* 原地先擦掉，看起来就是「抬起来」 */
+    localErase(floating.polys, floating.srcBox);
+    sel = null;
+    stopAnts();
+    tfBar.classList.add('show');
+    say('拖动移动，拖四角缩放，拖框外旋转；Enter 确认，Esc 取消。');
+    redrawOverlay();
+  }
+  function localErase(polys, box) {
+    for (const t of tilesFor(box, false)) {
+      const c = t.ctx;
+      c.save();
+      c.translate(-t.x, -t.y);
+      tracePolys(c, polys);
+      c.clip('nonzero');
+      c.globalCompositeOperation = 'destination-out';
+      c.fillRect(box[0] - 1, box[1] - 1, box[2] - box[0] + 3, box[3] - box[1] + 3);
+      c.restore();
+    }
+  }
+  function tfLocal(cx, cy) {
+    const f = floating, w = toWorld(cx, cy);
+    const dx = w[0] - f.cx, dy = w[1] - f.cy;
+    const c = Math.cos(-f.rot), s = Math.sin(-f.rot);
+    return [(dx * c - dy * s) / (f.fx || 1), (dx * s + dy * c) / (f.fy || 1)];
+  }
+  function tfHit(cx, cy) {
+    const R = isTouch ? 24 : 13;
+    for (const h of tfHandles()) {
+      if (Math.hypot(h.p[0] - cx, h.p[1] - cy) <= R) return h;
+    }
+    return null;
+  }
+  function insideQuad(q, x, y) {
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4];
+      const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+      if (cr !== 0) {
+        const s = cr > 0 ? 1 : -1;
+        if (sign === 0) sign = s; else if (s !== sign) return false;
+      }
+    }
+    return true;
+  }
+  function tfStart(e) {
+    const h = tfHit(e.clientX, e.clientY);
+    const q = tfCorners();
+    const f = floating;
+    if (h) {
+      mode = 'tf';
+      cur = { tf: 'scale', h, w0: f.w, h0: f.h };
+      return true;
+    }
+    if (insideQuad(q, e.clientX, e.clientY)) {
+      mode = 'tf';
+      cur = { tf: 'move', w: toWorld(e.clientX, e.clientY), cx: f.cx, cy: f.cy };
+      return true;
+    }
+    /* 框外但离得不远：旋转 */
+    const ctr = toScreen(f.cx, f.cy);
+    let near = Infinity;
+    for (const p of q) near = Math.min(near, Math.hypot(p[0] - e.clientX, p[1] - e.clientY));
+    if (near < (isTouch ? 90 : 60)) {
+      mode = 'tf';
+      cur = { tf: 'rot', a0: Math.atan2(e.clientY - ctr[1], e.clientX - ctr[0]), r0: f.rot };
+      return true;
+    }
+    return false;
+  }
+  function tfMove(e) {
+    if (mode !== 'tf' || !cur || !floating) return;
+    const f = floating;
+    if (cur.tf === 'move') {
+      const w = toWorld(e.clientX, e.clientY);
+      f.cx = cur.cx + (w[0] - cur.w[0]);
+      f.cy = cur.cy + (w[1] - cur.w[1]);
+    } else if (cur.tf === 'rot') {
+      const ctr = toScreen(f.cx, f.cy);
+      f.rot = cur.r0 + (Math.atan2(e.clientY - ctr[1], e.clientX - ctr[0]) - cur.a0);
+    } else {
+      const l = tfLocal(e.clientX, e.clientY);
+      const h = cur.h;
+      if (h.kind === 'c') {
+        const sc = Math.max(Math.abs(l[0]) / (cur.w0 / 2), Math.abs(l[1]) / (cur.h0 / 2));
+        f.w = Math.max(4, cur.w0 * sc);
+        f.h = Math.max(4, cur.h0 * sc);
+      } else if (h.i === 4 || h.i === 6) {
+        f.h = Math.max(4, Math.abs(l[1]) * 2);
+      } else {
+        f.w = Math.max(4, Math.abs(l[0]) * 2);
+      }
+    }
+    redrawOverlay();
+  }
+  function tfCancel() {
+    if (!floating) return;
+    const f = floating;
+    floating = null;
+    mode = null;
+    cur = null;
+    tfBar.classList.remove('show');
+    renderRegion(f.srcBox);                // 把原地擦掉的那块补回来
+    redrawOverlay();
+    say('变换取消了。');
+  }
+  async function tfCommit() {
+    if (!floating) return;
+    const f = floating;
+    const c = Math.cos(f.rot), s = Math.sin(f.rot);
+    const pts = [[-f.w / 2, -f.h / 2], [f.w / 2, -f.h / 2], [f.w / 2, f.h / 2], [-f.w / 2, f.h / 2]].map(q => [
+      f.cx + (q[0] * f.fx) * c - (q[1] * f.fy) * s,
+      f.cy + (q[0] * f.fx) * s + (q[1] * f.fy) * c
+    ]);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) {
+      if (p[0] < x0) x0 = p[0];
+      if (p[0] > x1) x1 = p[0];
+      if (p[1] < y0) y0 = p[1];
+      if (p[1] > y1) y1 = p[1];
+    }
+    x0 = Math.floor(x0); y0 = Math.floor(y0);
+    const bw = Math.ceil(x1) - x0, bh = Math.ceil(y1) - y0;
+    if (bw <= 0 || bh <= 0) { say('变换后的大小不对。'); return; }
+    if (bw > MAX_PATCH || bh > MAX_PATCH) { say('变换后太大了（最多 4096×4096），缩小一点再确认。'); return; }
+    const cv = document.createElement('canvas');
+    cv.width = bw; cv.height = bh;
+    const cc = cv.getContext('2d');
+    cc.translate(-x0, -y0);
+    cc.translate(f.cx, f.cy);
+    cc.rotate(f.rot);
+    cc.scale(f.fx, f.fy);
+    cc.drawImage(f.img, -f.w / 2, -f.h / 2, f.w, f.h);
+    floating = null;
+    mode = null;
+    cur = null;
+    tfBar.classList.remove('show');
+    /* 两条记录同一次落笔：先清空原位置，再把变换后的位图落墙。Ctrl+Z 一次撤掉两条 */
+    const g = f.g;
+    const recClear = norm({ seq: null, cv: board, g, u: myId, t: 'c', s: f.polys });
+    const recImg = norm({ seq: null, cv: board, g, u: myId, t: 'i', x: x0, y: y0, w: bw, h: bh, f: '' });
+    recImg.img = cv;
+    strokes.push(recClear);
+    strokes.push(recImg);
+    paintStroke(recClear);
+    paintStroke(recImg);
+    undoStack.push(g);
+    redrawOverlay();
+    try {
+      const r1 = await FF.api('/api/canvas/patch', { body: { cv: board, g, t: 'c', s: f.polys } });
+      if (r1 && r1.seq) recClear.seq = r1.seq;
+      const dataUrl = await new Promise(res => {
+        cv.toBlob(blob => {
+          if (!blob) { res(null); return; }
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.readAsDataURL(blob);
+        }, 'image/png');
+      });
+      if (!dataUrl) { say('变换图生成失败。'); return; }
+      const r2 = await FF.api('/api/canvas/patch', { body: { cv: board, g, x: x0, y: y0, w: bw, h: bh, dataUrl } });
+      if (r2 && r2.seq) recImg.seq = r2.seq;
+      if (r2 && r2.f) recImg.f = r2.f;
+      say('变换好了。Ctrl+Z 可以撤回。');
+    } catch (err) {
+      say(err.message);
+      renderRegion(recClear.box);
+      renderRegion(recImg.box);
+    }
+  }
+  /* Delete：把选区里的内容清掉（可撤回） */
+  async function deleteSelection() {
+    if (!canEdit) { say('访客只能看墙上的画，先登入吧。'); return; }
+    if (floating) { say('先确认或取消自由变换。'); return; }
+    if (!sel) { say('先圈一块再删。'); return; }
+    const g = gid();
+    myGestures.add(g);
+    redoStack.length = 0;
+    const rec = norm({ seq: null, cv: board, g, u: myId, t: 'c', s: sel.polys });
+    strokes.push(rec);
+    paintStroke(rec);
+    undoStack.push(g);
+    const polys = sel.polys;
+    clearSel();
+    try {
+      const r = await FF.api('/api/canvas/patch', { body: { cv: board, g, t: 'c', s: polys } });
+      if (r && r.seq) rec.seq = r.seq;
+      say('选区里的内容清掉了。Ctrl+Z 可以撤回。');
+    } catch (err) {
+      say(err.message);
+      if (!rec.d) { rec.d = true; renderRegion(rec.box); }
+    }
+  }
+
+  /* ---------- 撤回 / 重做（只动自己的） ---------- */
+  function markGesture(g, seqs, deleted) {
+    const set = new Set(seqs || []);
+    let box = null;
+    for (const s of strokes) {
+      if (s.g !== g) continue;
+      if (set.size && !set.has(s.seq) && s.seq != null) continue;
+      if (s.d === deleted) continue;
+      s.d = deleted;
+      box = union(box, s.box);
+    }
+    renderRegion(box);
+  }
+  async function undo() {
+    if (!canEdit) { say('访客没有可撤回的笔画。'); return; }
+    if (floating) { tfCancel(); return; }
+    const g = undoStack.pop();
+    if (!g) { say('没有可以撤回的笔画了。'); return; }
+    try {
+      const r = await FF.api('/api/canvas/undo', { body: { cv: board, g } });
+      markGesture(g, r.seqs, true);
+      redoStack.push(g);
+      say('撤回了一笔。Ctrl+Shift+Z 可以重做。');
+    } catch (err) { say(err.message); }
+  }
+  async function redo() {
+    if (!canEdit) { say('访客没有可重做的笔画。'); return; }
+    const g = redoStack.pop();
+    if (!g) { say('没有可以重做的笔画了。'); return; }
+    try {
+      const r = await FF.api('/api/canvas/redo', { body: { cv: board, g } });
+      const need = (r.strokes || []).filter(s => !strokes.some(x => x.seq === s.seq));
+      for (const s of need) insertSorted(norm(s));
+      await Promise.all(need.map(ensureImg));
+      markGesture(g, null, false);
+      undoStack.push(g);
+      say('重做了一笔。');
+    } catch (err) { say(err.message); }
+  }
+
+  /* ---------- 吸管 ---------- */
+  function pick(cx, cy) {
+    const w = toWorld(cx, cy);
+    const t = tiles.get(Math.floor(w[0] / T) + ',' + Math.floor(w[1] / T));
+    let hex = null;
+    if (t) {
+      try {
+        const d = t.ctx.getImageData(w[0] - t.x, w[1] - t.y, 1, 1).data;
+        if (d && d[3] >= 8) hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      } catch (err) { hex = null; }
+    }
+    if (!hex) hex = PAPER;                   // 没颜料的地方就是纸的颜色
+    setColor(hex);
+    setTool('brush', true);
+    say('取到颜色 ' + hex);
+  }
+
+  /* ---------- 远端光标 + 在线头像 ---------- */
+  function sendCursor(cx, cy, off) {
+    if (!canEdit) return;
+    const now = Date.now();
+    if (!off && now - lastCurSend < 110) return;
+    lastCurSend = now;
+    const w = off ? [0, 0] : toWorld(cx, cy);
+    FF.api('/api/canvas/cursor', { body: { cv: board, x: w[0], y: w[1], c: color, w: size, off: !!off } }).catch(() => {});
+  }
+  function onCursor(ev) {
+    if (!ev || !ev.u) return;
+    if (myId && ev.u === myId) return;
+    let r = remote.get(ev.u);
+    if (!r) {
+      const el = document.createElement('div');
+      el.className = 'rc';
+      el.innerHTML = '<i></i><span></span>';
+      cursorsBox.appendChild(el);
+      r = { el, dot: el.firstChild, name: el.lastChild, wx: 0, wy: 0, timer: null, av: null };
+      remote.set(ev.u, r);
+    }
+    clearTimeout(r.timer);
+    if (ev.off) {
+      r.timer = setTimeout(() => { if (r.el.parentNode) r.el.parentNode.removeChild(r.el); remote.delete(ev.u); }, 400);
+      return;
+    }
+    r.wx = ev.x; r.wy = ev.y;
+    if (ev.a && r.av !== ev.a) {
+      r.av = ev.a;
+      r.dot.innerHTML = '<img src="' + FF.esc(ev.a) + '" alt="">';
+      r.dot.style.width = '18px'; r.dot.style.height = '18px';
+      r.dot.style.margin = '-9px 0 0 -9px';
+    } else if (!ev.a && r.av !== null) {
+      r.av = null;
+      r.dot.innerHTML = '';
+      r.dot.style.width = ''; r.dot.style.height = ''; r.dot.style.margin = '';
+    }
+    if (!r.av) r.dot.style.background = ev.c || '#000';
+    r.name.textContent = ev.n || '有人';
+    const p = toScreen(r.wx, r.wy);
+    r.el.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px)';
+    r.timer = setTimeout(() => { if (r.el.parentNode) r.el.parentNode.removeChild(r.el); remote.delete(ev.u); }, 4000);
+  }
+  function renderPeople(list) {
+    const box = peopleBox.querySelector('.av');
+    const cnt = peopleBox.querySelector('.cnt');
+    const arr = Array.isArray(list) ? list : [];
+    cnt.textContent = '在线 ' + arr.length;
+    box.innerHTML = arr.slice(0, 20).map(p => {
+      const nm = FF.esc(p.name || '有人');
+      return p.avatar
+        ? '<img src="' + FF.esc(p.avatar) + '" title="' + nm + '" alt="' + nm + '">'
+        : '<span class="gh" title="' + nm + '">?</span>';
+    }).join('');
+  }
+
+  /* ---------- 指针 ---------- */
+  const pointers = new Map();
+  let panStart = null, pinchStart = null;
+  let isTouch = false;
+
+  function initPinch() {
+    const ps = Array.from(pointers.values());
+    if (ps.length < 2) return;
+    const dx = ps[1].x - ps[0].x, dy = ps[1].y - ps[0].y;
+    pinchStart = {
+      d: Math.max(1, Math.hypot(dx, dy)), s: view.s,
+      wx: toWorld((ps[0].x + ps[1].x) / 2, (ps[0].y + ps[1].y) / 2),
+      moved: false
+    };
+  }
+  function applyPinch() {
+    const ps = Array.from(pointers.values());
+    if (ps.length < 2 || !pinchStart) return;
+    const dx = ps[1].x - ps[0].x, dy = ps[1].y - ps[0].y;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const cx = (ps[0].x + ps[1].x) / 2, cy = (ps[0].y + ps[1].y) / 2;
+    if (!pinchStart.moved && Math.abs(d - pinchStart.d) < 12) return;   // 还没真动：可能是双指轻点
+    pinchStart.moved = true;
+    if (tap2) tap2.ok = false;
+    view.s = clamp(pinchStart.s * (d / pinchStart.d), MIN_S, MAX_S);
+    place(pinchStart.wx[0], pinchStart.wx[1], cx, cy);
+    applyView();
+  }
+
+  stage.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.pointerType === 'touch') markTouch();
+    else if (e.pointerType === 'mouse') markDesktop();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), moved: 0 });
+    if (pointers.size === 2) {
+      /* 第一根手指可能已经落下一个小点：若只是轻点，等会儿连它一起撤掉 */
+      const acc = cur && cur.rec && cur.rec.p.length <= 1 ? cur.g : null;
+      const drewLine = !!(cur && cur.rec && cur.rec.p.length > 1);
+      endStroke();
+      if (mode === 'shape') { shape = null; }
+      if (mode === 'sel') { selDraft = null; }
+      mode = 'pinch';
+      initPinch();
+      tap2 = { t: Date.now(), ok: !drewLine, acc };
+      redrawOverlay();
+      return;
+    }
+    if (pointers.size > 2) return;
+    /* 正在自由变换：整个舞台都归变换用 */
+    if (floating) {
+      if (e.button !== undefined && e.button > 0) return;
+      if (tfStart(e)) return;
+      return;
+    }
+    const wantPan = tool === 'pan' || spaceDown || e.button === 1 || (isTouch && touchPan);
+    if (wantPan) {
+      mode = 'pan';
+      panStart = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+      stage.style.cursor = 'grabbing';
+      return;
+    }
+    if (tool === 'zoom') { zoomAt(e.clientX, e.clientY, e.altKey ? 1 / 1.25 : 1.25); return; }
+    if (tool === 'rot') {
+      mode = 'rot';
+      rotStart = { a: view.r, x: e.clientX, y: e.clientY };
+      stage.style.cursor = 'grabbing';
+      return;
+    }
+    if (e.button !== 0) return;
+    if (e.altKey || tool === 'pick') { pick(e.clientX, e.clientY); return; }
+    if (SEL_TOOLS[tool]) {
+      if (!canEdit) { say('访客只能看墙上的画，先登入吧。'); return; }
+      startSel(e);
+      return;
+    }
+    if (!canEdit) { say('访客只能看墙上的画，先登入吧。'); return; }
+    if (tool === 'fill') { fillAt(e.clientX, e.clientY); return; }
+    if (SHAPES[tool]) { startShape(e); return; }
+    startStroke(e);
+  });
+
+  stage.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (p) {
+      p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.x, e.clientY - p.y));
+      p.x = e.clientX; p.y = e.clientY;
+    }
+    if (e.pointerType === 'mouse') { markDesktop(); moveRing(e.clientX, e.clientY); syncCursor(toWorld(e.clientX, e.clientY)); }
+    sendCursor(e.clientX, e.clientY, false);
+    if (mode === 'pinch') { applyPinch(); return; }
+    if (mode === 'tf') { tfMove(e); return; }
+    if (mode === 'pan' && panStart) {
+      view.x = panStart.vx + (e.clientX - panStart.x);
+      view.y = panStart.vy + (e.clientY - panStart.y);
+      applyView();
+      return;
+    }
+    if (mode === 'rot' && rotStart) {
+      const ctr = stageCenter(), cx = ctr[0], cy = ctr[1];
+      const a0 = Math.atan2(rotStart.y - cy, rotStart.x - cx);
+      const a1 = Math.atan2(e.clientY - cy, e.clientX - cx);
+      const w = toWorld(cx, cy);
+      view.r = rotStart.a + (a1 - a0);
+      place(w[0], w[1], cx, cy);
+      applyView();
+      return;
+    }
+    if (mode === 'sel') { moveSel(e); return; }
+    if (mode === 'shape') { moveShape(e); return; }
+    if (mode === 'draw' && cur) addPoint(e);
+  });
+
+  function pointerEnd(e) {
+    const p = pointers.get(e.pointerId);
+    pointers.delete(e.pointerId);
+    /* 双指轻点＝撤回（手机上像 procreate 那样） */
+    if (tap2 && pointers.size === 0) {
+      const t2 = tap2;
+      tap2 = null;
+      const quick = Date.now() - t2.t < 400;
+      const still = !p || p.moved < 14;
+      if (t2.ok && quick && still && canEdit) {
+        mode = null; pinchStart = null;
+        if (t2.acc) {
+          const i = undoStack.lastIndexOf(t2.acc);
+          if (i >= 0) undoStack.splice(i, 1);
+          markGesture(t2.acc, null, true);
+          FF.api('/api/canvas/undo', { body: { cv: board, g: t2.acc } }).catch(() => {});
+        }
+        undo();
+        return;
+      }
+    }
+    if (mode === 'pinch') { if (pointers.size < 2) { mode = null; pinchStart = null; } return; }
+    if (mode === 'tf') { mode = null; cur = null; return; }
+    if (mode === 'pan') { mode = null; panStart = null; syncCursor(); return; }
+    if (mode === 'rot') { mode = null; rotStart = null; syncCursor(); return; }
+    if (mode === 'sel') { endSel(); return; }
+    if (mode === 'shape') { endShape(); return; }
+    if (mode === 'draw') endStroke();
+  }
+  stage.addEventListener('pointerup', pointerEnd);
+  stage.addEventListener('pointercancel', pointerEnd);
+  stage.addEventListener('pointerleave', () => { ring.style.display = 'none'; sendCursor(0, 0, true); });
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+  stage.addEventListener('dblclick', e => { if (polyPts) { e.preventDefault(); closePoly(); } });
+
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 0.05 : 0.0015;
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit));
+  }, { passive: false });
+
+  function moveRing(cx, cy) {
+    if (tool !== 'brush' && tool !== 'eraser') { ring.style.display = 'none'; return; }
+    const d = Math.max(4, size * view.s);
+    ring.style.display = 'block';
+    ring.style.width = d + 'px';
+    ring.style.height = d + 'px';
+    ring.style.transform = 'translate(' + (cx - d / 2) + 'px,' + (cy - d / 2) + 'px)';
+  }
+
+  /* ---------- 触屏 / 界面状态 ----------
+   * 只认「真正的触摸」：数位板的笔（pointerType=pen）和鼠标都算桌面端。
+   * 之前把 pen 也算成触摸，所以数位板一落笔整页就变成手机布局。 */
+  function markTouch() {
+    if (isTouch) return;
+    isTouch = true;
+    document.body.classList.add('touch');
+  }
+  function markDesktop() {
+    if (!isTouch) return;
+    isTouch = false;
+    document.body.classList.remove('touch');
+    setTouchPan(false);
+    closePanels();
+  }
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
+      window.matchMedia('(hover: none)').matches) markTouch();
+  function setTouchPan(v) {
+    touchPan = !!v;
+    const b = document.getElementById('btn-hand');
+    if (b) b.classList.toggle('on', touchPan);
+    syncCursor();
+  }
+  function closePanels(except) {
+    for (const el of [helpEl, psListEl, selMenuEl]) {
+      if (el !== except) el.classList.remove('show');
+    }
+    mSheet.classList.remove('open');
+  }
+
+  /* ---------- 工具栏 ---------- */
+  function syncCursor(p) {
+    let cur = 'crosshair';
+    if (tool === 'pan' || spaceDown || (isTouch && touchPan)) cur = 'grab';
+    else if (tool === 'pick') cur = 'copy';
+    else if (tool === 'zoom') cur = 'zoom-in';
+    else if (tool === 'rot') cur = 'grab';
+    else if (p && !withinLimit(p)) cur = 'not-allowed';  /* 纸外不许画，光标也明确告诉你 */
+    if (stage.style.cursor !== cur) stage.style.cursor = cur;
+  }
+  /* 切换画布：5 张独立的画，各自有撤销栈；切换时清掉进行中的操作 */
+  function switchBoard(n) {
+    if (!Number.isInteger(n) || n < 0 || n >= BOARD_N || n === board) return;
+    board = n;
+    undoStack = undoStacks[n]; redoStack = redoStacks[n];
+    cur = null; shape = null; sel = null; floating = null;
+    selDraft = null; polyPts = null; mode = null;
+    for (const r of remote.values()) if (r.el && r.el.parentNode) r.el.parentNode.removeChild(r.el);
+    remote.clear();
+    for (const b of document.querySelectorAll('[data-board]')) b.classList.toggle('on', Number(b.dataset.board) === n);
+    redrawAll();
+    fitView();
+    say('画布 ' + (n + 1) + '。');
+  }
+  for (const b of document.querySelectorAll('[data-board]')) {
+    b.addEventListener('click', () => switchBoard(Number(b.dataset.board)));
+  }
+
+  function setTool(t, fromUser) {
+    if (fromUser) prefTool = t;
+    let real = t;
+    /* 访客不能画：画笔 / 橡皮 / 形状 / 油漆桶 / 选区一律退回抓手，但记下用户想用的工具，登入后自动恢复 */
+    if (!canEdit && ALL_DRAW[real]) real = 'pan';
+    if (real !== tool) {
+      if (mode === 'draw') endStroke();
+      if (mode === 'shape') { shape = null; mode = null; }
+      if (mode === 'sel') { selDraft = null; mode = null; }
+      if (polyPts && !SEL_TOOLS[real]) { polyPts = null; mode = null; }
+    }
+    tool = real;
+    stage.dataset.tool = real;
+    /* 注意：stage 自己身上也有 data-tool（下面那行），所以这里只能圈定工具栏里的按钮，
+     * 千万别用 document.querySelectorAll('[data-tool]') —— 那会把画布容器也当成按钮改写掉。 */
+    const shown = GROUP_REP[real] || real;
+    for (const b of document.querySelectorAll('button[data-tool]')) {
+      b.classList.toggle('on', b.dataset.tool === shown);
+    }
+    /* 桌面 / 手机工具栏那两排是纯图标按钮：组内切到隐藏成员时，由这一组的按钮代为高亮，图标和标题跟着变 */
+    for (const b of document.querySelectorAll('#tools [data-tool], #m-tools [data-tool]')) {
+      const id = b.dataset.tool;
+      const on = id === shown;
+      const def = TOOL_DEF.get(on && GROUP_REP[real] ? real : id);
+      if (def) { b.textContent = def.icon; b.title = def.name + '（' + def.key + '）'; }
+    }
+    syncCursor();
+    if (real !== 'brush' && real !== 'eraser') ring.style.display = 'none';
+    redrawOverlay();
+  }
+  function setBrush(id, fromUser) {
+    const def = BRUSH_MAP.get(id);
+    if (!def) return;
+    brush = id;
+    for (const b of document.querySelectorAll('[data-b]')) b.classList.toggle('on', b.dataset.b === id);
+    if (fromUser && def.d) setSize(def.d);       // PS 笔刷：选中就按它自己的直径来
+  }
+  function setColor(c) {
+    color = String(c || '').toLowerCase();
+    for (const el of document.querySelectorAll('[data-color-input]')) el.value = color;
+    for (const el of document.querySelectorAll('[data-color-hex]')) el.value = color;
+    for (const i of document.querySelectorAll('.swatches i')) i.classList.toggle('on', i.dataset.c === color);
+    for (const el of document.querySelectorAll('[data-fg]')) el.style.background = color;
+  }
+  function setBg(c) {
+    bgColor = String(c || '#ffffff').toLowerCase();
+    for (const el of document.querySelectorAll('[data-bg-input]')) el.value = bgColor;
+  }
+  /* 大小滑条是对数的：1 到上限之间手感均匀 */
+  function sizeToSlider(v) { return Math.round(100 * Math.log(Math.max(1, v)) / Math.log(Math.max(2, maxW))); }
+  function sliderToSize(v) { return Math.round(Math.pow(Math.max(2, maxW), clamp(Number(v) || 0, 0, 100) / 100)); }
+  function setSize(v) {
+    size = clamp(Math.round(Number(v) || 1), 1, maxW);
+    for (const el of document.querySelectorAll('[data-size-input]')) el.value = String(sizeToSlider(size));
+    for (const el of document.querySelectorAll('[data-size-num]')) el.value = String(size);
+  }
+  function setOpacity(v) {
+    opacity = clamp(Math.round(Number(v) || 100) / 100, 0.05, 1);
+    for (const el of document.querySelectorAll('[data-opa-input]')) el.value = String(Math.round(opacity * 100));
+    for (const el of document.querySelectorAll('[data-opa-num]')) el.textContent = String(Math.round(opacity * 100));
+  }
+  function setHardness(v) {
+    hardness = clamp(Math.round(Number(v) || 0) / 100, 0, 1);
+    for (const el of document.querySelectorAll('[data-hard-input]')) el.value = String(Math.round(hardness * 100));
+    for (const el of document.querySelectorAll('[data-hard-num]')) el.textContent = String(Math.round(hardness * 100));
+  }
+  function toggleFull() {
+    const d = document;
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      (d.exitFullscreen || d.webkitExitFullscreen || function () {}).call(d);
+    } else {
+      const el = d.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { try { const r = req.call(el); if (r && r.catch) r.catch(() => {}); } catch (err) {} }
+    }
+  }
+  function toggleGrid() { gridEl.classList.toggle('on'); }
+
+  /* 生成工具 / 笔刷 / 色板按钮（桌面工具栏与手机上滑面板共用同一套数据） */
+  const toolsHtml = TOOLS.filter(t => !t.hide).map(t =>
+    '<button type="button" data-tool="' + t.id + '" title="' + t.name + '（' + t.key + '）">' + t.icon + '</button>').join('');
+  const brushesHtml = BRUSHES.map(b =>
+    '<button type="button" data-b="' + b.id + '">' + b.name + '</button>').join('');
+  const swatchHtml = PRESETS.map(c =>
+    '<i data-c="' + c + '" style="background:' + c + '" title="' + c + '"></i>').join('');
+  document.getElementById('tools').innerHTML = toolsHtml;
+  document.getElementById('m-tools').innerHTML = toolsHtml;
+  document.getElementById('brushes').innerHTML = brushesHtml;
+  document.getElementById('m-brushes').innerHTML = brushesHtml;
+  for (const el of document.querySelectorAll('[data-swatches]')) el.innerHTML = swatchHtml;
+
+  /* 一个委托点击：桌面与触屏两套界面共用 */
+  document.addEventListener('click', e => {
+    const sw = e.target.closest('.swatches i');
+    if (sw) { setColor(sw.dataset.c); if (tool === 'eraser' || tool === 'pick') setTool('brush', true); return; }
+    const b = e.target.closest('button');
+    if (!b || !b.dataset) return;
+    if (b.dataset.tool) {
+      const t = b.dataset.tool;
+      if (!canEdit && ALL_DRAW[t]) { say('访客只能看墙上的画，先登入吧。'); return; }
+      setTool(t, true);
+      if (isTouch) { closePanels(); if (t !== 'poly') mSheet.classList.remove('open'); }
+      return;
+    }
+    if (b.dataset.b) {
+      setBrush(b.dataset.b, true);
+      if (tool !== 'brush' && tool !== 'eraser') setTool('brush', true);
+      closePanels();
+      return;
+    }
+    const act = b.dataset.act;
+    if (!act) return;
+    if (act === 'undo') undo();
+    else if (act === 'redo') redo();
+    else if (act === 'zoom-in') zoomStep(1.25);
+    else if (act === 'zoom-out') zoomStep(1 / 1.25);
+    else if (act === 'fit') fitView();
+    else if (act === '100') zoom100();
+    else if (act === 'rot-l') rotateBy(-Math.PI / 12);
+    else if (act === 'rot-r') rotateBy(Math.PI / 12);
+    else if (act === 'flip') flipX();
+    else if (act === 'reset') resetPlane();
+    else if (act === 'grid') toggleGrid();
+    else if (act === 'full') toggleFull();
+    else if (act === 'help') { closePanels(helpEl); helpEl.classList.toggle('show'); }
+    else if (act === 'pslist') { closePanels(psListEl); psListEl.classList.toggle('show'); }
+    else if (act === 'selmenu') { closePanels(selMenuEl); selMenuEl.classList.toggle('show'); }
+    else if (act === 'sheet') mSheet.classList.toggle('open');
+    else if (act === 'hand') setTouchPan(!touchPan);
+    else if (act === 'login') { if (FF.openLogin) FF.openLogin(); }
+    else if (act === 'sel-all') { closePanels(); selectAll(); }
+    else if (act === 'sel-clear') { closePanels(); clearSel(); say('选区取消了。'); }
+    else if (act === 'del-sel') { closePanels(); deleteSelection(); }
+    else if (act === 'tf') { closePanels(); liftSelection(); }
+    else if (act === 'tf-ok') tfCommit();
+    else if (act === 'tf-cancel') tfCancel();
+    else if (act === 'tf-flipx') { if (floating) { floating.fx = -floating.fx; redrawOverlay(); } }
+    else if (act === 'tf-flipy') { if (floating) { floating.fy = -floating.fy; redrawOverlay(); } }
+  });
+  for (const el of document.querySelectorAll('[data-color-input]')) {
+    el.addEventListener('input', () => setColor(el.value));
+  }
+  for (const el of document.querySelectorAll('[data-bg-input]')) {
+    el.addEventListener('input', () => setBg(el.value));
+  }
+  for (const el of document.querySelectorAll('[data-color-hex]')) {
+    el.addEventListener('change', () => {
+      const v = el.value.trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(v)) setColor(v);
+      else { setColor(color); say('颜色要写成 #rrggbb 这种样子。'); }
+    });
+  }
+  for (const el of document.querySelectorAll('[data-size-input]')) {
+    el.addEventListener('input', () => setSize(sliderToSize(el.value)));
+  }
+  for (const el of document.querySelectorAll('[data-size-num]')) {
+    el.addEventListener('change', () => setSize(el.value));
+  }
+  for (const el of document.querySelectorAll('[data-opa-input]')) {
+    el.addEventListener('input', () => setOpacity(el.value));
+  }
+  for (const el of document.querySelectorAll('[data-hard-input]')) {
+    el.addEventListener('input', () => setHardness(el.value));
+  }
+
+  /* ---------- 快捷键（Photoshop 默认键位） ---------- */
+  window.addEventListener('keydown', e => {
+    const tg = e.target || {};
+    const typing = tg.tagName === 'INPUT' && tg.type !== 'range' && tg.type !== 'color';
+    const k = String(e.key || '').toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && k === 't') { e.preventDefault(); liftSelection(); return; }
+    if (mod && k === 'a') { e.preventDefault(); selectAll(); return; }
+    if (mod && k === 'd') { e.preventDefault(); clearSel(); say('选区取消了。'); return; }
+    if (mod && k === '0') { e.preventDefault(); fitView(); return; }
+    if (mod && k === '1') { e.preventDefault(); zoom100(); return; }
+    if (mod && (k === '=' || k === '+')) { e.preventDefault(); zoomStep(1.25); return; }
+    if (mod && k === '-') { e.preventDefault(); zoomStep(1 / 1.25); return; }
+    if (mod && (k === "'" || k === '`')) { e.preventDefault(); toggleGrid(); return; }
+    if (typing) return;
+    if (k === 'enter') { if (floating) { e.preventDefault(); tfCommit(); } else if (polyPts) { e.preventDefault(); closePoly(); } return; }
+    if (k === 'escape') {
+      if (floating) tfCancel();
+      else if (polyPts) { polyPts = null; mode = null; redrawOverlay(); }
+      else if (sel) { clearSel(); say('选区取消了。'); }
+      return;
+    }
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelection(); return; }
+    if (k === 'tab') { e.preventDefault(); document.body.classList.toggle('bare'); return; }
+    if (mod) return;
+    if (k === 'alt') { e.preventDefault(); return; }
+    if (k === ' ') { e.preventDefault(); spaceDown = true; syncCursor(); return; }
+    /* 同组工具：再按一次（或加 Shift）在组内轮换，和 PS 一样 */
+    if (TOOL_GROUPS[k]) {
+      const g = TOOL_GROUPS[k];
+      const i = g.indexOf(tool);
+      setTool(i < 0 ? g[0] : g[(i + 1) % g.length], true);
+      return;
+    }
+    if (TOOL_KEYS[k]) { setTool(TOOL_KEYS[k], true); return; }
+    if (k === 'v') { if (sel) liftSelection(); else say('先用选区工具圈一块，再按 V 移动。'); return; }
+    if (k === 'd') { setColor('#000000'); setBg('#ffffff'); say('前景黑、背景白。'); return; }
+    if (k === 'x') { const f = color; setColor(bgColor); setBg(f); return; }
+    if (k === '[' || k === ']') {
+      const dir = k === ']' ? 1 : -1;
+      if (e.shiftKey) setHardness(Math.round(hardness * 100) + dir * 10);
+      else setSize(size + dir * Math.max(1, Math.min(10, Math.round(size * 0.1))));
+      return;
+    }
+    if (/^[0-9]$/.test(k)) { setOpacity(k === '0' ? 100 : Number(k) * 10); return; }
+    if (k === '\\') { resetPlane(); return; }
+    if (k === 'f') { toggleFull(); return; }
+    if (k === '?' || k === '/') helpEl.classList.toggle('show');
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; syncCursor(); } });
+  window.addEventListener('blur', () => { spaceDown = false; syncCursor(); });
+  window.addEventListener('resize', () => { resizeOverlay(); applyView(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !mode && !floating) loadAll(true).catch(() => {});
+  });
+
+  /* ---------- 启动 ---------- */
+  setColor(color);
+  setBg(bgColor);
+  setSize(size);
+  setOpacity(100);
+  setHardness(100);
+  setBrush(brush);
+  setTool('brush');
+  resizeOverlay();
+  applyView();
+
+  (async () => {
+    try { await loadBrushes(); } catch (err) { /* 没有 PS 笔刷库也能画 */ }
+    try { await loadAll(false); } catch (err) { say(err.message); }
+    try {
+      const on = await FF.api('/api/online');
+      renderPeople(on && on.people);
+    } catch (err) { /* 在线名单拿不到就算了 */ }
+    const es = FF.sse({
+      canvas: s => {
+        if (!s) return;
+        if (myId && s.u === myId && myGestures.has(s.g)) return;   // 自己的回声，本地已经画过了
+        addStroke(s, true);
+      },
+      canvasUndo: ev => { if (ev) markGesture(ev.g, ev.seqs, true); },
+      canvasRedo: ev => {
+        if (!ev) return;
+        const need = (ev.strokes || []).filter(s => !strokes.some(x => x.seq === s.seq));
+        for (const s of need) insertSorted(norm(s));
+        Promise.all(need.map(ensureImg)).then(() => markGesture(ev.g, null, false));
+      },
+      canvasCursor: ev => onCursor(ev),
+      online: ev => renderPeople(ev && ev.people)
+    });
+    if (!es) return;
+    es.addEventListener('error', () => { lost = true; });
+    es.addEventListener('open', () => { if (lost) { lost = false; wantReload = true; } });
+    setInterval(() => {
+      if (wantReload && !mode && !floating) { wantReload = false; loadAll(true).catch(() => {}); }
+    }, 1500);
+  })();
+})();
+</script>
+</body>
+</html>

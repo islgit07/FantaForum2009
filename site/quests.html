@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/webp" href="/assets/quest-default.webp">
+<title>调查委托 · 怪啖论坛</title>
+<link rel="stylesheet" href="/assets/forum.css">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
+</head>
+<body data-section="quests" data-section-name="调查委托">
+<header id="site-header"></header>
+
+<div class="quest-layout">
+  <div class="quest-title-row">
+    <h1 class="page-title">调查委托<span class="en">INVESTIGATION</span></h1>
+  </div>
+
+  <!-- 主区：委托列表（占满剩余宽度） -->
+  <main class="quest-main">
+    <div class="win">
+      <div class="win-bar">
+        <span class="bar-title">委托列表</span>
+        <span class="bar-sub" id="q-count">COMMISSIONS</span>
+        <span class="corner" aria-hidden="true">×</span>
+      </div>
+      <div class="quest-filters" id="q-filters">
+        <button type="button" data-kind="" class="on">全部</button>
+        <button type="button" data-kind="main">重要</button>
+        <button type="button" data-kind="side">普通</button>
+      </div>
+      <ul class="quest-list" id="quest-list"></ul>
+    </div>
+  </main>
+
+  <!-- 侧栏：须知（一小块）+ 发布入口 -->
+  <aside class="quest-side">
+    <div class="win">
+      <div class="win-bar">
+        <span class="bar-title">委托须知</span>
+        <span class="bar-sub">HOW IT WORKS</span>
+        <span class="corner" aria-hidden="true">×</span>
+      </div>
+      <div class="win-body quest-intro">
+        <div class="quest-legend">
+          <span><i class="dot-main"></i>重要委托（主线）</span>
+          <span><i class="dot-side"></i>普通委托（支线）</span>
+        </div>
+        <p><b style="color:#ff8a74">重要委托（主线）</b>会用红色标记，其往往比较紧急，需要立即前往委托地点进行调查，您的选择（异轨投票）会对委托结果产生决定性影响。</p>
+        <p><b>普通委托（支线）</b>则是白色标记，是由用户自行发布的类型多样的委托。发布格式：</p>
+        <div class="quote">委托图片【】
+委托描述：__________________________
+委托地点：_______________
+委托时间：_______________
+委托要求：_______________</div>
+
+        <div class="quest-actions">
+          <button class="btn primary" type="button" id="new-quest">发布普通委托</button>
+          <a class="btn" href="home.html">回主页</a>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="/assets/forum.js"></script><script src="/assets/image-lightbox.js?v=20091217a"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DEFAULT_COVER = '/assets/quest-default.webp';
+let me = null;
+let kindFilter = '';
+let cache = [];
+
+function kindTag(q) {
+  const base = q.kind === 'main' ? '<span class="q-kind main">重要委托</span>' : '<span class="q-kind side">普通委托</span>';
+  const mode = q.playMode === 'anko' ? '<span class="q-kind anko">🎲 安科</span>'
+    : q.playMode === 'anka' ? '<span class="q-kind anka">💬 安价</span>' : '';
+  return base + mode;
+}
+
+function renderList() {
+  const list = cache;
+  $('q-count').textContent = 'COMMISSIONS / ' + list.length;
+  const box = $('quest-list');
+  if (!list.length) {
+    box.innerHTML = '<li class="hint" style="padding:14px 6px;list-style:none">' +
+      (kindFilter === 'main' ? '当前没有重要委托。' : '当前没有委托，来发布第一条吧。') + '</li>';
+    return;
+  }
+  box.innerHTML = list.map(q =>
+    '<li><a class="quest-item ' + q.kind + (q.status === 'closed' ? ' closed' : '') + '" href="quest.html?id=' + FF.esc(q.id) + '">' +
+      (q.kind === 'main' ? '<span class="q-flag">重要</span>' : '') +
+      (q.playMode === 'anko' ? '<span class="qi-mode anko">🎲 安科</span>'
+        : q.playMode === 'anka' ? '<span class="qi-mode anka">💬 安价</span>' : '') +
+      '<img class="quest-thumb" loading="lazy" decoding="async" src="' + FF.esc(q.cover || DEFAULT_COVER) + '" alt="委托预览">' +
+      '<div>' +
+        '<div class="qi-title">' + FF.esc(q.title) + '</div>' +
+        '<div class="qi-sub">' + kindTag(q) +
+          (q.status === 'closed' ? '<span class="q-kind closed">已结案</span>' : '') +
+          (q.kind === 'main' && q.voteTotal ? '<span>投票 ' + q.voteTotal + '</span>' : '') +
+          (q.commentCount ? '<span>评论 ' + q.commentCount + '</span>' : '') +
+          (q.place ? '<span>' + FF.esc(q.place) + '</span>' : '') +
+        '</div>' +
+        '<div class="qi-excerpt">' + FF.esc(q.excerpt || '') + '</div>' +
+      '</div>' +
+    '</a></li>'
+  ).join('');
+}
+
+async function load() {
+  const q = kindFilter ? '?kind=' + encodeURIComponent(kindFilter) : '';
+  const data = await FF.api('/api/quests' + q);
+  cache = data.quests || [];
+  renderList();
+}
+
+function openNewQuest() {
+  if (!me || !me.user) { $('status').textContent = '请先登入并创建账号后再发布委托。'; return; }
+  const back = FF.openModal(
+    '<h3 style="margin:0 0 4px;color:#ff5940">发布普通委托</h3>' +
+    '<label class="lab">委托标题<span class="req">*</span><input class="field" id="nq-title" maxlength="80"></label>' +
+    '<label class="lab">委托图片【】（可选，≤128 MB，小图直传、大图自动压缩）<input type="file" id="nq-file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<div id="nq-preview" class="thread-images"></div>' +
+    '<div id="nq-up" class="up-wrap" hidden><div class="up-bar"><div class="up-fill" id="nq-up-fill"></div></div><span class="up-text" id="nq-up-text"></span></div>' +
+    '<label class="lab">委托描述<span class="req">*</span><span class="hint" style="display:block;font-weight:normal;margin-top:2px">最多 10000 字</span><textarea class="field" id="nq-desc" rows="6" maxlength="10000"></textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="nq-md">使用 Markdown</label>' +
+    '<label class="lab">委托地点<input class="field" id="nq-place" maxlength="120"></label>' +
+    '<label class="lab">委托时间<input class="field" id="nq-when" maxlength="120"></label>' +
+    '<label class="lab">委托要求<input class="field" id="nq-req" maxlength="600"></label>' +
+    '<label class="lab">玩法模式<span class="hint" style="display:block;font-weight:normal;margin-top:2px">安科：作者出选项、掷骰决定；安价：读者出主意、作者按楼层执行</span>' +
+      '<span style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-weight:normal">' +
+        '<label class="nq-mode-opt" style="display:flex;align-items:center;gap:6px"><input type="radio" name="nq-mode" value="normal" checked> 普通</label>' +
+        '<label class="nq-mode-opt" style="display:flex;align-items:center;gap:6px"><input type="radio" name="nq-mode" value="anko"> 🎲 安科</label>' +
+        '<label class="nq-mode-opt" style="display:flex;align-items:center;gap:6px"><input type="radio" name="nq-mode" value="anka"> 💬 安价</label>' +
+      '</span></label>' +
+    '<label class="lab" id="nq-anko-box" hidden>安科选项（一行一个，2~6 项）<textarea class="field" id="nq-anko-options" rows="3" maxlength="240" placeholder="拔剑攻击&#10;转身逃跑&#10;尝试交涉&#10;原地装死"></textarea></label>' +
+    '<label class="lab" id="nq-vote-ctl" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="nq-vote"> 开启投票（可选）</label>' +
+    '<div id="nq-vote-box" hidden>' +
+      '<label class="lab">第 1 轮投票题目（可选）<input class="field" id="nq-vote-title" maxlength="60" placeholder="例如：接下来去哪里？"></label>' +
+      '<label class="lab">投票选项（一行一个，2~6 项）<textarea class="field" id="nq-options" rows="3" maxlength="240" placeholder="同意前往&#10;留在原地"></textarea></label>' +
+      '<label class="lab">投票开放时间（站点纪元，留空 = 立即开放）<input class="field" id="nq-vote-open" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+      '<label class="lab">投票截止时间（站点纪元，留空 = 不设截止）<input class="field" id="nq-vote-close" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
+    '</div>' +
+    '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" type="button" id="nq-go">发布委托</button></div>' +
+    '<p class="status" id="nq-status"></p>', true);
+
+  let pending = null;       /* { blob, ext }：选图后先压缩，发布时再直传 */
+  let previewUrl = '';
+  const upBox = back.querySelector('#nq-up');
+  const upFill = back.querySelector('#nq-up-fill');
+  const upText = back.querySelector('#nq-up-text');
+  function showUp(pct, label) {
+    upBox.hidden = false;
+    upFill.style.width = pct + '%';
+    upText.textContent = label;
+  }
+  const voteBox = back.querySelector('#nq-vote-box');
+  const ankoBox = back.querySelector('#nq-anko-box');
+  const voteCtl = back.querySelector('#nq-vote-ctl');
+  function syncMode() {
+    const mode = back.querySelector('[name="nq-mode"]:checked').value;
+    voteCtl.hidden = mode !== 'normal';
+    ankoBox.hidden = mode !== 'anko';
+    voteBox.hidden = mode !== 'normal' || !back.querySelector('#nq-vote').checked;
+  }
+  back.querySelectorAll('[name="nq-mode"]').forEach(r => { r.onchange = syncMode; });
+  back.querySelector('#nq-vote').onchange = syncMode;
+  syncMode();
+  const files = back.querySelector('#nq-file');
+  files.onchange = async () => {
+    pending = null;
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+    upBox.hidden = true;
+    const f = files.files && files.files[0];
+    if (!f) { back.querySelector('#nq-preview').innerHTML = ''; return; }
+    const note = back.querySelector('#nq-status');
+    note.textContent = '';
+    try {
+      pending = await FF.prepareImage(f, 4096, label => showUp(0, label));
+      previewUrl = URL.createObjectURL(pending.blob);
+      back.querySelector('#nq-preview').innerHTML = '<img src="' + previewUrl + '" alt="预览">';
+      note.textContent = '图片已就绪（' + (pending.blob.size / 1024 / 1024).toFixed(1) +
+        ' MB' + (pending.skipped ? '，原图直传' : '，已压缩') + '），发布时上传。';
+    } catch (e) { note.textContent = e.message; }
+  };
+
+  back.querySelector('#nq-go').onclick = async () => {
+    const st = back.querySelector('#nq-status');
+    const btn = back.querySelector('#nq-go');
+    const title = back.querySelector('#nq-title').value.trim();
+    const desc = back.querySelector('#nq-desc').value.trim();
+    if (!title || !desc) { st.textContent = '请填写委托标题和委托描述。'; return; }
+    /* 玩法模式：安科用作者的选项，安价用评论区，普通用投票 */
+    const mode = back.querySelector('[name="nq-mode"]:checked').value;
+    const voteOn = mode === 'normal' && back.querySelector('#nq-vote').checked;
+    const opts = mode === 'anko'
+      ? back.querySelector('#nq-anko-options').value.split('\n').map(x => x.trim()).filter(Boolean)
+      : voteOn
+        ? back.querySelector('#nq-options').value.split('\n').map(x => x.trim()).filter(Boolean)
+        : [];
+    if (mode === 'anko' && opts.length < 2) { st.textContent = '安科模式请至少填写两个选项（一行一个）。'; return; }
+    if (voteOn && opts.length < 2) { st.textContent = '开启投票请至少填写两个选项（一行一个）。'; return; }
+    const openRaw = back.querySelector('#nq-vote-open').value;
+    const closeRaw = back.querySelector('#nq-vote-close').value;
+    const voteOpenAt = FF.parseEraTime(openRaw);
+    const voteCloseAt = FF.parseEraTime(closeRaw);
+    if (Number.isNaN(voteOpenAt) || Number.isNaN(voteCloseAt)) {
+      st.textContent = '投票时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (voteOpenAt && voteCloseAt && voteCloseAt <= voteOpenAt) {
+      st.textContent = '投票截止时间需要晚于开放时间。'; return;
+    }
+    btn.disabled = true;
+    try {
+      let imageUrl = '';
+      if (pending) {
+        showUp(0, '正在上传图片 0%');
+        const up = await FF.uploadImage(pending.blob, pending.ext, 'quest-covers',
+          pct => showUp(pct, '正在上传图片 ' + pct + '%'));
+        imageUrl = up.url;
+        showUp(100, '图片上传完成，正在发布…');
+      }
+      const out = await FF.api('/api/quests', {
+        body: {
+          kind: 'side', title, desc, playMode: mode,
+          markdown: back.querySelector('#nq-md').checked,
+          place: back.querySelector('#nq-place').value.trim(),
+          when: back.querySelector('#nq-when').value.trim(),
+          requirements: back.querySelector('#nq-req').value.trim(),
+          image: imageUrl,
+          vote: voteOn,
+          voteTitle: voteOn ? back.querySelector('#nq-vote-title').value.trim() : '',
+          options: opts,
+          voteOpenAt,
+          voteCloseAt
+        }
+      });
+      back.remove();
+      location.href = 'quest.html?id=' + encodeURIComponent(out.quest.id);
+    } catch (e) { st.textContent = e.message; upBox.hidden = true; btn.disabled = false; }
+  };
+}
+
+function bindFilters() {
+  const box = $('q-filters');
+  box.onclick = e => {
+    const b = e.target.closest('button[data-kind]');
+    if (!b) return;
+    [...box.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x === b));
+    kindFilter = b.dataset.kind || '';
+    load().catch(err => { $('status').textContent = err.message; });
+  };
+}
+
+(async () => {
+  me = await FF.session();
+  await FF.renderHeader();
+  bindFilters();
+  $('new-quest').onclick = openNewQuest;
+  await load().catch(err => { $('status').textContent = err.message; });
+  FF.sse({ quest: () => { load().catch(() => {}); } });
+})();
+</script>
+</body>
+</html>

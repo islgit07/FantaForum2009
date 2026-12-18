@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/webp" href="/assets/quest-default.webp">
+<title>委托详情 · 怪啖论坛</title>
+<link rel="stylesheet" href="/assets/forum.css">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
+</head>
+<body data-section="quests" data-section-name="调查委托">
+<header id="site-header"></header>
+
+<div class="quest-layout single">
+  <main>
+    <div class="toolbar-strip" style="margin-bottom:14px">
+      <a class="btn" href="quests.html">← 委托列表</a>
+      <span class="spacer"></span>
+      <span class="hint" id="q-status-note"></span>
+    </div>
+
+    <article class="win" id="quest-card" hidden>
+      <div class="win-bar">
+        <span class="bar-title" id="q-bar-title">委托</span>
+        <span class="bar-sub" id="q-bar-sub">COMMISSION</span>
+        <span class="corner" aria-hidden="true">×</span>
+      </div>
+      <div class="win-body">
+        <div class="quest-hero">
+          <img id="q-cover" src="/assets/quest-default.webp" alt="委托预览">
+          <span class="hero-tag" id="q-tag"></span>
+        </div>
+
+        <h2 class="quest-head" id="q-title"></h2>
+        <div class="quest-meta" id="q-meta"></div>
+
+        <dl class="quest-fields">
+          <dt>委托地点</dt><dd id="q-place"></dd>
+          <dt>委托时间</dt><dd id="q-when"></dd>
+          <dt>委托要求</dt><dd id="q-req"></dd>
+        </dl>
+
+        <div class="quest-body" id="q-desc"></div>
+
+        <div class="quest-vote" id="q-vote" hidden>
+          <div id="q-vote-list"></div>
+          <button class="btn ghost" type="button" id="q-add-round" hidden>＋ 开启下一轮投票</button>
+        </div>
+
+        <div class="quest-anko" id="q-anko" hidden>
+          <h3>🎲 安科 · 掷骰决定</h3>
+          <p class="vote-hint">选项由委托人设计，掷骰结果决定走向。每轮独立，历史全部保留。</p>
+          <div id="q-anko-rounds"></div>
+          <button class="btn ghost" type="button" id="q-add-anko-round" hidden>＋ 开启下一轮安科</button>
+        </div>
+
+        <div class="quest-anka" id="q-anka" hidden>
+          <h3>💬 安价 · 按楼层执行</h3>
+          <div class="anka-result" id="q-anka-result"></div>
+        </div>
+
+        <div class="quest-join" id="q-join">
+          <h3>调查报名</h3>
+          <p class="vote-hint" id="q-join-hint">想参与这次调查，就在这里报名。</p>
+          <div class="join-actions">
+            <button class="btn primary" type="button" id="q-join-go">我宣布参与调查</button>
+            <button class="btn" type="button" id="q-join-out" hidden>我害怕了，退出了</button>
+            <span class="hint" id="q-join-note"></span>
+          </div>
+          <div class="join-list" id="q-join-list"></div>
+        </div>
+
+        <div class="quest-comments" id="q-comments">
+          <h3>评论<span class="cc" id="q-comment-total"></span></h3>
+          <div class="cm-pages" id="q-comment-pages" hidden></div>
+          <div id="q-comment-list"></div>
+          <div id="q-old-page" role="status" hidden style="margin-top:12px">
+            <span id="q-page-hint">本页可以补充留言。</span>
+            <button class="btn ghost" type="button" id="q-latest" style="min-height:40px;margin-top:4px">前往最新页</button>
+          </div>
+          <div id="q-editor" hidden>
+          <label class="lab" for="q-comment-text">发表评论（最多 5000 字）</label>
+          <textarea class="field" id="q-comment-text" rows="3" maxlength="5000"></textarea>
+          <label class="ff-md-choice"><input type="checkbox" id="q-comment-md">使用 Markdown</label>
+          <div class="cm-compose">
+            <label class="btn ghost cm-file" for="q-comment-file">＋ 图片</label>
+            <input type="file" id="q-comment-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <label class="cm-newpage" id="q-newpage-label" hidden><input type="checkbox" id="q-comment-newpage"> 这条评论开启新一页（新一轮）</label>
+            <button class="btn primary" type="button" id="q-comment-go">发表评论</button>
+            <span class="hint" id="q-comment-note"></span>
+          </div>
+          <div class="cm-drafts" id="q-comment-drafts"></div>
+          </div>
+        </div>
+        <div class="toolbar-strip" style="margin-top:16px" id="q-actions">
+          <span class="spacer"></span>
+          <button class="btn" type="button" id="q-edit" hidden>编辑委托</button>
+          <button class="btn" type="button" id="q-toggle" hidden>结案</button>
+          <button class="btn danger" type="button" id="q-del" hidden>删除</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </article>
+
+    <p class="hint" id="loading">正在读取委托……</p>
+  </main>
+</div>
+
+<!-- 评论图片放大查看 -->
+<div class="cm-lightbox" id="cm-lightbox" hidden>
+  <button class="cm-lb-close" type="button" id="cm-lb-close" aria-label="关闭">×</button>
+  <img id="cm-lb-img" src="" alt="评论图片">
+</div>
+
+<script src="/assets/forum.js?v=20091208b"></script><script src="/assets/image-lightbox.js?v=20091217a"></script>
+<script src="/assets/markdown-it-15.1.0.min.js"></script>
+<script src="/assets/ff-markdown.js?v=1"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const qid = new URLSearchParams(location.search).get('id') || '';
+let me = null;
+let cur = null;
+
+/* 编辑弹窗换封面：与发布页同一套压缩逻辑，最长边 4096、单图上限 128 MB */
+function readImage(file, maxEdge) {
+  return new Promise((resolve, reject) => {
+    if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 128 * 1024 * 1024)
+      return reject(new Error('请选择 128 MB 以内的 PNG / JPG / WebP 图片。'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        maxEdge = maxEdge || 4096;
+        const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        try {
+          const webp = c.toDataURL('image/webp', 0.9);
+          if (webp.slice(0, 14) === 'data:image/webp') return resolve(webp);
+        } catch (e) {}
+        resolve(c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92));
+      } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片无法打开。')); };
+    img.src = url;
+  });
+}
+
+function kindBadge(kind) {
+  return kind === 'main'
+    ? '<span class="q-kind main">重要委托</span>'
+    : '<span class="q-kind side">普通委托</span>';
+}
+
+function modeBadge(q) {
+  if (q.playMode === 'anko') return '<span class="q-kind anko">🎲 安科</span>';
+  if (q.playMode === 'anka') return '<span class="q-kind anka">💬 安价</span>';
+  return '';
+}
+
+function fillField(el, v) {
+  el.textContent = v || '未说明';
+  el.classList.toggle('empty', !v);
+}
+
+function voteRoundHtml(r, q) {
+  const st = r.state;
+  const stateTxt = st === 'open' ? '投票中' : st === 'pending' ? '待开放' : '已结束';
+  const when = (r.openAt ? '开放 ' + FF.fmtTime(r.openAt) + '　' : '') +
+    '截止 ' + (r.closeAt ? FF.fmtTime(r.closeAt) : '不设') + '　共 ' + (r.total || 0) + ' 票';
+  const hint = st === 'pending' ? '本轮尚未开放。'
+    : st === 'closed' ? (q.status === 'closed' ? '该委托已结案，本轮结果已定。' : '本轮投票已结束。') : '';
+  const opts = (r.options || []).map(v => {
+    const pct = r.total ? Math.round(v.count * 100 / r.total) : 0;
+    return '<button type="button" class="vote-opt' + (v.mine ? ' mine' : '') + '"' +
+      ' data-opt="' + FF.esc(v.id) + '" data-round="' + FF.esc(r.id) + '"' + (st !== 'open' ? ' disabled' : '') + '>' +
+      '<span class="vote-bar" style="width:' + pct + '%"></span>' +
+      '<span class="vote-row"><span class="vote-lbl">' + FF.esc(v.label) + '</span>' +
+      '<span class="vote-num">' + v.count + ' 票</span></span>' +
+    '</button>';
+  }).join('');
+  return '<section class="vote-round' + (st === 'closed' ? ' done' : '') + '">' +
+    '<div class="vote-round-head"><h3>第 ' + r.index + ' 轮' +
+      (r.title ? ' · ' + FF.esc(r.title) : '') + '</h3>' +
+      '<span class="vote-round-state ' + st + '">' + stateTxt + '</span></div>' +
+    '<p class="vote-when">' + FF.esc(when) + '</p>' +
+    (hint ? '<p class="vote-hint">' + hint + '</p>' : '') +
+    '<div class="vote-round-opts">' + opts + '</div>' +
+  '</section>';
+}
+
+function render(q) {
+  cur = q;
+  $('quest-card').hidden = false;
+  $('loading').hidden = true;
+  document.title = q.title + ' · 调查委托 · 怪啖论坛';
+  $('q-bar-title').textContent = q.kind === 'main' ? '重要委托' : '普通委托';
+  $('q-bar-sub').textContent = q.status === 'closed' ? 'CLOSED' : 'OPEN';
+  $('q-cover').src = q.cover || '/assets/quest-default.webp';
+  $('q-cover').alt = q.title;
+  $('q-tag').innerHTML = kindBadge(q.kind) + modeBadge(q) +
+    (q.status === 'closed' ? '<span class="q-kind closed">已结案</span>' : '');
+
+  /* 标题里的 @昵称 走站内提及渲染，可直接点进对应角色个人主页（无主页角色保持纯文本） */
+  $('q-title').innerHTML = FF.renderTitleMentions(q.title, q.titleMentions || []);
+
+  const meta = [];
+  if (q.authorId) {
+    meta.push('<a href="profile.html?id=' + FF.esc(q.authorId) + '" ' +
+      (FF.hotelMode(q.authorId) ? 'data-user="' + FF.esc(q.authorId) + '" data-hotel="' + FF.hotelMode(q.authorId) + '"' : '') +
+      '>' + FF.esc(q.author) + '</a>');
+  } else meta.push(FF.esc(q.author || '匿名'));
+  meta.push(FF.fmtTime(q.createdAt));
+  if ((q.votes || []).length) meta.push('累计投票 ' + (q.voteTotal || 0) + ' 票');
+  if (q.participantCount) meta.push('报名 ' + q.participantCount + ' 人');
+  $('q-meta').innerHTML = meta.map((x, i) => '<span' + (x.indexOf('<a') === 0 ? '' : '') + '>' + x + '</span>').join('');
+
+  fillField($('q-place'), q.place);
+  fillField($('q-when'), q.when);
+  fillField($('q-req'), q.requirements);
+
+  const useMD = !!(q.markdown && window.forumMarkdown);
+  $('q-desc').classList.toggle('ff-md', useMD);
+  $('q-desc').innerHTML = useMD ? window.forumMarkdown({body:q.desc, mentions:[]}) : FF.renderText(q.desc, []);
+
+  /* 多轮投票：每轮独立题目、选项、时间窗与结果；第 1 轮即老数据的单轮投票 */
+  const rounds = q.voteRounds || [];
+  $('q-vote').hidden = !rounds.length;
+  $('q-vote-list').innerHTML = rounds.map(r => voteRoundHtml(r, q)).join('');
+  $('q-add-round').hidden = !q.canAddRound;
+
+  renderPlay(q);
+
+  renderJoin(q);
+
+  renderComments(q);
+
+  /* 操作 */
+
+  const canManage = !!q.canManage;
+  $('q-edit').hidden = !canManage;
+  $('q-toggle').hidden = !canManage;
+  $('q-del').hidden = !canManage;
+  $('q-toggle').textContent = q.status === 'closed' ? '重新开启' : '结案';
+  $('q-status-note').textContent = q.status === 'closed' ? '该委托已结案' : '';
+}
+
+function renderPlay(q) {
+  const anko = q.playMode === 'anko';
+  const anka = q.playMode === 'anka';
+  $('q-anko').hidden = !anko;
+  $('q-anka').hidden = !anka;
+  if (anko) {
+    const rounds = q.ankoRounds || [];
+    $('q-anko-rounds').innerHTML = rounds.map(r => {
+      const opts = r.options || [];
+      const res = r.result;
+      const head = '<div class="anko-round-head"><span class="anko-round-no">第 ' + r.index + ' 轮</span>' +
+        (r.title ? '<span class="anko-round-title">' + FF.esc(r.title) + '</span>' : '') + '</div>';
+      const optHtml = opts.map((v, i) =>
+        '<div class="anko-opt' + (res && res.index === i ? ' picked' : '') + '">' +
+          '<span class="anko-no">' + (i + 1) + '.</span><span>' + FF.esc(v.label) + '</span>' +
+        '</div>').join('');
+      let actions = '';
+      if (q.canRoll) {
+        actions = '<div class="anko-actions">' +
+          '<button class="btn primary anko-roll" type="button" data-round="' + FF.esc(r.id) + '">' +
+            (res ? '重新掷骰' : '掷骰子') + '</button>' +
+          '<span class="hint">由委托人掷骰，结果同步给所有人。</span></div>';
+      }
+      let resultHtml = '';
+      if (res) {
+        resultHtml = '<div class="anko-result">' +
+          '<b>掷骰结果：d' + opts.length + ' = ' + FF.esc(res.face) + '</b>' +
+          '<div>选中选项：' + FF.esc(res.label) + '</div>' +
+          '<div class="hint">' + FF.fmtTime(res.at) + '</div></div>';
+      }
+      return '<div class="anko-round">' + head + optHtml + actions + resultHtml + '</div>';
+    }).join('');
+    $('q-add-anko-round').hidden = !q.canAddAnkoRound;
+  }
+  if (anka) {
+    const r = q.ankaResult;
+    $('q-anka-result').innerHTML = r
+      ? '<b>按第 ' + (r.page || 1) + ' 页 · 第 ' + r.floor + ' 楼执行</b>' + commentBody(r, 'anka-text') +
+        '<div class="hint">采纳于 ' + FF.fmtTime(r.at) + (q.comments?.some(c => c.id === r.commentId && c.editedAt > r.at) ? ' · 留言已修改，此处保留采纳时的原文' : '') + '</div>'
+      : '<p class="hint" style="margin:0">还没有采纳任何楼层。读者在下方评论区出主意，委托人采纳后显示在这里。</p>';
+  }
+}
+
+function renderJoin(q) {
+  const list = q.participants || [];
+  $('q-join-hint').textContent = q.status === 'closed'
+    ? '该委托已结案，报名已关闭。'
+    : list.length ? '已有 ' + list.length + ' 人宣布参与调查。' : '还没有人报名，你可以是第一个。';
+  $('q-join-go').hidden = !!q.joined;
+  $('q-join-go').disabled = q.status === 'closed';
+  $('q-join-out').hidden = !q.joined;
+  $('q-join-list').innerHTML = list.map(p => {
+    const av = p.avatar
+      ? '<img class="join-avatar" src="' + FF.esc(p.avatar) + '" alt="头像" data-user="' + FF.esc(p.userId) + '">'
+      : '<span class="join-avatar ph" data-user="' + FF.esc(p.userId) + '">' + FF.esc(String(p.name || '?').slice(0, 1)) + '</span>';
+    return '<div class="join-item">' + av +
+      '<a class="join-name" href="profile.html?id=' + FF.esc(p.userId) + '" data-user="' + FF.esc(p.userId) + '">' + FF.esc(p.name) + '</a>' +
+    '</div>';
+  }).join('');
+}
+
+let cmPage = 1;      /* 当前查看的评论页（= 轮次） */
+let cmPageInit = false;  /* 首次渲染后跳到最新页 */
+
+function commentBody(c, cls) {
+  const md = c.markdown && window.forumMarkdown;
+  const html = md ? window.forumMarkdown({body:c.text, mentions:[]}) : FF.esc(c.text);
+  return '<div class="' + cls + (md ? ' ff-md' : '') + '">' + html + '</div>';
+}
+
+function renderComments(q) {
+  const list = q.comments || [];
+  const maxPage = Math.max(1, q.maxPage || 1, ...list.map(c => c.page || 1));
+  if (!cmPageInit) { cmPage = maxPage; cmPageInit = true; }
+  $('q-comment-total').textContent = '（' + (q.commentTotal || 0) + '）';
+  /* 页签：页码即轮次，只有多页时才显示；默认停留在最新页 */
+  const pages = $('q-comment-pages');
+  if (maxPage > 1) {
+    if (cmPage > maxPage) cmPage = maxPage;
+    pages.hidden = false;
+    pages.innerHTML = Array.from({ length: maxPage }, (_, i) => i + 1).map(p =>
+      '<button class="cm-page' + (p === cmPage ? ' active' : '') + '" type="button" data-cm-page="' + p + '">' +
+      '第 ' + p + ' 页' + (q.ankaResult && q.ankaResult.page === p ? ' · 采纳' : '') + '</button>').join('');
+  } else {
+    pages.hidden = true;
+    pages.innerHTML = '';
+    cmPage = 1;
+  }
+  const oldPage = cmPage !== maxPage;
+  $('q-old-page').hidden = !oldPage;
+  $('q-page-hint').textContent = '补充留言将留在第 ' + cmPage + ' 页。' +
+    (q.playMode === 'anka' ? '只有最新页的玩家留言可以被采纳。' : '');
+  $('q-editor').hidden = false;
+  $('q-latest').textContent = '前往最新页（第 ' + maxPage + ' 页）';
+  renderNewPageOption();
+  updateSendLabel();
+  const shown = list.filter(c => (c.page || 1) === cmPage);
+  if (!shown.length) {
+    $('q-comment-list').innerHTML = '<p class="hint" style="margin:0 0 8px">' +
+      (list.length ? '这一页还没有评论，切换其他页看看。' : '还没有评论，来说两句。') + '</p>';
+    return;
+  }
+  $('q-comment-list').innerHTML = shown.map(c => {
+    const clickable = c.authorId && !c.noProfile;
+    const av = c.avatar
+      ? '<img class="cm-avatar" src="' + FF.esc(c.avatar) + '" alt="头像"' + (clickable ? ' data-user="' + FF.esc(c.authorId) + '"' : '') + '>'
+      : '<span class="cm-avatar ph"' + (clickable ? ' data-user="' + FF.esc(c.authorId) + '"' : '') + '>' + FF.esc(String(c.author || '?').slice(0, 1)) + '</span>';
+    const name = clickable
+      ? '<a class="cm-name" href="profile.html?id=' + FF.esc(c.authorId) + '" data-user="' + FF.esc(c.authorId) + '">' + FF.esc(c.author) + '</a>'
+      : '<span class="cm-name">' + FF.esc(c.author) + '</span>';
+    const floorTag = c.floor && !c.isOwner ? '<span class="cm-floor">第 ' + c.floor + ' 楼</span>' : '';
+    const ownerTag = c.isOwner ? '<span class="cm-owner-tag">委托人</span>' : '';
+    const pickBtn = q.playMode === 'anka' && q.canPick && !c.isOwner && !oldPage
+      ? '<button class="btn ghost cm-pick" type="button" data-cm-pick="' + FF.esc(c.id) + '">采纳</button>' : '';
+    const picked = q.ankaResult && q.ankaResult.commentId === c.id;
+    const imgs = (c.images || []).map(u =>
+      '<img class="cm-img" src="' + FF.esc(u) + '" alt="评论图片" loading="lazy" data-cm-zoom="' + FF.esc(u) + '">').join('');
+    return '<div class="cm-item' + (picked ? ' picked' : '') + (c.isOwner ? ' owner' : '') + '">' + av +
+      '<div class="cm-main">' +
+        '<div class="cm-head">' + floorTag + ownerTag + name + '<span class="cm-time">' + FF.fmtTime(c.createdAt) + '</span>' +
+          (c.editedAt ? '<span class="cm-time" title="' + FF.esc(FF.fmtTime(c.editedAt)) + '">已编辑</span>' : '') +
+          pickBtn +
+          (c.canEdit ? '<button class="btn ghost" style="font-size:12px;padding:4px 9px;min-height:32px" type="button" data-cm-edit="' + FF.esc(c.id) + '">编辑</button>' : '') +
+          (c.canDelete ? '<button class="btn ghost cm-del" type="button" data-cm-del="' + FF.esc(c.id) + '">删除</button>' : '') +
+        '</div>' +
+        (c.text ? commentBody(c, 'cm-text') : '') +
+        (imgs ? '<div class="cm-imgs">' + imgs + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+}
+
+/* 评论图片放大：点缩略图弹出全屏查看，点遮罩 / 关闭按钮 / Esc 退出 */
+function openLightbox(url) {
+  $('cm-lb-img').src = url;
+  $('cm-lightbox').hidden = false;
+}
+function closeLightbox() {
+  $('cm-lightbox').hidden = true;
+  $('cm-lb-img').src = '';
+}
+
+let cmImages = [];  /* 待发送的评论图片（data URL） */
+
+function renderDrafts() {
+  $('q-comment-drafts').innerHTML = cmImages.map((u, i) =>
+    '<span class="cm-draft"><img src="' + FF.esc(u) + '" alt="待发送图片">' +
+    '<button type="button" data-cm-drop="' + i + '" aria-label="移除">×</button></span>').join('');
+}
+
+/* 只有委托人 / 管理员能看到「开新页」勾选 */
+function renderNewPageOption() {
+  const can = !!(cur && cur.canManage && cmPage === (cur.maxPage || 1));
+  $('q-newpage-label').hidden = !can;
+  if (!can) $('q-comment-newpage').checked = false;
+}
+
+function updateSendLabel() {
+  $('q-comment-go').textContent = $('q-comment-newpage').checked
+    ? '开启第 ' + (cmPage + 1) + ' 页' : '回复第 ' + cmPage + ' 页';
+}
+
+const pageDrafts = new Map();
+let processingImages = false;
+function switchCommentPage(page) {
+  if (processingImages || $('q-comment-go').disabled || page === cmPage) return;
+  const box = $('q-comment-text'), md = $('q-comment-md');
+  if (box.value || cmImages.length || md.checked)
+    pageDrafts.set(cmPage, {text:box.value, images:cmImages, md:md.checked});
+  else pageDrafts.delete(cmPage);
+  const draft = pageDrafts.get(page);
+  pageDrafts.delete(page);
+  box.value = draft ? draft.text : '';
+  md.checked = !!draft?.md;
+  cmImages = draft ? draft.images : [];
+  $('q-comment-newpage').checked = false;
+  cmPage = page;
+  renderDrafts();
+  renderComments(cur);
+  if (me && me.user) $('q-comment-note').textContent = draft ? '已恢复本页草稿。' : '';
+}
+
+async function sendComment() {
+  if (!cur || processingImages || $('q-comment-go').disabled) return;
+  const box = $('q-comment-text');
+  const text = box.value.trim();
+  if (!text && !cmImages.length) { $('q-comment-note').textContent = '请写点内容或选张图片。'; return; }
+  if (!me || !me.user) { $('q-comment-note').textContent = '请先登入后再发表评论。'; return; }
+  const btn = $('q-comment-go');
+  btn.disabled = true; $('q-comment-note').textContent = '发送中…';
+  try {
+    const body = { page:cmPage, seenLatest:cur.maxPage || 1, text, markdown: $('q-comment-md').checked, images: cmImages.slice() };
+    if ($('q-comment-newpage').checked) body.newPage = true;
+    const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/comments', { body });
+    box.value = '';
+    cmImages = []; renderDrafts();
+    $('q-comment-newpage').checked = false;
+    $('q-comment-md').checked = false;
+    cur.comments = out.comments; cur.commentTotal = out.commentTotal; cur.maxPage = out.maxPage;
+    cmPage = out.page;   /* 跳到刚发表的那一页 */
+    renderComments(cur);
+    $('q-comment-note').textContent = '已发表。';
+  } catch (err) {
+    $('q-comment-note').textContent = err.message;
+    if (err.message.includes('最新页')) await load().catch(() => {});
+  }
+  finally { btn.disabled = false; }
+}
+
+async function load() {
+  if (!qid) { $('loading').textContent = '缺少委托参数。'; return; }
+  const data = await FF.api('/api/quests/' + encodeURIComponent(qid));
+  render(data.quest);
+}
+
+async function vote(optionId, roundId) {
+  if (!me || !me.user) { $('status').textContent = '请先登入后再参与投票。'; return; }
+  try {
+    const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/vote', { body: { optionId, roundId } });
+    render(out.quest);
+    $('status').textContent = '';
+  } catch (e) { $('status').textContent = e.message; }
+}
+
+function openNextRound() {
+  const next = (cur.voteRounds || []).length + 1;
+  const m = FF.openModal(
+    '<h3 style="margin:0 0 4px;color:#ff5940">开启第 ' + next + ' 轮投票</h3>' +
+    '<label class="lab">本轮题目（可选）<input class="field" id="vr-title" maxlength="60" placeholder="例如：接下来去哪里？"></label>' +
+    '<label class="lab">投票选项（一行一个，2~6 项）<textarea class="field" id="vr-options" rows="4" maxlength="240" placeholder="前往废墟&#10;留在营地&#10;分头行动"></textarea></label>' +
+    '<label class="lab">开放时间（站点纪元，留空 = 立即开放）<input class="field" id="vr-open" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<label class="lab">截止时间（站点纪元，留空 = 不设截止）<input class="field" id="vr-close" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" type="button" id="vr-go">开启本轮</button></div>' +
+    '<p class="status" id="vr-status"></p>', true);
+  m.querySelector('#vr-go').onclick = async () => {
+    const st = m.querySelector('#vr-status');
+    const btn = m.querySelector('#vr-go');
+    const options = m.querySelector('#vr-options').value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (options.length < 2) { st.textContent = '请至少填写两个选项（一行一个）。'; return; }
+    const openAt = FF.parseEraTime(m.querySelector('#vr-open').value);
+    const closeAt = FF.parseEraTime(m.querySelector('#vr-close').value);
+    if (Number.isNaN(openAt) || Number.isNaN(closeAt)) {
+      st.textContent = '时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (openAt && closeAt && closeAt <= openAt) { st.textContent = '截止时间需要晚于开放时间。'; return; }
+    btn.disabled = true; st.textContent = '开启中…';
+    try {
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/vote-rounds', {
+        body: {
+          title: m.querySelector('#vr-title').value.trim(),
+          options, openAt, closeAt
+        }
+      });
+      m.remove();
+      render(out.quest);
+      $('status').textContent = '第 ' + next + ' 轮投票已开启。';
+    } catch (e) { st.textContent = e.message; btn.disabled = false; }
+  };
+}
+
+async function rollAnko(roundId, btn) {
+  if (!confirm('掷骰决定这一轮的行动？结果会同步给所有人。')) return;
+  btn.disabled = true;
+  try {
+    const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/anko/roll', {
+      body: { roundId }
+    });
+    render(out.quest);
+  } catch (e) { $('status').textContent = e.message; btn.disabled = false; }
+}
+
+function openNextAnkoRound() {
+  const next = (cur.ankoRounds || []).length + 1;
+  const m = FF.openModal(
+    '<h3 style="margin:0 0 4px;color:#ff5940">开启第 ' + next + ' 轮安科</h3>' +
+    '<label class="lab">本轮标题（可选）<input class="field" id="ar-title" maxlength="60" placeholder="例如：接下来你要怎么做？"></label>' +
+    '<label class="lab">安科选项（一行一个，2~6 项）<textarea class="field" id="ar-options" rows="4" maxlength="240" placeholder="拔剑攻击&#10;转身逃跑&#10;尝试交涉&#10;原地装死"></textarea></label>' +
+    '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" type="button" id="ar-go">开启本轮</button></div>' +
+    '<p class="status" id="ar-status"></p>', true);
+  m.querySelector('#ar-go').onclick = async () => {
+    const st = m.querySelector('#ar-status');
+    const btn = m.querySelector('#ar-go');
+    const options = m.querySelector('#ar-options').value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (options.length < 2) { st.textContent = '请至少填写两个选项（一行一个）。'; return; }
+    if (options.length > 6) { st.textContent = '选项最多 6 个。'; return; }
+    btn.disabled = true; st.textContent = '开启中…';
+    try {
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/anko/rounds', {
+        body: { title: m.querySelector('#ar-title').value.trim(), options }
+      });
+      m.remove();
+      render(out.quest);
+      $('status').textContent = '第 ' + next + ' 轮安科已开启。';
+    } catch (e) { st.textContent = e.message; btn.disabled = false; }
+  };
+}
+
+function editComment(c) {
+  const picked = cur.ankaResult?.commentId === c.id;
+  const m = FF.openModal(
+    '<h3 style="margin:0 0 8px;color:#f0d8cc">编辑评论 · 第 ' + c.page + ' 页' + (c.floor ? ' · ' + c.floor + ' 楼' : '') + '</h3>' +
+    (picked ? '<p class="hint">已采纳的安价结果保留采纳时的原文。</p>' : '') +
+    '<label class="lab">评论内容（最多 5000 字）<textarea id="ce-text" class="field" rows="7" maxlength="5000"></textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="ce-md">使用 Markdown</label>' +
+    '<div id="ce-images" class="cm-drafts"></div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' +
+    '<label class="btn ghost cm-file" for="ce-file">＋ 图片</label>' +
+    '<input type="file" id="ce-file" accept="image/png,image/jpeg,image/webp" multiple hidden>' +
+    '<button type="button" class="btn primary" id="ce-save">保存修改</button>' +
+    '<button type="button" class="btn ghost" id="ce-cancel">取消</button></div>' +
+    '<div class="status" role="status" id="ce-status"></div>', true);
+  const el = id => m.querySelector('#ce-' + id);
+  const imgs = (c.images || []).slice();
+  const save = el('save'), file = el('file'), note = el('status');
+  el('text').value = c.text || '';
+  el('md').checked = !!c.markdown;
+  const paint = () => {
+    el('images').innerHTML = imgs.map((url, i) =>
+      '<span class="cm-draft"><img src="' + FF.esc(url) + '" alt="评论图片">' +
+      '<button type="button" data-remove="' + i + '" aria-label="移除图片">×</button></span>').join('');
+  };
+  paint();
+  el('images').onclick = e => {
+    const b = e.target.closest('[data-remove]');
+    if (!b || save.disabled) return;
+    imgs.splice(Number(b.dataset.remove),1); paint();
+  };
+  el('cancel').onclick = () => m.remove();
+  file.onchange = async () => {
+    const files = Array.from(file.files); file.value = '';
+    if (files.length + imgs.length > 6) { note.textContent = '一条评论最多 6 张图。'; return; }
+    file.disabled = save.disabled = true; note.textContent = '正在处理图片…';
+    try {
+      for (const f of files) imgs.push(await readImage(f,1600));
+      note.textContent = '';
+    } catch (err) { note.textContent = err.message; }
+    finally { paint(); file.disabled = save.disabled = false; }
+  };
+  save.onclick = async () => {
+    const text = el('text').value.trim();
+    if (!text && !imgs.length) { note.textContent = '请保留文字或图片。'; return; }
+    const body = {text, markdown:el('md').checked, images:imgs, version:c.editedAt || 0};
+    file.disabled = save.disabled = el('cancel').disabled = true;
+    note.textContent = '正在保存…';
+    try {
+      const out = await FF.api('/api/quests/comments/' + encodeURIComponent(c.id) + '/edit', {body});
+      m.remove(); render(out.quest);
+    } catch (err) { note.textContent = err.message; file.disabled = save.disabled = el('cancel').disabled = false; }
+  };
+}
+
+function openEditQuest() {
+  const q = cur;
+  const m = FF.openModal(
+    '<h3 style="margin:0 0 6px;color:#ff5940">编辑委托</h3>' +
+    '<p class="hint" style="margin:0 0 8px">改完保存后，正在看这条委托的人会自动更新。续写剧情可直接改写描述。</p>' +
+    '<label class="lab">委托标题<input class="field" id="eq2-title" maxlength="80" value="' + FF.esc(q.title) + '"></label>' +
+    '<label class="lab">委托描述<span class="hint" style="font-weight:normal;margin-left:6px">最多 10000 字</span><textarea class="field" id="eq2-desc" rows="8" maxlength="10000">' + FF.esc(q.desc || '') + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="eq2-md"' + (q.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
+    '<label class="lab">委托地点<input class="field" id="eq2-place" maxlength="120" value="' + FF.esc(q.place || '') + '"></label>' +
+    '<label class="lab">委托时间<input class="field" id="eq2-when" maxlength="120" value="' + FF.esc(q.when || '') + '"></label>' +
+    '<label class="lab">委托要求<input class="field" id="eq2-req" maxlength="600" value="' + FF.esc(q.requirements || '') + '"></label>' +
+    '<label class="lab">封面图片 · 上传（可选，≤128 MB，小图直传、大图自动压缩）<input type="file" id="eq2-file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<div id="eq2-preview" class="thread-images">' + (q.cover ? '<img src="' + FF.esc(q.cover) + '" alt="当前封面">' : '') + '</div>' +
+    '<div id="eq2-up" class="up-wrap" hidden><div class="up-bar"><div class="up-fill" id="eq2-up-fill"></div></div><span class="up-text" id="eq2-up-text"></span></div>' +
+    '<label class="lab">封面图片 · https 直链（留空 = 保持当前）<input class="field" id="eq2-cover" placeholder="https://… 以 .png/.jpg/.webp 结尾" value="' + FF.esc((q.cover && q.cover.indexOf('https://') === 0) ? q.cover : '') + '"></label>' +
+    '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" type="button" id="eq2-go">保存</button></div>' +
+    '<p class="status" id="eq2-status"></p>', true);
+  let coverPending = null;
+  let coverPreviewUrl = '';
+  const upBox = m.querySelector('#eq2-up');
+  const upFill = m.querySelector('#eq2-up-fill');
+  const upText = m.querySelector('#eq2-up-text');
+  function showUp(pct, label) {
+    upBox.hidden = false;
+    upFill.style.width = pct + '%';
+    upText.textContent = label;
+  }
+  const files = m.querySelector('#eq2-file');
+  const preview = m.querySelector('#eq2-preview');
+  const oldPreview = q.cover ? '<img src="' + FF.esc(q.cover) + '" alt="当前封面">' : '';
+  files.onchange = async () => {
+    coverPending = null;
+    if (coverPreviewUrl) { URL.revokeObjectURL(coverPreviewUrl); coverPreviewUrl = ''; }
+    upBox.hidden = true;
+    const f = files.files && files.files[0];
+    if (!f) { preview.innerHTML = oldPreview; return; }
+    try {
+      coverPending = await FF.prepareImage(f, 4096, label => showUp(0, label));
+      coverPreviewUrl = URL.createObjectURL(coverPending.blob);
+      preview.innerHTML = '<img src="' + coverPreviewUrl + '" alt="新封面预览">';
+      m.querySelector('#eq2-status').textContent = '新封面已就绪（' +
+        (coverPending.blob.size / 1024 / 1024).toFixed(1) + ' MB），保存后生效。';
+    } catch (e) { m.querySelector('#eq2-status').textContent = e.message; }
+  };
+  m.querySelector('#eq2-go').onclick = async () => {
+    const st = m.querySelector('#eq2-status');
+    const btn = m.querySelector('#eq2-go');
+    const title = m.querySelector('#eq2-title').value.trim();
+    const desc = m.querySelector('#eq2-desc').value.trim();
+    if (!title) { st.textContent = '委托标题不能为空。'; return; }
+    if (!desc) { st.textContent = '委托描述不能为空。'; return; }
+    const body = {
+      title, desc,
+      markdown: m.querySelector('#eq2-md').checked,
+      place: m.querySelector('#eq2-place').value.trim(),
+      when: m.querySelector('#eq2-when').value.trim(),
+      requirements: m.querySelector('#eq2-req').value.trim()
+    };
+    const coverVal = m.querySelector('#eq2-cover').value.trim();
+    btn.disabled = true;
+    try {
+      if (coverPending) {
+        showUp(0, '正在上传封面 0%');
+        const up = await FF.uploadImage(coverPending.blob, coverPending.ext, 'quest-covers',
+          pct => showUp(pct, '正在上传封面 ' + pct + '%'));
+        body.cover = up.url;                     /* 选了文件优先用上传的图 */
+        showUp(100, '封面上传完成，正在保存…');
+      } else if (coverVal) body.cover = coverVal; /* 否则用直链；两者都空 = 保持当前 */
+      else st.textContent = '保存中…';
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/edit', { body });
+      m.remove();
+      render(out.quest);
+      $('status').textContent = '委托已保存。';
+    } catch (e) { st.textContent = e.message; upBox.hidden = true; btn.disabled = false; }
+  };
+}
+
+(async () => {
+  me = await FF.session();
+  await FF.renderHeader();
+  $('q-vote-list').onclick = e => {
+    const b = e.target.closest('.vote-opt');
+    if (!b || b.disabled) return;
+    vote(b.dataset.opt, b.dataset.round);
+  };
+  $('q-add-round').onclick = openNextRound;
+  $('q-toggle').onclick = async () => {
+    try {
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/status', {
+        body: { status: cur.status === 'closed' ? 'open' : 'closed' }
+      });
+      render(out.quest);
+      $('status').textContent = cur.status === 'closed' ? '已结案。' : '已重新开启。';
+    } catch (e) { $('status').textContent = e.message; }
+  };
+  $('q-del').onclick = async () => {
+    if (!confirm('确定删除这条委托？删除后列表中不再显示。')) return;
+    try {
+      await FF.api('/api/quests/' + encodeURIComponent(qid) + '/delete', { body: {} });
+      location.href = 'quests.html';
+    } catch (e) { $('status').textContent = e.message; }
+  };
+  $('q-latest').onclick = () => {
+    switchCommentPage(cur.maxPage || 1);
+    $('q-editor').scrollIntoView({block:'nearest'});
+  };
+  $('q-comment-newpage').onchange = updateSendLabel;
+  $('q-comment-go').onclick = sendComment;
+  /* 评论图片：选择后压缩成 data URL，先预览，发送时一并提交 */
+  $('q-comment-file').onchange = async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    if (cmImages.length + files.length > 6) { $('q-comment-note').textContent = '一条评论最多 6 张图。'; e.target.value = ''; return; }
+    processingImages = true;
+    $('q-comment-note').textContent = '图片处理中…';
+    try {
+      for (const f of files) cmImages.push(await readImage(f, 1600));
+      renderDrafts();
+      $('q-comment-note').textContent = '图片已添加。';
+    } catch (err) { $('q-comment-note').textContent = err.message; }
+    processingImages = false;
+    e.target.value = '';
+  };
+  $('q-comment-drafts').onclick = e => {
+    const x = e.target.closest('[data-cm-drop]');
+    if (!x) return;
+    cmImages.splice(Number(x.dataset.cmDrop), 1);
+    renderDrafts();
+  };
+  /* 页签切换：只看对应页（轮次）的评论 */
+  $('q-comment-pages').onclick = e => {
+    const b = e.target.closest('[data-cm-page]');
+    if (!b) return;
+    switchCommentPage(Number(b.dataset.cmPage));
+  };
+  /* 点击评论里的图片放大查看 */
+  $('q-comment-list').addEventListener('click', e => {
+    const im = e.target.closest('[data-cm-zoom]');
+    if (im) openLightbox(im.dataset.cmZoom);
+  });
+  $('cm-lb-close').onclick = closeLightbox;
+  $('cm-lightbox').onclick = e => { if (e.target === $('cm-lightbox')) closeLightbox(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cm-lightbox').hidden) closeLightbox(); });
+  $('q-edit').onclick = openEditQuest;
+  $('q-anko-rounds').onclick = e => {
+    const b = e.target.closest('.anko-roll');
+    if (!b || b.disabled) return;
+    rollAnko(b.dataset.round, b);
+  };
+  $('q-add-anko-round').onclick = openNextAnkoRound;
+  /* 报名 / 撤回报名 */
+  $('q-join-go').onclick = async () => {
+    if (!me || !me.user) { $('q-join-note').textContent = '请先登入后再报名。'; return; }
+    const b = $('q-join-go');
+    b.disabled = true; $('q-join-note').textContent = '报名中…';
+    try {
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/join', { body: {} });
+      render(out.quest);
+      $('q-join-note').textContent = '已报名，祝你好运。';
+    } catch (e) { $('q-join-note').textContent = e.message; b.disabled = false; }
+  };
+  $('q-join-out').onclick = async () => {
+    if (!me || !me.user) { $('q-join-note').textContent = '请先登入。'; return; }
+    const b = $('q-join-out');
+    b.disabled = true; $('q-join-note').textContent = '退出中…';
+    try {
+      const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/leave', { body: {} });
+      render(out.quest);
+      $('q-join-note').textContent = '已退出调查。';
+    } catch (e) { $('q-join-note').textContent = e.message; }
+    finally { b.disabled = false; }
+  };
+  $('q-comment-list').onclick = async e => {
+    const edit = e.target.closest('[data-cm-edit]');
+    if (edit) {
+      const c = cur.comments.find(c => c.id === edit.dataset.cmEdit);
+      if (c && c.canEdit) editComment(c);
+      return;
+    }
+    const pick = e.target.closest('[data-cm-pick]');
+    if (pick) {
+      if (!confirm('采纳这条回复作为本次安价的执行内容？')) return;
+      pick.disabled = true;
+      try {
+        const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/anka/pick', { body: { commentId: pick.dataset.cmPick } });
+        render(out.quest);
+        $('status').textContent = '已采纳。';
+      } catch (err) { $('status').textContent = err.message; pick.disabled = false; }
+      return;
+    }
+    const b = e.target.closest('[data-cm-del]');
+    if (!b) return;
+    if (!confirm('删除这条评论？')) return;
+    b.disabled = true;
+    try {
+      const out = await FF.api('/api/quests/comments/' + encodeURIComponent(b.dataset.cmDel) + '/delete', { body: {} });
+      cur.comments = out.comments; cur.commentTotal = out.commentTotal;
+      /* 删除接口不返回 maxPage，按剩余评论重新计算 */
+      cur.maxPage = Math.max(1, ...cur.comments.map(c => c.page || 1));
+      renderComments(cur);
+    } catch (err) { $('q-comment-note').textContent = err.message; b.disabled = false; }
+  };
+  if (!me || !me.user) {
+    $('q-comment-text').disabled = true;
+    $('q-comment-md').disabled = true;
+    $('q-comment-note').textContent = '登入后可以发表评论。';
+  }
+  FF.bindProfileClicks(document);
+  await load().catch(err => {
+    $('loading').hidden = true;
+    $('status').textContent = err.message;
+  });
+  FF.sse({ quest: d => { if (!d || !d.questId || d.questId === qid) load().catch(() => {}); } });
+})();
+</script>
+</body>
+</html>

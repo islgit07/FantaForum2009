@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>酒吧 · 怪啖论坛</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%237b2cff' d='M4 32Q32 3 60 32Q32 61 4 32Z'/%3E%3Cellipse cx='32' cy='32' rx='10' ry='15' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23130a28'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amarante&family=Noto+Serif+Khmer:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg0: #0b0510;
+    --bg1: #170a1c;
+    --panel: rgba(28, 12, 34, .88);
+    --panel-2: rgba(40, 16, 46, .78);
+    --line: rgba(244, 150, 214, .28);
+    --line-2: rgba(244, 150, 214, .5);
+    --pink: #ff77c8;
+    --pink-hot: #ff4fb0;
+    --violet: #a24dff;
+    --gold: #ffcf6b;
+    --blood: #ff4d6d;
+    --text: #ffe9f6;
+    --mute: #b98cae;
+    --serif: "Amarante", "Noto Serif Khmer", "梦源黑体", "MXiangHei", "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0; color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg0);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  a { color: var(--pink); }
+  button { font-family: inherit; cursor: pointer; }
+
+  body{font-family:var(--serif);background:#090307}
+  .scene{position:absolute;inset:0;min-height:540px;pointer-events:none;--edge:59%;--width:100%;background:#130611}
+  .scene:before,.scene:after{content:'';position:absolute;left:0;right:0}
+  .scene:before{top:0;height:var(--edge);background:linear-gradient(#05000890,transparent 40%,#18010c55),url(bar-cellar-v6.webp) center/cover}
+  .scene:after{top:var(--edge);bottom:0;height:auto;background:linear-gradient(transparent 12%,#060108ed),url(bar-counter-v6.webp) center top/100% 100% no-repeat}
+  #opponent{position:absolute;inset:9% 0 auto;height:calc(var(--edge) - 9%);display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
+  #opponent figure{position:relative;margin:0;filter:drop-shadow(0 0 12px #ec157c55)}#opponent img{display:block;width:100%;height:auto}#opponent i{position:absolute;background:#120a10}
+  #opponent .fallback{align-self:center;width:min(27vw,24vh);aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2px #e9b38d,0 0 28px #ed196e88}
+  @media(max-aspect-ratio:6/5){.scene{--edge:59%}}
+  .topbar{position:absolute;top:2%;left:2%;z-index:10;display:flex;align-items:center;gap:12px;text-shadow:1px 2px 3px black}
+  .brand,.toolEntry span,.dot{display:none}.toolEntry svg{width:24px;color:white}.roleBadge{font-size:13px}.topbar .right{opacity:.9;gap:10px}.barWallet{display:flex;align-items:center;gap:7px;padding:5px 9px;color:#fff0d9;background:#12050eaa;border:1px solid #e7a69b66;font:13px Georgia,serif}.barWallet b{color:#ffd887}.barWallet i{font-style:normal}.barXp{width:66px;height:5px;background:#2d1325;display:inline-block;overflow:hidden}.barXp i{display:block;width:0;height:100%;background:#ff2a9b;box-shadow:0 0 8px #ff2a9b}
+  .err{position:fixed;top:10%;left:50%;transform:translateX(-50%);z-index:50;background:#79002b;padding:6px 12px}.hint{font-size:12px}
+  /* ---------- 未登录 ---------- */
+  .lobby { position: relative; z-index: 4; display: grid; place-items: center; min-height: 62vh; }
+  .lobby .box {
+    max-width: 420px; padding: 30px 34px; text-align: center;
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px;
+    box-shadow: 0 0 40px rgba(255,79,176,.15);
+  }
+  .lobby h3 { margin: 0 0 12px; font-family: var(--serif); color: var(--pink-hot); letter-spacing: .1em; }
+
+  .room{position:relative;height:100dvh;min-height:540px;isolation:isolate;text-shadow:0 2px 3px #000}
+  .col-audience{position:absolute;top:32%;left:0;width:min(17vw,174px);z-index:3;background:linear-gradient(90deg,#090208ed,transparent);padding:10px 0 10px 2vw}
+  h4{margin:0 0 8px;letter-spacing:.15em;font-size:14px}.aud-list{max-height:23vh;overflow:auto}.aud{display:flex;gap:6px;align-items:center;font-size:12px;margin:6px 0}.aud img,.avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#420624;border:1px solid #ffc9b7}.nm{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .table-wrap{position:absolute;inset:0}.seat-row{position:absolute;right:3%;width:clamp(170px,20vw,270px);top:22%;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;padding:8px 14px;background:linear-gradient(105deg,#0b0309fa,#090307e6 87%,transparent);transform:rotate(-2deg);z-index:4}
+  .seat-row.bottom{top:calc(22% + 84px)}.seat{display:flex;gap:8px;align-items:center;min-width:0;flex:1}.who{min-width:0}.seat .sub{font-size:11px;color:#edbbce}.seat.me .nm,.seat.active .sub{color:#ff64ae}.seat .eye,.score .who,.score .sep,.score .bar,.logline,.altar-character,.round-hud,.cup .typ,.card .need{display:none}
+  .score{display:grid;text-align:center;min-width:42px;font:22px Amarante,serif}.nums{display:grid}.cur{font-size:34px;border-bottom:1px solid #cfa19b}.danger .cur{color:#ff2673}.seat .btn.ghost{position:absolute;right:100%;font-size:12px;min-width:55px;padding:8px}.seat.empty+.score{display:none}.seat-row:has(.empty){background:none}.seat-row:has(.empty) .score{display:none}
+  .table-label{position:absolute;right:3%;top:6%;font-size:clamp(14px,1.6vw,24px);color:#170513;background:#fff2df;padding:5px 26px;text-shadow:none;font-weight:bold;transform:rotate(1deg)}
+  .phase-tip{position:absolute;top:3%;left:20%;width:60%;text-align:center;font-size:clamp(14px,1.5vw,25px);text-shadow:0 2px 3px black,0 0 9px black;font-weight:700}.phase-tip b{color:#fff3c7}
+  .cups{position:absolute;bottom:33%;width:100%;display:flex;align-items:end;justify-content:center;gap:6vw;pointer-events:none}
+  .cup{pointer-events:auto;display:flex;flex-direction:column-reverse;align-items:center;width:clamp(55px,7vw,125px);position:relative;transition:transform .19s;user-select:none}.glass{height:clamp(54px,11vh,138px);max-width:100%;filter:drop-shadow(0 0 9px #ff1384a6)}.val{font:700 clamp(38px,6.6vh,85px)/1 Amarante,Georgia;color:#fff4c9;-webkit-text-stroke:1px #32101a;text-shadow:3px 3px #260619;transform:rotate(-6deg)}
+  .by{position:absolute;bottom:-18px;font-size:12px}.chosen .glass{opacity:.23;transform:rotate(16deg)}.pickable{cursor:pointer;animation:glint 1.8s infinite alternate}.pickable:hover,.pickable:focus-visible{transform:translateY(-10px) scale(1.13)}@keyframes glint{to{filter:drop-shadow(0 0 8px #fff3e1)}}
+  .table-actions{position:absolute;bottom:18%;right:0;left:0;display:flex;justify-content:flex-end;pointer-events:none;z-index:5}.table-actions button{pointer-events:auto;width:22%;min-width:114px;font-size:clamp(17px,2vw,32px);padding:12px;transform:rotate(-4deg)}.table-actions button:first-child:not(:last-child){margin-right:auto;transform:rotate(4deg)}
+  .btn,.table-label{clip-path:polygon(0 9%,5% 10%,3% 3%,49% 5%,51% 0,85% 4%,100% 2%,98% 20%,100% 27%,99% 85%,100% 98%,46% 94%,42% 100%,4% 94%,0 99%,3% 78%,0 72%,2% 55%)}.btn{font:bold 16px var(--serif);border:none;color:white;background:#2c1b27;padding:10px 16px}.btn.primary,.btn.gold,.btn:hover{background:#ee006e}.btn:hover{filter:brightness(1.3)}
+  .hand{position:absolute;bottom:7%;left:23%;width:54%;display:flex;justify-content:safe center;align-items:end;overflow:auto;padding:18px 10px 10px;scrollbar-width:thin;scrollbar-color:#ad2361 transparent}.card{--ink:#ff408b;position:relative;flex:none;width:clamp(93px,12vh,155px);aspect-ratio: .74;display:grid;align-content:center;justify-items:center;gap:4px;padding:6px;color:#fff3ce;background:repeating-conic-gradient(from 25deg,#250e2700 0 10deg,#0004 11deg 18deg),radial-gradient(ellipse,var(--ink),#1a0017 62%);border:4px double #dea150;outline:2px solid #77032b;box-shadow:inset 0 0 0 3px #250015,inset 0 0 0 4px #a97037;transform:rotate(-4deg);transition:.18s;margin:0 4px;text-align:center}.card:nth-child(even){transform:rotate(4deg)}.card .ic{font:38px Georgia}.card .k{font-size:13px;font-weight:bold}.card .desc{font-size:10px;line-height:1.35}.card.usable:hover,.card.usable:focus-visible{transform:translateY(-9px);cursor:pointer;outline-color:#fff}.card.locked{filter:saturate(.6)}
+  .winner{position:absolute;top:36%;width:100%;padding:18px;text-align:center;background:linear-gradient(90deg,transparent,#10020af2,transparent);font-size:15px}.winner .big{font-size:36px;color:#ffdc91}
+  /* 天使恶魔：黑白快速切换动画 */
+  .wheel {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+    background: rgba(6,2,9,.9);
+  }
+  .wheel .box { text-align: center; }
+  .wheel .face {
+    width: min(340px, calc(100vw - 40px)); height: 200px; display: grid; place-items: center;
+    border-radius: 12px; border: 3px solid #fff; margin: 0 auto;
+    font-family: var(--serif); font-weight: 700; letter-spacing: .12em;
+    animation: wheelFlash .09s steps(1) infinite;
+  }
+  .wheel .face.angel { background: #fff; color: #111; }
+  .wheel .face.demon { background: #0a0a0a; color: #fff; border-color: #ff4d6d; }
+  .wheel .big { font-size: 40px; line-height: 1.1; }
+  .wheel .sub { font-size: 14px; margin-top: 8px; letter-spacing: .2em; }
+  .wheel .stop {
+    margin-top: 22px; padding: 12px 34px; font-size: 16px; font-weight: 700;
+    color: #1a0512; background: linear-gradient(135deg, var(--pink), var(--gold));
+    border: 0; border-radius: 6px; box-shadow: 0 0 24px rgba(255,79,176,.6);
+  }
+  .wheel .stop:hover { filter: brightness(1.12); }
+  .wheel .locked-note { font-size: 12px; color: var(--gold); margin-top: 12px; min-height: 16px; }
+  @keyframes wheelFlash { 0% { filter: none; } 100% { filter: hue-rotate(0deg); } }
+
+  /* 奖励 / 结果 */
+  .winner {
+    text-align: center; padding: 20px; margin-top: 14px;
+    background: radial-gradient(circle at 50% 0%, rgba(255,207,107,.18), transparent 70%);
+    border: 1px solid var(--line-2); border-radius: 10px;
+  }
+  .winner .big { font-family: var(--serif); font-size: 30px; color: var(--gold); text-shadow: 0 0 18px rgba(255,207,107,.6); letter-spacing: .1em; }
+  .winner .why { font-size: 12.5px; color: #e7c4dc; margin-top: 8px; }
+  .winner .xpBoard{margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,207,107,.35);text-align:center}
+  .winner .xpTitle{font-size:11px;letter-spacing:.2em;color:var(--gold);margin-bottom:4px}
+  .winner .xpRow{font-size:13px;color:#ffe9c7;line-height:1.7}
+  .winner .xpRow.win{color:#ffd887;font-weight:700}
+
+  .logline { font-size: 11px; color: var(--mute); text-align: center; margin-top: 10px; line-height: 1.6; }
+
+  /* 侧栏：状态 */
+  .side-note { font-size: 11px; color: #e0bdd4; line-height: 1.7; padding: 10px; }
+  .side-note b { color: var(--pink); }
+  .coin { display: inline-flex; align-items: center; gap: 6px; }
+  .coin i { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9a12e); box-shadow: 0 0 8px rgba(255,207,107,.6); display: inline-block; }
+
+  /* ---------- 弹幕 ---------- */
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  /* ---------- 酒吧道具商店：沿用游戏原风格（撕纸标题 / 霓虹粉金 / 粗斜按钮 / 酒诡卡质感） ---------- */
+  .barShopBtn{font:bold 13px var(--serif);color:#170513;background:#fff2df;border:none;padding:6px 14px;cursor:pointer;text-shadow:none;transform:rotate(-2deg);clip-path:polygon(0 8%,4% 2%,46% 5%,50% 0,95% 4%,100% 7%,98% 45%,100% 92%,72% 96%,68% 100%,24% 95%,0 98%,3% 50%);box-shadow:0 4px 0 #3a0a22}
+  /* 观众观战视角：可切到某一座位玩家的视角看牌 */
+  .watchBox{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;padding:0}
+  .watchBox[hidden]{display:none!important}
+  .watchBtn{font:11px var(--serif);padding:3px 8px;border:1px solid #e7a69b77;background:#1a0a18cc;color:#ffe5ef;cursor:pointer;border-radius:2px;white-space:nowrap}
+  .watchBtn:hover{filter:brightness(1.35)}
+  .watchBtn.on{background:#ee006e;color:#fff;border-color:#ffd887;box-shadow:0 0 8px #ee006eaa}
+  .aud-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0}
+  .aud-row .aud{margin:0}
+  .aud-row .aud-vbtn{font:10px var(--serif);padding:1px 6px;border:1px solid #e7a69b66;background:#160812cc;color:#ffe5ef;cursor:pointer;border-radius:2px;white-space:nowrap}
+  .aud-row .aud-vbtn:hover{filter:brightness(1.4)}
+  .aud-row .aud-vbtn.on{background:#ee006e;border-color:#ffd887;color:#fff}
+  .watchHint{font-size:10px;color:#d9a8c4;line-height:1.5;margin-bottom:4px}
+  /* 观众手牌：只看不操作（半透明 + 不可点） */
+  .hand.spectate{opacity:.62;pointer-events:none}
+  /* 商店入口：只在出牌阶段出现，带弹入/滑出动画 */
+  .shopFloat{position:absolute;right:3%;bottom:calc(22% + 84px + 78px);z-index:12;transform-origin:100% 100%;opacity:0;pointer-events:none;visibility:hidden;
+    transform:translateY(22px) rotate(-2deg) scale(.72);transition:opacity .22s ease,transform .3s cubic-bezier(.2,1.6,.45,1),visibility 0s linear .3s}
+  .shopFloat.show{opacity:1;pointer-events:auto;visibility:visible;transform:translateY(0) rotate(-2deg) scale(1);transition:opacity .2s ease,transform .34s cubic-bezier(.2,1.7,.45,1),visibility 0s;animation:shopWob 2.4s ease-in-out .4s infinite}
+  @keyframes shopWob{0%,100%{margin-top:0}50%{margin-top:-4px}}
+  .shopFloat:hover{filter:brightness(1.08);transform:translateY(-3px) rotate(-3deg) scale(1.06)}
+  @media(max-aspect-ratio:6/5){.shopFloat{right:2%;bottom:auto;top:calc(7% + 60px + 60px);font-size:11px;padding:5px 10px}}
+  /* 桌上道具栏（买下的道具摆在桌上，本回合生效） */
+  .tableItems{position:absolute;left:50%;top:11%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:min(70vw,560px);padding:0;pointer-events:none}
+  .tableItems:empty{display:none}
+  .tableItems .ti{position:relative;display:flex;align-items:center;gap:6px;pointer-events:auto;background:linear-gradient(180deg,#1d0a1ce6,#0c040be6);border:2px solid #e7a69b88;border-radius:10px;padding:4px 10px 4px 4px;box-shadow:0 4px 0 #0a0208,0 0 16px #ff138455;transform:rotate(-2deg)}
+  .tableItems .ti:nth-child(even){transform:rotate(2deg)}
+  .tableItems .ti img{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 2px 3px #000)}
+  .tableItems .ti .ti-name{font-size:12px;font-weight:700;color:#fff3ce;white-space:nowrap}
+  .tableItems .ti .ti-by{font-size:10px;color:#e0bdd4;white-space:nowrap}
+  .tableItems .ti.permanent{border-color:#ffd887}
+  .tableItems .ti.permanent .ti-name{color:#ffd887}
+  .tableItems .ti .ti-roach{font-size:11px;color:#ffd887;font-weight:700}
+  .tableItems .ti.pop{animation:tiPop .42s cubic-bezier(.2,1.7,.45,1)}
+  @keyframes tiPop{0%{transform:scale(.3) rotate(-14deg);opacity:0}100%{transform:scale(1) rotate(-2deg);opacity:1}}
+  /* 商店商品卡里的图片 */
+  .shopItem .si-ic{font:26px Georgia;line-height:1;display:block;height:54px;width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #000000aa)}
+  .shopItem button.si-buy{width:100%}
+  .barShopBtn:hover{filter:brightness(1.08);transform:rotate(-3deg) scale(1.04)}
+  #shopModal{background:radial-gradient(circle at 50% 42%,rgba(58,6,40,.55),rgba(6,2,9,.94) 70%)}
+  #shopModal .shopSheet{position:relative;width:min(560px,calc(100vw - 24px));max-height:82vh;overflow:visible;padding:0;background:none;border:none;border-radius:0;box-shadow:none}
+  .shopPanel{position:relative;max-height:80vh;overflow:auto;padding:20px 22px 18px;background:radial-gradient(ellipse at 50% 0%,#34102c 0%,#1a0616 55%,#0d020b 100%);border:1px solid #e7a69b66;outline:1px solid #00000099;box-shadow:inset 0 0 0 1px #ffffff10,inset 0 0 60px #00000099,0 0 46px #ff138440;clip-path:polygon(0 2%,30% .3%,48% 1.5%,71% .2%,100% 1.5%,99.4% 30%,100% 46%,99.6% 70%,100% 98.5%,70% 99.5%,52% 98.4%,29% 99.7%,0 98.5%,.5% 70%,0 48%,.6% 26%)}
+  .shopPanel:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(118deg,transparent 0 14px,#000 14px 16px)}
+  .shopPanel>*{position:relative}
+  .shopTitle{position:relative;margin:-2px auto 6px;width:max-content;max-width:100%;text-align:center;padding:9px 30px;color:#170513;background:#fff2df;font-family:var(--serif);font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:.12em;transform:rotate(-1.6deg);text-shadow:none;box-shadow:4px 5px 0 #11020c;clip-path:polygon(0 14%,3% 9%,22% 12%,44% 5%,52% 10%,72% 4%,92% 9%,100% 2%,97% 34%,100% 58%,95% 90%,78% 94%,56% 88%,34% 94%,14% 88%,0 95%,3% 64%,1% 38%)}
+  .shopClose{position:absolute;right:10px;top:10px;z-index:3;width:36px;height:36px;padding:0;font-size:15px;line-height:36px;text-align:center;background:#ee006e!important;color:#fff!important}
+  .shopCoinBar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;font-size:14px;color:#ffd887}
+  .shopCoinBar b{display:flex;align-items:center;gap:6px;font:700 20px Amarante,Georgia,serif;color:#fff6d5}
+  .shopCoinBar b:before{content:'';width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#d9a12e);box-shadow:0 0 8px #ffcf6baa;display:inline-block}
+  .shopNote{font-size:12px;color:#d9a8c4;margin-left:12px}
+  .shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:6px;padding:6px 4px}
+  .shopItem{position:relative;display:flex;flex-direction:column;gap:4px;min-height:130px;padding:10px 12px;color:#fff3ce;background:repeating-conic-gradient(from 25deg,#250e2700 0 10deg,#0004 11deg 18deg),radial-gradient(ellipse,var(--ink,#ff408b),#1a0017 62%);border:4px double #dea150;outline:2px solid #77032b;box-shadow:inset 0 0 0 3px #250015,inset 0 0 0 4px #a97037;transform:rotate(-2deg);text-align:center}
+  .shopItem:nth-child(even){transform:rotate(2deg)}
+  .shopItem .si-ic{font:26px Georgia;line-height:1}
+  .shopItem .si-name{font-weight:700;font-size:14px}
+  .shopItem .si-desc{font-size:11px;line-height:1.4;color:#ffe9d9}
+  .shopItem .si-buy{margin-top:auto;font-size:13px;padding:6px 10px}
+  .shopEmpty{grid-column:1/-1;display:grid;place-items:center;gap:8px;padding:24px 10px;color:#e0bdd4;font-size:13px;text-align:center;border:1px dashed #e7a69b55;background:#12050e88}
+  .shopEmpty .si-ic{font:34px Georgia;opacity:.7}
+  .shopEmpty b{display:block;font-size:15px;color:#fff3c7;letter-spacing:.08em;margin-bottom:4px}
+  .shopEmpty .e1{color:#ffd887}
+  .shopEmpty .e2{font-size:11px;color:#b98cae}
+  @media(max-aspect-ratio:6/5){.barShopBtn{font-size:11px;padding:4px 9px}.shopPanel{padding:14px 12px 12px}.shopTitle{font-size:18px;padding:7px 18px}.shopList{grid-template-columns:1fr;gap:10px}.shopCoinBar{font-size:12px;flex-wrap:wrap}.shopCoinBar b{font-size:17px}}
+  .chatField{max-width:180px}.chatSend{color:#ffd887!important}
+  /* 对话气泡：靠左显示，避开顶部居中的角色立绘；白色漫画框 */
+  .chatBubble{position:fixed;top:26%;left:3%;transform:none;z-index:40;max-width:min(320px,30vw);padding:12px 18px;background:#fff;color:#2b0e22;border:3px solid #361226;box-shadow:5px 6px 0 #11020c;font:700 18px var(--serif);line-height:1.35;clip-path:polygon(0 7%,4% 5%,3% 0,44% 3%,50% 0,96% 4%,100% 0,97% 35%,100% 91%,73% 94%,69% 100%,25% 95%,0 100%,3% 53%)}
+  .chatBubble:after{content:'';position:absolute;bottom:-18px;right:22%;border:10px solid transparent;border-top-color:#fff;transform:rotate(-10deg)}
+  .chatSent{position:fixed;top:17%;left:50%;transform:translateX(-50%);z-index:41;color:#fff3dc;font-size:13px;background:#170510bb;padding:4px 11px;opacity:0;transition:opacity .25s}.chatSent.on{opacity:1}
+  .danmuItem {
+    position: absolute; white-space: nowrap; font-size: 15px; font-weight: 600;
+    color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 10px var(--pink-hot);
+    will-change: transform;
+  }
+  .danmuItem.danmuEmoji { display: flex; align-items: center; gap: 6px; background: none; border: 0; box-shadow: none; padding: 0; }
+  .danmuEmoji img { width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.8)); }
+  .danmuEmoji .emojiName { font-size: 12px; color: #fff; background: rgba(28,10,32,.9); border: 1px solid var(--line-2); padding: 1px 8px; border-radius: 3px; }
+  .danmuBar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 25;
+    display: flex; align-items: center; gap: 8px; width: min(560px, calc(100vw - 24px));
+    padding: 8px 10px; background: rgba(20,7,26,.94);
+    border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 0 24px rgba(255,79,176,.2);
+  }
+  .danmuBar .field {
+    flex: 1 1 auto; min-width: 0; padding: 8px 11px; font-size: 13px;
+    color: var(--text); background: rgba(255,255,255,.06);
+    border: 1px solid var(--line); border-radius: 4px;
+  }
+  .danmuBar .field::placeholder { color: #8f6d86; }
+  .danmuBar .field:focus { outline: none; border-color: var(--pink); }
+  /* 摇人小按钮：与千禧年酒吧的按钮同一套配色（玫红描边 / 金字），比发送键小一号 */
+  .danmuBar .shakeBtn { flex: none; font-size: 12px; padding: 6px 10px; color: #ffe9a8; background: linear-gradient(#3a0f2a, #1b0616); border: 1px solid #e7a69b88; box-shadow: 0 0 10px #ff138433; letter-spacing: 1px; }
+  .danmuBar .shakeBtn:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 14px #ff138466; }
+  .danmuBar .shakeBtn:disabled { opacity: .55; cursor: default; }
+  .emojiBtn {
+    flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center;
+    color: var(--pink); background: rgba(255,79,176,.08);
+    border: 1px solid var(--line-2); border-radius: 4px;
+  }
+  .emojiBtn svg { width: 19px; height: 19px; }
+
+  /* 表情弹窗 */
+  .modal {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: rgba(6,2,9,.78);
+  }
+  .modal .sheet {
+    width: min(440px, calc(100vw - 24px)); max-height: 76vh; overflow: auto;
+    padding: 16px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px;
+  }
+  .modal h3 { margin: 0 0 12px; font-family: var(--serif); color: var(--pink); }
+  .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .emoji-grid button {
+    padding: 8px 4px; background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    border-radius: 6px; color: var(--text); font-size: 11px;
+  }
+  .emoji-grid button img { width: 46px; height: 46px; object-fit: contain; display: block; margin: 0 auto 4px; }
+
+  .danmuBar{bottom:6px;width:min(420px,68vw);padding:2px 7px;border:0;border-bottom:1px solid #ddabb8a6;background:#09030bc9;box-shadow:none;border-radius:0}.danmuBar .field,.emojiBtn,.danmuBar .btn{border:none;background:none;padding:5px;color:#ffe5ef}.danmuBar .btn{font-size:13px}.wheel .face{height:140px;width:min(240px,72vw)}
+  @media(max-aspect-ratio:6/5){.chatBubble{top:auto;bottom:23%;left:3%;max-width:70vw;font-size:15px;padding:10px 14px}.chatBubble:after{bottom:auto;top:-16px;right:auto;left:22%;border-top-color:transparent;border-bottom-color:#fff;transform:none}}
+  @media(max-aspect-ratio:6/5){.scene{background-size:100% 100%,auto 86%;background-position:center top}.cups{bottom:42%}.seat-row{top:10%;right:1%;width:135px;padding:4px}.seat-row.bottom{top:calc(10% + 64px)}.seat .avatar{width:22px;height:22px}.seat{gap:3px;font-size:12px}.score{min-width:26px;font-size:15px}.score .cur{font-size:24px}.seat .btn{font-size:14px;padding:8px}.seat .btn.ghost{right:0;top:100%;z-index:6}.top:has(.me) .btn.ghost{top:auto;bottom:100%;right:100%}.table-label{top:2%;right:1%;font-size:13px;padding:4px 11px}.phase-tip{top:60%;left:3%;width:94%;font-size:14px}.hand{bottom:7%;width:100%;left:0}.table-actions{bottom:27%}.col-audience{width:23vw;top:14%}.aud{font-size:10px}.aud img{width:20px;height:20px}h4{font-size:11px}.card{width:min(97px,12.5vh);aspect-ratio:auto;min-height:106px}.card .ic{font-size:24px}.card .desc{font-size:9px}.cup .glass{height:9vh}.danmuBar{left:56%;width:76vw}}
+  @media(max-height:650px){.hand{bottom:43px}.card{width:92px;min-height:90px;aspect-ratio:auto;gap:1px}.card .ic{font-size:21px}.table-actions{bottom:26%}.seat-row{top:13%}.seat-row.bottom{top:calc(13% + 78px)}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  .cups{bottom:29%}.cup[style*="opacity"] .glass{visibility:hidden}.table-actions{bottom:16%}.phase-tip{pointer-events:none}.seat .nm{max-width:10em}.seat .avatar{flex:none}.danmuItem{opacity:.9}.hand:empty{display:none}
+  @media(max-aspect-ratio:6/5){.cups{bottom:39%}.phase-tip{top:63%}.table-actions{bottom:26%;align-items:center}.table-actions button{padding:8px}.seat-row{top:7%;width:32vw;min-width:110px}.seat-row.bottom{top:calc(7% + 60px)}.seat .nm{max-width:16vw}.seat .sub{font-size:10px}.seat .avatar{width:18px;height:18px}.seat .btn.ghost{right:100%;top:20%}.hand{bottom:46px}.hand .card{min-height:0;width:clamp(85px,11vh,106px);gap:2px}.seat.empty .btn{width:100%}}
+  @media(max-height:700px) and (max-aspect-ratio:6/5){.table-actions{bottom:24%}.table-actions button{font-size:14px;padding:5px}.hand .card{padding:3px}.hand .card .ic{font-size:15px}.phase-tip{top:62%;font-size:12px}}
+</style>
+</head>
+<body>
+
+<div class="scene" aria-hidden="true"><div id="opponent"></div></div>
+<header class="topbar">
+  <div class="left">
+    <a class="toolEntry" href="/" title="返回论坛">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+      <span>返回论坛</span>
+    </a>
+  </div>
+  <div class="brand">
+    <svg class="vi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C7 2 3 6 3 11c0 4 3 7 7 8-1 1-2 2-3 2 4 1 9 1 13 0-1 0-2-1-3-2 4-1 7-4 7-8 0-5-4-9-9-9zm0 3c3 0 5 2 5 5 0 2-1 3-2 4-1-1-2-1-3-1s-2 0-3 1c-1-1-2-2-2-4 0-3 2-5 5-5z"/></svg>
+    <b>酒吧</b>
+  </div>
+  <div class="right">
+    <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
+    <div class="barWallet" id="barWallet"><b>Lv.<i id="barLv">1</i></b><span class="barXp"><i id="barXpFill"></i></span><span>¥<i id="barCoins">100</i></span></div>
+  </div>
+</header>
+
+<div class="err" id="err" hidden></div>
+
+<section class="lobby" id="lobby" hidden>
+  <div class="box">
+    <h3>需要先登入论坛</h3>
+    <p>酒吧使用怪啖论坛现有账号和头像，不需要另外注册。<br><a href="/">回到怪啖论坛登入</a></p>
+  </div>
+</section>
+
+<div class="room" id="game" hidden>
+  <div class="stage">
+    <!-- 左侧：观众 -->
+    <aside class="col-audience">
+      <div class="panel">
+        <h4>观众席 <span id="specCount"></span></h4>
+        <div class="watchBox" id="watchBox" hidden></div>
+        <div class="body"><div class="aud-list" id="spectators"></div></div>
+      </div>
+    </aside>
+
+    <!-- 中间桌 -->
+    <div class="table-wrap">
+      <!-- 上方座位 -->
+      <div class="seat-row top">
+        <div class="score" id="score0">
+          <div class="who">上 桌</div>
+          <div class="nums"><span class="cur">0</span><span class="sep">/</span><span class="max">20</span></div>
+          <div class="bar"><i style="width:0%"></i></div>
+        </div>
+        <div class="seat" id="seat0"></div>
+      </div>
+
+      <button class="barShopBtn shopFloat" type="button" id="shopOpen" title="酒吧道具商店" aria-hidden="true">道具商店</button>
+      <div class="table" id="table">
+        <div class="table-label" id="tableLabel"></div>
+        <div class="tableItems" id="tableItems"></div>
+        <div class="cups" id="cups"></div>
+        <div class="table-actions" id="actions"></div>
+        <div class="phase-tip" id="phaseTip"></div>
+        <div class="hand" id="hand"></div>
+        <div class="winner" id="winner" hidden></div>
+        <div class="logline" id="logline"></div>
+      </div>
+
+      <!-- 下方座位 -->
+      <div class="seat-row bottom">
+        <div class="score" id="score1">
+          <div class="who">下 桌</div>
+          <div class="nums"><span class="cur">0</span><span class="sep">/</span><span class="max">20</span></div>
+          <div class="bar"><i style="width:0%"></i></div>
+        </div>
+        <div class="seat" id="seat1"></div>
+      </div>
+    </div>
+
+    <!-- 右侧保留为空：游戏画面占满中央舞台 -->
+  </div>
+</div>
+
+<div class="danmuBar" id="danmuBar" hidden>
+  <button class="emojiBtn" type="button" id="emojiOpen" title="发表情包" aria-label="发表情包">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+  </button>
+  <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕，给酒客助兴~">
+  <button class="btn shakeBtn" type="button" id="barShake" title="在群里喊人上酒吧喝酒（每人 5 分钟一次）">摇人</button>
+  <button class="btn" type="button" id="danmuSend">发送</button>
+  <input class="field chatField" type="text" id="chatText" maxlength="80" placeholder="对对面说点什么…" style="display:none">
+  <button class="btn chatSend" type="button" id="chatSend" style="display:none">对话</button>
+</div>
+
+<div id="danmuLayer" aria-hidden="true"></div><div id="chatSent" class="chatSent">消息已发送</div>
+
+<div class="modal" id="shopModal" hidden>
+  <div class="shopSheet">
+    <div class="shopPanel">
+      <button class="btn ghost shopClose" type="button" id="shopClose" aria-label="关闭">✕</button>
+      <div class="shopTitle">酒吧道具商店</div>
+      <div class="shopCoinBar"><span>我的金币 <b id="shopCoins">0</b></span><span class="shopNote" id="shopNote"></span></div>
+      <div class="shopList" id="shopList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="emojiModal" hidden>
+  <div class="sheet">
+    <h3>发表情包</h3>
+    <div class="emoji-grid" id="emojiGrid"></div>
+  </div>
+</div>
+
+<!-- 天使or恶魔：黑白快速切换，点暂停定格 -->
+<div class="wheel" id="wheelModal" hidden>
+  <div class="box">
+    <div class="face angel" id="wheelFace">
+      <div>
+        <div class="big" id="wheelBig">−3</div>
+        <div class="sub" id="wheelSub">天使 · 白开水</div>
+      </div>
+    </div>
+    <button class="stop" type="button" id="wheelStop">暂 停</button>
+    <div class="locked-note" id="wheelNote">命运正在轮转…… 点暂停定格这一杯</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var view = null;
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function showError(msg) { var n = $('err'); n.textContent = msg || ''; n.hidden = !msg; }
+  function avatar(m) {
+    var img = el('img');
+    img.className = 'avatar'; img.src = m.avatar || '/assets/banned.svg'; img.alt = ''; img.loading = 'lazy';
+    return img;
+  }
+  /* 操作请求：成功就立刻用返回的完整视图重绘（不等 SSE 推送）；同一时间只允许一个请求在飞，防连点重复提交 */
+  var actInFlight = false;
+  function ensureActReady() {
+    if (!actInFlight) { actInFlight = true; return true; }
+    return false;
+  }
+  function act(payload) {
+    if (!ensureActReady()) return Promise.resolve(null);
+    return fetch('/api/bar/act', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        actInFlight = false;
+        if (!out.ok) { showError(out.j.error || '操作失败'); return null; }
+        showError('');
+        if (out.j) render(out.j);
+        return out.j;
+      }).catch(function () { actInFlight = false; showError('网络错误，请重试。'); return null; });
+  }
+  function refresh() {
+    return fetch('/api/bar/state', { credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) {
+          $('game').hidden = true; $('danmuBar').hidden = true; $('lobby').hidden = false;
+          $('roleText').textContent = out.status === 401 ? '未登入' : '暂不可用';
+          return null;
+        }
+        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
+        render(out.j);
+        return out.j;
+      }).catch(function () { showError('无法连接论坛服务。'); });
+  }
+
+  var PHASE_LABEL = {
+    waiting: '等待上桌', selecting: '选 酒', cards: '打 牌', drinking: '喝 酒', reveal: '亮 牌', over: '终 局'
+  };
+  var CARD_INFO = {
+    peek:      { ic: '◉', label: '查验',        desc: '看一杯酒的度数' },
+    smash:     { ic: 'ϟ', label: '敲碎·跳过',   desc: '敲碎一杯，自己本轮不喝' },
+    lower:     { ic: '☽', label: '醒酒·削弱',   desc: '自己醉意-5，死亡线-3' },
+    angel:     { ic: '◐', label: '天使or恶魔',  desc: '停动画：白开水和恶魔酒' },
+    doublecup: { ic: 'Ⅱ', label: '同时喝两杯',  desc: '自己本轮要喝两杯' },
+    charm:     { ic: '♡', label: '魅惑',        desc: '五成对家多喝一杯，直接开喝' },
+    doubleval: { ic: '×2', label: '烈焰加倍',    desc: '选一杯，度数翻倍' },
+    grab:      { ic: '⚔', label: '抢酒',        desc: '下回合自己先喝（两人都抢则按顺序）' }
+  };
+
+  function cupSVG(cup, revealed) {
+    var v = cup.value;
+    var color = v == null ? '#ff2793' : v < 0 ? '#79caff' : v >= 9 ? '#e10038' : v >= 5 ? '#aa1dea' : '#ff81ba';
+    if(cup.smashed) return '<svg class="glass" viewBox="0 0 70 84"><path d="M4 33L24 72L29 48ZM38 72L55 45L63 70Z" fill="#ffbcdc"/></svg>';
+    return `<svg class="glass" viewBox="0 0 70 84"><path d="M6 9L16 75Q35 82 54 75L64 9Z" fill="#ffd2e6" stroke="#250019" stroke-width="3"/><path d="M11 20L19 67Q35 73 51 67L59 20Z" fill="${color}"/><ellipse cx="35" cy="21" rx="24" ry="5" fill="#fff" opacity=".55"/><ellipse cx="35" cy="9" rx="28" ry="6" fill="#fcd0e6" stroke="#fff" stroke-width="3"/><path d="M14 15L22 63M56 30L50 61M21 74H49" fill="none" stroke="white" stroke-width="3"/><path d="M17 46Q29 36 42 45L55 42L51 66Q32 72 20 66Z" fill="#fff" opacity=".65"/><path d="M38 27l2 7 6 2-6 2-2 7-2-7-6-2 6-2Z" fill="white"/></svg>`;
+  }
+
+  function btn(label, cls, onClick, disabled) {
+    var b = el('button', 'btn ' + (cls || ''), label);
+    b.type = 'button';
+    if (disabled) b.disabled = true;
+    if (onClick) b.onclick = onClick;
+    return b;
+  }
+
+  function renderSeat(idx, v) {
+    var s = v.seats[idx];
+    var box = $('seat' + idx);
+    box.textContent = '';
+    box.className = 'seat';
+    var isMe = s && s.me;
+    var isActive = false;
+    if (v.phase === 'selecting' && idx === v.selector) isActive = true;
+    if (v.phase === 'drinking' && v.can && idx === v.currentDrinker) isActive = true;
+    if (isMe) box.classList.add('me');
+    if (isActive) box.classList.add('active');
+
+    if (!s) {
+      box.classList.add('empty');
+      var canSit = (idx === 0 && v.can.sit0) || (idx === 1 && v.can.sit1);
+      if (canSit) {
+        box.appendChild(btn('坐上' + (idx === 0 ? '上' : '下') + '桌', 'primary', function () { act({ type: 'sit', seat: idx }); }));
+      } else {
+        box.appendChild(el('span', 'hint', (v.phase === 'waiting' ? '座位空着' : '对局进行中')));
+      }
+      return;
+    }
+    var portrait=avatar(s); portrait.onerror=function(){portrait.hidden=true;};box.appendChild(portrait);
+    var who = el('div', 'who');
+    who.appendChild(el('div', 'nm', s.name + (s.me ? '（我）' : '')));
+    var sub = el('div', 'sub');
+    var role = '';
+    if (v.phase === 'selecting') role = (idx === v.selector ? '本轮选酒' : (idx === v.drinker ? '本轮先喝' : '后喝'));
+    else if (v.phase === 'cards') role = (idx === v.selector ? '选酒方 · 出牌' : '出牌 / 喊喝');
+    else if (v.phase === 'drinking') role = (idx === v.currentDrinker ? '正在选杯' : (idx === v.drinker ? '先喝方' : '后喝'));
+    sub.textContent = role || (idx === 0 ? '上桌' : '下桌');
+    who.appendChild(sub);
+    box.appendChild(who);
+    if (isMe && (v.phase === 'waiting' || v.phase === 'over')) {
+      box.appendChild(btn('离席', 'ghost', function () { act({ type: 'stand' }); }));
+    } else {
+      var eye = el('span', 'eye'); eye.innerHTML = EYE; box.appendChild(eye);
+    }
+  }
+
+  function renderScore(idx, v) {
+    var s = v.seats[idx];
+    var box = $('score' + idx);
+    var cur = s ? s.drunk : 0;
+    var limit = s ? s.deathLimit : v.death;
+    cur = Math.max(0, Number(cur) || 0);
+    limit = Math.max(0, Number(limit) || 0);
+    box.querySelector('.cur').textContent = String(cur);
+    box.querySelector('.max').textContent = String(limit);
+    box.querySelector('.bar i').style.width = (limit <= 0 ? 100 : Math.min(100, cur / limit * 100)) + '%';
+    if (cur >= limit - 6) box.classList.add('danger');
+    else box.classList.remove('danger');
+  }
+
+  /* ---------- 打牌环节：出牌与选目标 ---------- */
+  var pendingCard = null;   /* 等待选目标杯的牌 key */
+  function clearPending() { pendingCard = null; }
+
+  function onPlayCard(c) {
+    if (c.needTarget) {
+      /* 天使恶魔：先选杯，再转轮盘定格；其余：选杯即生效 */
+      pendingCard = c.key;
+      if (view) render(view);   /* 重绘让目标杯变可点 */
+
+      return;
+    }
+    clearPending();
+    act({ type: 'card', key: c.key });
+  }
+
+  function onPickTargetForCard(idx) {
+    var key = pendingCard;
+    if (!key) return;
+    pendingCard = null;
+    if (key === 'angel') {
+      startWheel(idx);
+    } else {
+      act({ type: 'card', key: key, target: idx });
+    }
+  }
+
+  /* 天使or恶魔：黑白快速切换，点暂停定格为 -3 或 9 */
+  var wheelTimer = null, wheelState = false;
+  function paintWheel() {
+    var face = $('wheelFace'), big = $('wheelBig'), sub = $('wheelSub');
+    if (wheelState) {
+      face.className = 'face demon';
+      big.textContent = '9'; sub.textContent = '恶魔酒 · DEMON';
+    } else {
+      face.className = 'face angel';
+      big.textContent = '−3'; sub.textContent = '天使 · 白开水';
+    }
+  }
+  function startWheel(target) {
+    $('wheelModal').hidden = false;
+    $('wheelNote').textContent = '命运正在轮转…… 点暂停定格这一杯';
+    $('wheelStop').disabled = false;
+    wheelState = false; paintWheel();
+    clearInterval(wheelTimer);
+    wheelTimer = setInterval(function () { wheelState = !wheelState; paintWheel(); }, 185);
+    $('wheelStop').onclick = function () {
+      clearInterval(wheelTimer); wheelTimer = null;
+      var result = wheelState ? 9 : -3;
+      $('wheelFace').className = 'face ' + (wheelState ? 'demon' : 'angel');
+      $('wheelNote').textContent = wheelState ? '定格：恶魔酒 9 度！' : '定格：白开水 −3 度。';
+      $('wheelStop').disabled = true;
+      setTimeout(function () {
+        $('wheelModal').hidden = true;
+        act({ type: 'card', key: 'angel', target: target, result: result });
+      }, 700);
+    };
+  }
+
+  var artKey = '', artLayer = $('opponent');
+  function fitArt(){
+    const img = artLayer.querySelector('figure img');
+    if (!img || !img.naturalWidth) return;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    img.parentNode.style.width = Math.min(artLayer.clientWidth * .74, artLayer.clientHeight * Math.min(1.7 * ratio, Math.max(1.08, ratio))) + 'px';
+  }
+  new ResizeObserver(fitArt).observe(artLayer);
+  function renderOpponent(v){
+    /* 上桌玩家看对面；观众按观战座位看对面的立绘（观战上桌→看下桌立绘；观战下桌→看上桌立绘；
+       没有选视角时默认 0 号座，取另一侧的立绘；只有一人时取那一位） */
+    let p = null;
+    if (v.mySeat >= 0) p = v.seats[1 - v.mySeat];
+    else {
+      const ws = (v.watchSeat === 0 || v.watchSeat === 1) ? v.watchSeat : null;
+      if (ws !== null) p = v.seats[1 - ws] || v.seats[ws];
+      else p = v.seats[0] || v.seats[1];
+    }
+    const key = p ? JSON.stringify([p.id,p.portrait,p.portraitMasks,p.avatar]) : '';
+    if (artKey === key) return;
+    artKey = key; artLayer.replaceChildren();
+    if (!p) return;
+    function fallback(){
+      if (key !== artKey) return;
+      artLayer.replaceChildren();
+      if(!p.avatar) return;
+      const img = el('img','fallback'); img.onerror = () => img.remove(); img.src=p.avatar; artLayer.append(img);
+    }
+    if(!p.portrait) return fallback();
+    const frame=el('figure'), img=el('img'); frame.hidden=true;frame.append(img);
+    for(const r of p.portraitMasks || []){
+      if(!r || ![r.x,r.y,r.w,r.h].every(Number.isFinite)) return fallback();
+      const mask=el('i'); Object.assign(mask.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});frame.append(mask);
+    }
+    artLayer.append(frame);
+    img.onload=()=>{if(frame.isConnected){fitArt();frame.hidden=false;}};
+    img.onerror=fallback;img.src=p.portrait;
+  }
+  /* 观众观战视角：未上桌的玩家可选看「上桌」「下桌」哪一方的视角
+     （看该座位的杯值/查验结果；手牌永远看不到；自己的视角不影响对局规则） */
+  function renderWatch(v) {
+    var box = $('watchBox'); if (!box) return;
+    var show = v.mySeat < 0 && v.seats && (v.seats[0] || v.seats[1]);
+    box.hidden = !show;
+    if (!show) return;
+    box.textContent = '';
+    box.appendChild(el('div', 'watchHint', '观战视角：'));
+    [0, 1].forEach(function (idx) {
+      var s = v.seats[idx]; if (!s) return;
+      var on = v.watchSeat === idx;
+      var b = el('button', 'watchBtn' + (on ? ' on' : ''), (idx === 0 ? '上桌 · ' : '下桌 · ') + s.name);
+      b.type = 'button';
+      b.onclick = function () { act({ type: 'setView', seat: idx }); };
+      box.appendChild(b);
+    });
+  }
+
+  /* 商店入口：只在出牌阶段对桌上玩家出现/消失（带弹入、滑出动画） */
+  var shopShown = false;
+  function renderShopEntry(v) {
+    var show = !!(v.shopOpen && v.mySeat >= 0);
+    var b = $('shopOpen');
+    if (show === shopShown) return;
+    shopShown = show;
+    if (show) b.classList.add('show'); else b.classList.remove('show');
+    if (!show && !$('shopModal').hidden) $('shopModal').hidden = true;   /* 离开出牌阶段就收起商店 */
+  }
+  /* 桌上道具栏：谁买的、名字、蟑螂数量；自己买的可点击（使用） */
+  var lastItemSig = '';
+  function renderTableItems(v) {
+    var box = $('tableItems');
+    var items = v.tableItems || [];
+    var sig = JSON.stringify([items, (v.effects || {}).roach || 0]);
+    if (sig === lastItemSig) return;
+    lastItemSig = sig;
+    box.textContent = '';
+    items.forEach(function (it) {
+      var row = el('div', 'ti' + (it.permanent ? ' permanent' : ''));
+      if (it.img) { var im = document.createElement('img'); im.src = it.img; im.alt = it.name || ''; im.onerror = function(){ im.style.display='none'; }; row.appendChild(im); }
+      var info = el('div', ''); info.style.cssText = 'display:flex;flex-direction:column;line-height:1.2';
+      var nm = el('div', 'ti-name', it.name || it.id);
+      info.appendChild(nm);
+      info.appendChild(el('div', 'ti-by', (it.byName || '') + (it.mine ? '（我）' : '')));
+      row.appendChild(info);
+      if (it.id === 'roach') row.appendChild(el('div', 'ti-roach', '× ' + ((v.effects || {}).roach || 1)));
+      if (it.mine && v.phase === 'cards' && it.id !== 'roach') row.title = '点击使用';
+      row.title = it.desc || '';
+      box.appendChild(row);
+    });
+    box.classList.remove('pop');
+  }
+
+  var lastSeq = -1;
+  function render(v) {
+    if (v && typeof v.seq === 'number') lastSeq = Math.max(lastSeq, v.seq);
+    renderOpponent(v);
+    view = v;
+    var spectatorView = v.mySeat < 0 && v.watchSeat != null;
+    if(!v.can.go){clearInterval(wheelTimer);$('wheelModal').hidden=true;}
+    document.querySelectorAll('.seat-row').forEach(function(row,i){row.style.order=i;});
+    if (v.phase !== 'cards') clearPending();
+    var ba=v.bar||(v.shop?{level:1,xp:0,nextXp:80,coins:v.shop.coins}:null)||{level:1,xp:0,nextXp:80,coins:100}; $('barLv').textContent=ba.level; $('barCoins').textContent=ba.coins; $('barXpFill').style.width=(ba.level>=10?100:Math.min(100,ba.xp/ba.nextXp*100))+'%';
+    var seatedNow = v.phase !== 'waiting' && v.phase !== 'over' && v.mySeat >= 0 && !!(v.seats && v.seats[v.mySeat]);
+    ['chatText','chatSend'].forEach(function(id){var n=$(id);if(n)n.style.display=seatedNow?'':'none';});
+    $('roleText').textContent = v.mySeat >= 0
+      ? ((v.mySeat === 0 ? '上桌' : '下桌') + (v.phase === 'waiting' ? ' · 待开' : ''))
+      : (v.watchSeat != null && v.seats && v.seats[v.watchSeat] ? ('观战 · ' + (v.watchSeat === 0 ? '上桌' : '下桌')) : '旁听');
+    renderSeat(0, v); renderSeat(1, v);
+    renderScore(0, v); renderScore(1, v);
+    renderShopEntry(v);
+    renderTableItems(v);
+
+    // 观众
+    var sp = $('spectators'); sp.textContent = '';
+    $('specCount').textContent = '(' + v.spectators.length + ')';
+    renderWatch(v);
+    if (!v.spectators.length && !(v.seats && (v.seats[0] || v.seats[1]))) sp.appendChild(el('div', 'hint', '还没人旁听。'));
+    v.spectators.forEach(function (m) {
+      var row = el('div', 'aud');
+      var im = el('img'); im.src = m.avatar || '/assets/banned.svg'; im.alt = '';
+      row.appendChild(im); row.appendChild(el('span', 'nm', m.name));
+      sp.appendChild(row);
+    });
+
+    // 杯子：等待阶段显示三只装饰空杯
+    var cupsBox = $('cups'); cupsBox.textContent = '';
+    var canPickNow = v.can.pick;
+    var cupList = v.cups && v.cups.length ? v.cups
+      : [{ index: 0, value: null, type: '?', takenBy: -1 },
+         { index: 1, value: null, type: '?', takenBy: -1 },
+         { index: 2, value: null, type: '?', takenBy: -1 }];
+    cupList.forEach(function (c) {
+      var cup = el('div', 'cup');
+      var revealed = c.value != null;
+      cup.innerHTML = cupSVG(c, revealed);
+      var val = el('div', 'val' + (revealed ? '' : ' q'), revealed ? String(c.value) : '?');
+      cup.appendChild(val);
+      cup.appendChild(el('div', 'typ', c.type || '?'));
+      if (c.smashed) cup.style.opacity = '.5';
+      if (c.takenBy !== -1) {
+        var byWho = c.takenBy === v.mySeat ? '我'
+          : (spectatorView && c.takenBy === v.watchSeat ? '他' : (v.seats[c.takenBy] ? v.seats[c.takenBy].name.slice(0,4) : ''));
+        var by = el('div', 'by' + (v.seats[c.takenBy] && (v.seats[c.takenBy].me || (spectatorView && c.takenBy === v.watchSeat)) ? ' me' : ''), byWho);
+        cup.appendChild(by);
+        cup.classList.add('chosen');
+      }
+      if (canPickNow && c.takenBy === -1 && !c.smashed) {
+        cup.classList.add('pickable');
+        (function (i) { cup.onclick = function () { act({ type: 'pick', drink: i }); }; })(c.index);
+      } else if (pendingCard && v.phase === 'cards' && c.takenBy === -1 && !c.smashed) {
+        /* 打牌环节：为需要目标的牌选一杯 */
+        cup.classList.add('pickable');
+        cup.style.borderColor = 'var(--gold)';
+        (function (i) { cup.onclick = function () { onPickTargetForCard(i); }; })(c.index);
+      }
+      if(c.smashed) val.textContent='碎';
+      if(cup.onclick){cup.tabIndex=0;cup.setAttribute('role','button');cup.setAttribute('aria-label','第'+(c.index+1)+'杯');cup.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();cup.click();}};}
+      cupsBox.appendChild(cup);
+    });
+
+    // 动作区
+    var actions = $('actions'); actions.textContent = '';
+    var tip = $('phaseTip'); tip.innerHTML = '';
+    $('tableLabel').textContent = (v.round ? 'TURN ' + v.round + '  /  ' : '') + PHASE_LABEL[v.phase];
+    var hudTurn = $('hudTurn'); if (hudTurn) hudTurn.textContent = String(v.round || 1);
+
+    if (v.phase === 'waiting') {
+      if (v.can.start) {
+        actions.appendChild(btn('开 始 游 戏', 'primary', function () { act({ type: 'start' }); }));
+        tip.innerHTML = '两位都到了，开局吧。';
+      } else if (v.mySeat < 0) {
+        tip.innerHTML = '今晚，谁来对饮？';
+      } else {
+        tip.innerHTML = '等待另一位玩家上桌……';
+      }
+    } else if (v.phase === 'selecting') {
+      if (v.can.confirm) {
+        actions.appendChild(btn('换一组酒', 'ghost', function () { act({ type: 'reroll' }); }));
+        actions.appendChild(btn('就这组', 'gold', function () { act({ type: 'confirm' }); }));
+        tip.innerHTML = '这三杯，合你心意吗？';
+      } else {
+        tip.innerHTML = '<b>' + (v.seats[v.selector] ? v.seats[v.selector].name : '对手') + '</b> 正在选酒，稍候……';
+      }
+    } else if (v.phase === 'cards') {
+      var ct = el('div', 'cards-tip');
+      if (v.mySeat < 0) { tip.innerHTML = '观战中：正在看 <b>' + (v.watchName || '玩家') + '</b> 的手牌（只看不操作）'; }
+      var rg = v.readyGo || {};
+      var myReady = v.mySeat >= 0 && rg.mine, othReady = v.mySeat >= 0 && rg.other;
+      if (v.can.go) {
+        actions.appendChild(btn('喝 酒', 'primary', function () { act({ type: 'go' }); }));
+        if (othReady) ct.innerHTML = '对方已经喊「喝」了，就差你——点了就开喝！';
+        else ct.innerHTML = v.hand.length ? '酒杯已打乱。出牌，还是喊喝？（双方都喊喝才开喝）' : '酒杯已打乱，双方都喊喝就开喝！';
+      } else if (myReady && !othReady) {
+        ct.innerHTML = '你已经喊「喝」，等对方也喊喝才开喝……';
+      } else if (!othReady && !myReady) {
+        ct.innerHTML = '两位酒客正在出牌。';
+      } else {
+        ct.innerHTML = '两位酒客正在出牌。';
+      }
+      if (myReady && !othReady && v.seats[v.mySeat]) tip.innerHTML = '等待 <b>' + (v.seats[1 - v.mySeat] ? v.seats[1 - v.mySeat].name : '对手') + '</b> 也喊「喝」……';
+      tip.appendChild(ct);
+    } else if (v.phase === 'drinking') {
+      if (v.can.pick) {
+        var need = v.need && v.need[v.mySeat] ? v.need[v.mySeat] : 1;
+        var got = 0;
+        (v.cups || []).forEach(function (c) { if (c.takenBy === v.mySeat) got++; });
+        var nd = (v.needDetail && v.needDetail[v.mySeat]) || null;
+        var why = '';
+        if (nd) {
+          var parts = ['基础 ' + nd.base];
+          if (nd.doublecup) parts.push('同时喝两杯 +' + nd.doublecup);
+          if (nd.charm) parts.push('被魅惑 +' + nd.charm);
+          if (nd.smash) parts.push('敲碎 ' + nd.smash);
+          why = '（' + parts.join(' · ') + '）';
+        }
+        tip.innerHTML = '轮到<b>你</b>选杯' + (need > 1 ? '（本轮要喝 <b>' + need + '</b> 杯，已喝 ' + got + '）' : '') + why + '：点一杯喝掉。';
+      } else {
+        var who = v.currentDrinker >= 0 && v.seats[v.currentDrinker] ? v.seats[v.currentDrinker].name : '对手';
+        tip.innerHTML = '等待 <b>' + who + '</b> 选杯……';
+      }
+    } else if (v.phase === 'reveal') {
+      var r = v.reveal || {};
+      tip.innerHTML = '亮牌：上桌 <b>' + (r.totals ? r.totals[0] : '—') + '</b> · 下桌 <b>' + (r.totals ? r.totals[1] : '—') + '</b> 醉意。';
+      if (v.can.next) actions.appendChild(btn('继 续', 'primary', function () { act({ type: 'next' }); }));
+    } else if (v.phase === 'over') {
+      var w = v.winner || {};
+      var win = $('winner'); win.hidden = false; win.textContent = '';
+      var big = el('div', 'big', w.seat != null ? ((w.seat === 0 ? '上桌' : '下桌') + ' 胜！') : '终局');
+      win.appendChild(big);
+      win.appendChild(el('div', 'why', w.reason || ''));
+      if (w.overdrink) win.appendChild(el('div', 'why', '（超醉！把对手灌到爆表）'));
+      if (w.xpAwards && w.xpAwards.length) {
+        var xb = el('div', 'xpBoard');
+        xb.appendChild(el('div', 'xpTitle', '经验结算'));
+        w.xpAwards.forEach(function (x) {
+          xb.appendChild(el('div', 'xpRow' + (x.win ? ' win' : ''),
+            (x.win ? '胜 ' : '负 ') + x.name + '　+' + x.xp + ' 经验' + (x.levelUp > 0 ? '　→ Lv.' + x.level : '')));
+        });
+        win.appendChild(xb);
+      }
+      if (v.can.restart) actions.appendChild(btn('再 来 一 局', 'primary', function () { act({ type: 'restart' }); }));
+    }
+    if (v.phase !== 'over') $('winner').hidden = true;
+
+    // 酒诡卡（只在打牌环节能用；自己先喊了喝也还能出牌）。
+    // 观众视角：显示被观战座位玩家的手牌（纯展示、不可操作）
+    var hand = $('hand'); hand.textContent = '';
+    var canPlay = v.phase === 'cards' && v.mySeat >= 0 && v.can.playCard;
+    if (spectatorView && v.hand && v.hand.length) {
+      hand.classList.add('spectate');
+    } else {
+      hand.classList.remove('spectate');
+    }
+    if (v.hand && v.hand.length) {
+      v.hand.forEach(function (c) {
+        var info = CARD_INFO[c.key] || { ic: '✦', label: c.label, desc: '' };
+        var usable = canPlay;
+        var card = el('button', 'card' + (usable ? ' usable' : ' locked'));
+        card.disabled=!usable;card.style.setProperty('--ink', {peek:'#643ba4',smash:'#b12233',lower:'#087777',angel:'#9762ae',doublecup:'#ba571a',charm:'#e71266',doubleval:'#c02511',grab:'#3f8f6b'}[c.key]); card.appendChild(el('div','ic',info.ic));
+        card.appendChild(el('div', 'k', info.label));
+        card.appendChild(el('div', 'desc', info.desc));
+        card.appendChild(el('div', 'need', usable ? (c.needTarget ? '点卡后选一杯' : '点击使用') : (spectatorView ? '观战中 · 不可操作' : '打牌环节可用')));
+        if (usable) {
+          card.onclick = function () { onPlayCard(c); };
+        }
+        hand.appendChild(card);
+      });
+    }
+
+    // 日志
+    if(v.phase==='cards' && pendingCard){tip.textContent='选择目标杯 · '+CARD_INFO[pendingCard].label;actions.appendChild(btn('取消','ghost',function(){clearPending();render(view);}));}
+    if(v.phase==='reveal') tip.append(' · 各抽 '+v.reveal.drawn+' 张');
+    var myName = (v.seats && v.mySeat >= 0 && v.seats[v.mySeat]) ? v.seats[v.mySeat].name : '';
+    var allLogs = (v.logsAll || v.logs || []).filter(function (x) {
+      if (myName) return x.indexOf(' 选酒点数之和 ') === -1 && x.indexOf(' 结算经验 +') === -1;
+      return x.indexOf(' 选酒点数之和 ') === -1 && x.indexOf(' 结算经验 +') === -1;
+    });
+    $('logline').textContent = allLogs.slice(-3).join('　·　');
+  }
+
+  /* ---------- 弹幕 ---------- */
+  var flySeq = 0;
+  function fly(node) {
+    var h = window.innerHeight;
+    var top = 60 + (flySeq % 6) * 46;
+    node.style.top = top + 'px';
+    node.style.left = window.innerWidth + 'px';
+    $('danmuLayer').appendChild(node);
+    var dur = 8500 + Math.random() * 2500;
+    node.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-window.innerWidth - node.offsetWidth - 40) + 'px)' }], { duration: dur, easing: 'linear', fill: 'forwards' })
+      .onfinish = function () { node.remove(); };
+    flySeq++;
+  }
+  function spawnDanmu(text) { fly(el('div', 'danmuItem', text)); }
+  function spawnEmoji(em) {
+    var n = el('div', 'danmuItem danmuEmoji');
+    var img = el('img'); img.src = em.url; img.alt = '';
+    n.appendChild(img); n.appendChild(el('span', 'emojiName', em.name));
+    fly(n);
+  }
+  function sendDanmu() {
+    var input = $('danmuText');
+    var t = input.value.trim();
+    if (!t) return;
+    fetch('/api/bar/danmu', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t })
+    }).then(function (r) { if (r.ok) input.value = ''; });
+  }
+  $('danmuSend').onclick = sendDanmu;
+
+  /* ---------- 摇人：在群里喊「[昵称]邀请您上酒吧喝酒」（每人 5 分钟一次） ---------- */
+  var shakeLeft = 0, shakeTimer = null;
+  function showBarToast(msg) {
+    var t = $('barToast');
+    if (!t) {
+      t = el('div', 'barToast'); t.id = 'barToast';
+      t.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:rgba(20,7,26,.96);color:#ffe9a8;padding:9px 16px;border-radius:8px;font-size:13px;z-index:9999;border:1px solid #e7a69b88;box-shadow:0 0 18px #ff138455;opacity:0;transition:opacity .2s;pointer-events:none;text-shadow:none';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg; t.style.opacity = '1';
+    clearTimeout(t._tm); t._tm = setTimeout(function () { t.style.opacity = '0'; }, 2200);
+  }
+  function renderShakeBtn() {
+    var b = $('barShake'); if (!b) return;
+    if (shakeLeft > 0) { b.disabled = true; b.textContent = '摇人 ' + Math.floor(shakeLeft / 60) + ':' + String(shakeLeft % 60).padStart(2, '0'); }
+    else { b.disabled = false; b.textContent = '摇人'; }
+  }
+  function shakeCooldown(sec) {
+    if (shakeTimer) { clearInterval(shakeTimer); shakeTimer = null; }
+    shakeLeft = Math.max(0, Math.floor(sec)); renderShakeBtn();
+    if (shakeLeft <= 0) return;
+    shakeTimer = setInterval(function () {
+      shakeLeft -= 1;
+      if (shakeLeft <= 0) { clearInterval(shakeTimer); shakeTimer = null; shakeLeft = 0; }
+      renderShakeBtn();
+    }, 1000);
+  }
+  function doBarShake() {
+    var b = $('barShake'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = '召唤中…';
+    fetch('/api/bar/shake', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) {
+          var m = /(\d+)\s*秒/.exec(out.j.error || '');
+          if (m) shakeCooldown(Number(m[1])); else renderShakeBtn();
+          showBarToast(out.j.error || '摇人失败');
+          return;
+        }
+        shakeCooldown((out.j && out.j.retryAfter) || 300);
+        showBarToast('已在群里摇人啦～ [你]邀请大家上酒吧喝酒');
+      })
+      .catch(function () { renderShakeBtn(); showBarToast('摇人失败，请稍后再试'); });
+  }
+  if ($('barShake')) {
+    $('barShake').onclick = doBarShake;
+    fetch('/api/bar/shake', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.retryAfter > 0) shakeCooldown(d.retryAfter); })
+      .catch(function () {});
+  }
+  $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
+  var chatTimer;
+  function sendChat(){
+    var input=$('chatText'), t=input.value.trim(); if(!t)return;
+    fetch('/api/bar/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})})
+      .then(function(r){ if(r.ok){ input.value=''; var n=$('chatSent'); n.classList.add('on'); clearTimeout(chatTimer); chatTimer=setTimeout(function(){ n.classList.remove('on'); },1300); } });
+  }
+  $('chatSend').onclick=sendChat;
+  $('chatText').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); sendChat(); } });
+  function showChat(d){ var n=el('div','chatBubble',d.text); document.body.appendChild(n); setTimeout(function(){ n.remove(); },5200); }
+
+  /* 表情包弹窗 */
+  var emojis = [];
+  fetch('/api/emojis', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (d) { emojis = Array.isArray(d) ? d : (d.emojis || []); }).catch(function () {});
+  $('emojiOpen').onclick = function () {
+    var grid = $('emojiGrid'); grid.textContent = '';
+    emojis.forEach(function (em) {
+      var b = el('button'); b.type = 'button';
+      var im = el('img'); im.src = em.file || em.url || ''; im.alt = '';
+      b.appendChild(im); b.appendChild(el('span', '', em.name || '表情'));
+      b.onclick = function () {
+        fetch('/api/bar/danmu', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emojiId: em.id })
+        });
+        $('emojiModal').hidden = true;
+      };
+      grid.appendChild(b);
+    });
+    $('emojiModal').hidden = false;
+  };
+  $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
+
+  /* ---------- 酒吧道具商店：只在出牌阶段可买，买下立刻摆上桌并当轮生效 ---------- */
+  var shopData = null;
+  function renderShop(d) {
+    d = d || shopData || {};
+    shopData = d;
+    var coins = d.coins != null ? d.coins : (view && view.shop ? view.shop.coins : 0);
+    $('shopCoins').textContent = coins;
+    var list = $('shopList'); list.textContent = '';
+    var items = d.items || [];
+    if (!items.length) {
+      var emp = el('div', 'shopEmpty');
+      emp.appendChild(el('div', 'si-ic', '✦'));
+      var txt = el('div', ''); txt.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+      txt.innerHTML = '<b>今夜货架空空</b><span class="e1">特色玩法道具正在筹备中</span><span class="e2">先打几局攒些金币吧~</span>';
+      emp.appendChild(txt);
+      list.appendChild(emp);
+      return;
+    }
+    var INKS = { candy: '#2f7fd4', chicken: '#c9803a', ice: '#3f86c9', roach: '#7a5238', sausage: '#b85a5a', ss: '#4f6a8f', milk: '#8fb9d8', snake: '#2e8f86' };
+    items.forEach(function (it) {
+      var card = el('div', 'shopItem');
+      card.style.setProperty('--ink', it.ink || INKS[it.id] || '#ff408b');
+      if (it.img) {
+        var im = document.createElement('img'); im.className = 'si-ic'; im.src = it.img; im.alt = it.name || '道具';
+        im.onerror = function () { im.style.display = 'none'; };
+        card.appendChild(im);
+      } else {
+        card.appendChild(el('div', 'si-ic', '✦'));
+      }
+      card.appendChild(el('div', 'si-name', it.name || '道具'));
+      card.appendChild(el('div', 'si-desc', it.desc || ''));
+      var afford = coins >= it.price;
+      var b = btn('购 买 ¥' + it.price, 'gold si-buy', function () {
+        act({ type: 'buyItem', item: it.id }).then(function (v) {
+          if (!v) return;
+          $('shopNote').textContent = '已摆上桌：' + (it.name || '');
+          renderShop(v.shop || {});
+        });
+      });
+      if (!afford) { b.disabled = true; b.style.opacity = '.45'; b.style.filter = 'grayscale(.6)'; }
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+  }
+  $('shopOpen').onclick = function () {
+    if (!view || view.phase !== 'cards') return;
+    $('shopNote').textContent = '';
+    renderShop((view && view.shop) || {});   /* 先用服务端下发的商店数据（含本人金币） */
+    $('shopModal').hidden = false;
+    fetch('/api/bar/shop', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d) renderShop(d); })
+      .catch(function () {});
+  };
+  $('shopClose').onclick = function () { $('shopModal').hidden = true; };
+  $('shopModal').addEventListener('click', function (e) { if (e.target === $('shopModal')) $('shopModal').hidden = true; });
+
+  /* ---------- SSE ---------- */
+  var es = new EventSource('/api/events?bar=1');
+  function renderIfNewer(v) {
+    if (!v || typeof v.seq !== 'number') { if (v) render(v); return; }
+    if (v.seq <= lastSeq) return;         /* 迟到/重复的旧事件，丢弃（自己 act 已渲染过同一 seq） */
+    lastSeq = v.seq;
+    render(v);
+  }
+  es.addEventListener('bar', function (e) { try { renderIfNewer(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener('bar_danmu', function (e) {
+    try {
+      var d = JSON.parse(e.data);
+      if (d.kind === 'emoji') spawnEmoji(d.emoji); else spawnDanmu(d.text);
+    } catch (_) {}
+  });
+  es.addEventListener('bar_chat', function (e) {
+    try { var d = JSON.parse(e.data); if (d.from !== (view && view.seats[view.mySeat] && view.seats[view.mySeat].id)) showChat(d); } catch (_) {}
+  });
+  /* 自愈同步：SSE 正常时纯推送；断线/手机后台会漏事件，故 error 时降级轮询兜底、
+     open（含重连成功）与切回前台时各补拉一次，避免必须手动刷新才看到对方操作。 */
+  var syncPoll = null;
+  function startSyncPoll() { if (!syncPoll) syncPoll = setInterval(function () { if (!document.hidden) refresh(); }, 1500); }
+  function stopSyncPoll() { if (syncPoll) { clearInterval(syncPoll); syncPoll = null; } }
+  es.addEventListener('open', function () { stopSyncPoll(); refresh(); });
+  es.addEventListener('error', startSyncPoll);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('pagehide', function () { stopSyncPoll(); try { es.close(); } catch (_) {} });
+  refresh();
+})();
+</script>
+<script src="/assets/store-player.js?v=3"></script>
+</body>
+</html>
