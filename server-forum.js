@@ -24,6 +24,7 @@ module.exports = function installForum(ctx) {
   } = ctx;
 
   /* ---------- 数据初始化与迁移 ---------- */
+  let likeLogDirty = false;
   function ensureShape() {
     if (!Array.isArray(DB.channels)) DB.channels = [];
     /* 「调查委托」频道已由委托模块接管：入口直接进 quests.html，原帖仍可从委托详情查看原文 */
@@ -40,6 +41,19 @@ module.exports = function installForum(ctx) {
     if (!('notificationSeq' in DB)) DB.notificationSeq = 0;
     // 评论字段规范化：楼层号 / 点赞 / 置顶 / 回复目标。老数据平滑升级。
     for (const t of DB.threads) {
+      /* 帖子点赞时间日志：人气排行按最近三天计算，但对外仍显示总赞数 */
+      if (!Array.isArray(t.likes)) t.likes = [];
+      if (!t.likeLog || typeof t.likeLog !== 'object' || Array.isArray(t.likeLog)) {
+        t.likeLog = {};
+        likeLogDirty = true;
+      }
+      /* 老数据的赞没有时间戳，按发帖时间近似回填，避免排行榜一次性清空 */
+      for (const uid of t.likes) {
+        if (!t.likeLog[uid]) {
+          t.likeLog[uid] = t.createdAt || Date.now();
+          likeLogDirty = true;
+        }
+      }
       if (!Array.isArray(t.replies)) t.replies = [];
       t.replies.forEach((r, i) => {
         if (!Number.isInteger(r.floor) || r.floor < 1) r.floor = i + 1;
@@ -52,7 +66,8 @@ module.exports = function installForum(ctx) {
   }
   function migrate() {
     ensureShape();
-    let changed = false;
+    let changed = likeLogDirty;
+    likeLogDirty = false;
     if (!DB.channels.length) {
       INITIAL_CHANNELS.forEach(c => DB.channels.push({
         id: uid(), name: c.name, desc: c.desc, order: c.order,
@@ -142,6 +157,7 @@ module.exports = function installForum(ctx) {
       id: t.id, channelId: t.channelId,
       title: tomb ? DELETED_LABEL : (cleared ? '【已清除】' : t.title),
       body: tomb ? DELETED_LABEL : (cleared ? '【已清除】' : t.body),
+      markdown: !tomb && !cleared && t.markdown === true,
       mentions: tomb || cleared ? [] : (t.mentions || []),
       images: tomb || cleared ? [] : (t.images || []),
       author: ident.author, authorId: t.authorId, authorMuted: !!ident.muted,
@@ -175,6 +191,7 @@ module.exports = function installForum(ctx) {
       authorBanned: cleared,
       floor: r.floor,
       body: cleared ? '【已清除】' : (gone ? ('【' + ((r.deletedBy && r.deletedBy.name) || '某人') + '已删除评论】') : r.body),
+      markdown: !gone && !cleared && r.markdown === true,
       mentions: gone || cleared ? [] : (r.mentions || []),
       createdAt: r.createdAt,
       likes: gone ? 0 : (r.likes || []).length, likedByMe: false,
@@ -258,9 +275,13 @@ module.exports = function installForum(ctx) {
   /* ---------- 公共读取 ---------- */
   route('GET', /^\/api\/home$/, async (req, res) => {
     const list = aliveThreads();
+    /* HOT 只从最近三天内发布的帖子里选，避免老帖长期霸占首页 HOT。 */
+    const HOT_WINDOW = 3 * 24 * 60 * 60 * 1000;
+    const hotCut = Date.now() - HOT_WINDOW;
     const channels = DB.channels.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(c => {
       const items = list.filter(t => t.channelId === c.id);
-      const hot = items.slice().sort((a, b) => heat(b) - heat(a) || b.createdAt - a.createdAt)[0] || null;
+      const hot = items.filter(t => (t.createdAt || 0) >= hotCut)
+        .sort((a, b) => heat(b) - heat(a) || b.createdAt - a.createdAt)[0] || null;
       const latest = items.slice().sort((a, b) => b.createdAt - a.createdAt)[0] || null;
       return {
         ...publicChannel(c), count: items.length,
@@ -273,7 +294,21 @@ module.exports = function installForum(ctx) {
       .sort((a, b) => b.hotThread.heat - a.hotThread.heat || b.count - a.count || (a.order || 0) - (b.order || 0))
       .slice(0, 1).map(c => c.id));
     for (const c of channels) if (!hotIds.has(c.id)) c.hotThread = null;
+    /* 人气排行：只按「最近三天」收到的点赞排序，界面上仍显示总赞数（前端无改动）。
+     * likeLog 记录每次点赞时间；老数据无时间戳，ensureShape 里按发帖时间回填。 */
+    const RANK_WINDOW = 3 * 24 * 60 * 60 * 1000;
+    const rankCut = Date.now() - RANK_WINDOW;
+    const recentLikes = t => {
+      const log = t.likeLog || {};
+      let n = 0;
+      for (const uid of (t.likes || [])) {
+        const ts = log[uid];
+        if (ts && ts >= rankCut) n++;
+      }
+      return n;
+    };
     const ranking = list.slice().sort((a, b) =>
+      recentLikes(b) - recentLikes(a) ||
       (b.likes || []).length - (a.likes || []).length || b.createdAt - a.createdAt
     ).slice(0, 5).map(t => ({
       id: t.id, title: t.title, channelId: t.channelId,
@@ -325,7 +360,22 @@ module.exports = function installForum(ctx) {
       id: u.id, nickname: u.nickname, playerName: u.playerName || '',
       avatar: u.avatar || null, signature: (u.public || {}).signature || ''
     }));
-    sendJSON(res, 200, { q: raw, threads, users });
+    /* 彩蛋：搜到自己昵称时，混进一条「你没发过」的幽灵帖。
+       指向一个不存在的帖子 id → 点进去正好是 404「被吃掉了」。不写 DB，只在响应里注入。 */
+    const me = sessionUser(req);
+    let ghost = false;
+    if (me && (hit(me.nickname) || hit(me.playerName))) {
+      threads.unshift({
+        id: 'ghostself', title: '关于 ' + me.nickname + ' 的一段记录',
+        body: '……你不记得写过这个。', channelId: '',
+        author: me.nickname, authorId: me.id, createdAt: Date.now(),
+        likes: 0, replyCount: 0, ghost: true
+      });
+      threads.splice(6); /* 混在前面几条里，不喧宾夺主 */
+      unlockAchievement(me, 'search_self');
+      ghost = true;
+    }
+    sendJSON(res, 200, { q: raw, threads, users, ghost });
   });
 
   /* 搜索页「你可能认识的人」：同玩家 → 同阵营 → 其他，按优先级凑满 5 人。
@@ -602,7 +652,7 @@ module.exports = function installForum(ctx) {
       if (url) images.push(url);
     }
     const t = {
-      id, channelId: c.id, title, body, images, mentions,
+      id, channelId: c.id, title, body, images, mentions, markdown: b.markdown === true,
       /* 匿名发布：显示层固定为「匿名」、头像留空；保留真实 authorId，帖主仍可删改/通知正常 */
       authorId: a.id, author: anon ? '匿名' : a.name, avatar: anon ? null : (a.avatar || null),
       anon,
@@ -624,14 +674,17 @@ module.exports = function installForum(ctx) {
       save();
     }
     /* 关注的人发帖 → 给所有关注者推送站内消息（新增：关注功能）
-       匿名发帖沿用匿名身份，不向关注者暴露真实网名；关注者仍能从「你关注的人」文案知道来源。 */
+       匿名发帖不推送：一旦推送，等于告诉关注者「你关注的某个人刚发了帖」，
+       匿名就失去意义（更新：关注的人匿名发帖不再通知关注者）。 */
     let followNotified = 0;
-    for (const u of DB.users || []) {
-      if (u.status !== 'approved' || !(u.following || []).includes(a.id)) continue;
-      notify(u.id, 'followPost', anon ? { id: a.id, name: '匿名', role: 'user' } : a, {
-        threadId: t.id, threadTitle: t.title, excerpt: body.slice(0, 80), follow: true
-      });
-      followNotified++;
+    if (!anon) {
+      for (const u of DB.users || []) {
+        if (u.status !== 'approved' || !(u.following || []).includes(a.id)) continue;
+        notify(u.id, 'followPost', a, {
+          threadId: t.id, threadTitle: t.title, excerpt: body.slice(0, 80), follow: true
+        });
+        followNotified++;
+      }
     }
     if (followNotified) save();
     /* 成就：社区贡献值 = 发布 5 条帖子（按当前有效帖数判定） */
@@ -653,7 +706,7 @@ module.exports = function installForum(ctx) {
     /* 封锁的帖子：所有人不可回复（含管理员/帖主） */
     if (t.locked) throw httpError(403, '此帖已被封锁，禁止回复。');
     const b = await readJSON(req);
-    const body = requireText(b.body, 2000, '回复');
+    const body = requireText(b.body, 5000, '回复');
     const mentions = mentionMeta(body);
     t.replies = t.replies || [];
     // 回复某条评论：新建一楼，正文前加 @网名(楼层)：前缀
@@ -667,7 +720,7 @@ module.exports = function installForum(ctx) {
     }
     const r = {
       id: uid(), authorId: a.id, author: a.name, avatar: a.avatar || null,
-      floor: t.replies.length + 1, body, mentions, createdAt: Date.now(),
+      floor: t.replies.length + 1, body, mentions, markdown: b.markdown === true, createdAt: Date.now(),
       likes: [], pinned: false, pinnedBy: null, replyTo,
       deleted: false, deletedBy: null
     };
@@ -704,9 +757,11 @@ module.exports = function installForum(ctx) {
     const t = thread(m[1]);
     if (!t || t.deleted) throw httpError(404, '未找到该帖子。');
     t.likes = t.likes || [];
+    t.likeLog = (t.likeLog && typeof t.likeLog === 'object' && !Array.isArray(t.likeLog)) ? t.likeLog : {};
     const i = t.likes.indexOf(a.id);
     const liked = i < 0;
-    if (liked) t.likes.push(a.id); else t.likes.splice(i, 1);
+    if (liked) { t.likes.push(a.id); t.likeLog[a.id] = Date.now(); }
+    else { t.likes.splice(i, 1); delete t.likeLog[a.id]; }
     save();
     if (liked) notify(t.authorId, 'like', a, { threadId: t.id, threadTitle: t.title });
     broadcast('like', { threadId: t.id, likes: t.likes.length });
@@ -785,6 +840,7 @@ module.exports = function installForum(ctx) {
     const b = await readJSON(req);
     t.title = requireText(b.title, 120, '标题');
     t.body = requireText(b.body, 5000, '正文');
+    if (typeof b.markdown === 'boolean') t.markdown = b.markdown;
     t.mentions = mentionMeta(t.body);
 
     /* 配图：前端回传的 image/image2/image3 可能是已有 /files 链接（保留原样）
@@ -894,6 +950,7 @@ module.exports = function installForum(ctx) {
     const b = await readJSON(req);
     t.title = requireText(b.title, 120, '标题');
     t.body = requireText(b.body, 5000, '正文');
+    if (typeof b.markdown === 'boolean') t.markdown = b.markdown;
     t.mentions = mentionMeta(t.body);
     if (channel(b.channelId)) t.channelId = b.channelId;
     // 管理员可改发帖人：选一个已注册账号（按 id）或填自定义网名（author）

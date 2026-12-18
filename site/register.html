@@ -133,7 +133,8 @@ body.invade-mode #cardtool, body.invade-mode .bridge-note { display: none !impor
 (async () => {
   await FF.renderHeader();
   const s = await FF.session();
-  if (s.user && String(s.user.playerName || '').toLowerCase() === 'unknown') {
+  /* 统一口径：真 unknown 组 与 满级归入 unknown 的账号都走「诡异入侵」界面 */
+  if (s.user && FF.isUnknownUser(s.user)) {
     document.body.classList.add('invade-mode');
     document.body.dataset.sectionName = '诡异入侵';
     document.title = '诡异入侵 · 怪啖论坛';

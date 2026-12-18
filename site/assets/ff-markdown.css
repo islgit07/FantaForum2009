@@ -1,0 +1,141 @@
+/* 沿用所在楼层的宋体、字号、文字颜色和行距。 */
+.ff-md-choice {
+  display:inline-flex; align-items:center; gap:6px; margin:5px 0;
+  font:inherit; font-size:13px; color:var(--dim); cursor:pointer;
+}
+.ff-md-choice input[type=checkbox] {
+  width:15px; height:15px; margin:0; flex:none; accent-color:var(--red-hot);
+}
+.ff-md-choice:is(:hover,:focus-within,:has(input:checked)) { color:#f0d8cc }
+.ff-md-choice:has(input:disabled) { color:#8b9298; cursor:default }
+.ff-md {
+  --md-gap:.72em;
+  --md-rule:#674039;
+  --md-title:#f0d8cc;
+  --md-mark:#d98b76;
+  min-width:0; max-width:100%; white-space:normal;
+  overflow-wrap:anywhere; word-break:normal;
+}
+.ff-md :is(p,ol,ul,pre,blockquote,table) { margin:var(--md-gap) 0 }
+.ff-md :is(h1,h2,h3,h4,h5,h6) {
+  margin:1.12em 0 .42em; padding:0; color:var(--md-title);
+  font-family:inherit; font-weight:bold;
+  line-height:1.5; letter-spacing:.035em;
+}
+.ff-md h1 { font-size:1.32em; padding-bottom:.24em; border-bottom:1px dashed var(--md-rule) }
+.ff-md h2 { font-size:1.18em; border-left:3px solid var(--red-deep); padding-left:.55em }
+.ff-md h3 { font-size:1.07em }
+.ff-md :is(h4,h5,h6) { font-size:1em }
+.ff-md :is(h5,h6) { color:var(--md-mark) }
+.ff-md strong { color:#f4eadf }
+.ff-md s { color:#a49b97 }
+.ff-md a:not(.mention,.inline-img-link) {
+  color:#e5b5a5; text-decoration:underline; text-decoration-color:#9d6759;
+  text-underline-offset:.21em;
+}
+.ff-md a:not(.mention,.inline-img-link):is(:hover,:focus-visible) { color:var(--red-hot); text-decoration-color:currentColor }
+.ff-md :is(ul,ol) { padding-left:1.85em }
+.ff-md li::marker { color:var(--md-mark); font-family:var(--mono) }
+.ff-md li > :is(ol,ul) { margin:.12em 0 }
+.ff-md li > p { margin:.25em 0 }
+.ff-md blockquote {
+  margin-inline:0; padding:.48em .9em;
+  border-left:3px solid var(--red-line); background:#1a1212;
+  color:#d8b7ae;
+}
+.ff-md blockquote blockquote { border-color:#805047; background:#0c0c0e80 }
+.ff-md hr { margin:1.15em 0; border:0; border-top:1px dashed var(--md-rule) }
+.ff-md code {
+  font: .94em/1.65 var(--mono); color:#b8d9e0;
+  padding:.1em .32em; background:#101b22; border:1px solid #2e404b;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+.ff-md :is(pre,table) {
+  display:block; max-width:100%; overflow-x:auto;
+  scrollbar-color:#604841 #0b0e13; scrollbar-width:thin;
+}
+.ff-md pre {
+  padding:.65em .9em; border:1px solid #34414d; background:#090e13;
+  white-space:pre; tab-size:4; line-height:1.55;
+}
+.ff-md pre code { padding:0; background:none; border:0; color:#c6d6dc; white-space:inherit }
+.ff-md table { border-collapse:collapse; font-size:.96em; line-height:1.65; text-align:left }
+.ff-md :is(th,td) {
+  padding:.38em .78em; border:1px solid #3c4249; vertical-align:top;
+  overflow-wrap:normal; word-break:normal;
+}
+.ff-md th { color:var(--md-title); background:#211716; border-color:#604039; white-space:nowrap }
+.ff-md td { background:#0d1118 }
+.ff-md tr:nth-child(even) td { background:#121921 }
+.ff-md .inline-img-link { max-width:100% }
+.ff-md img.inline-img { vertical-align:middle }
+.ff-md p > img.inline-img:only-child { display:block; margin:.45em 0 }
+
+/* 回复和安价结果保留楼层间的视觉层级。 */
+.ff-md:is(.rp-text,.cm-text,.anka-text) { --md-gap:.42em }
+.ff-md:is(.rp-text,.cm-text,.anka-text) :is(h1,h2,h3,h4,h5,h6) {
+  font-size:1em; margin:.7em 0 .25em; border:0; padding:0;
+}
+.ff-md:is(.rp-text,.cm-text,.anka-text) blockquote { padding:.33em .7em; border-width:2px }
+.ff-md:is(.rp-text,.cm-text,.anka-text) img.inline-img { max-width:min(100%,360px); max-height:42vh }
+@media (max-width:600px) {
+  .ff-md-choice { min-height:30px }
+  .ff-md-choice input[type=checkbox] { width:18px; height:18px }
+  .ff-md :is(ul,ol) { padding-left:1.55em }
+  .ff-md blockquote { padding:.4em .65em }
+  .ff-md :is(th,td) { padding:.34em .55em }
+  .ff-md pre { padding:.5em .65em }
+}
+.ff-md > :first-child, .ff-md :is(blockquote,li) > :first-child { margin-top:0 }
+.ff-md > :last-child, .ff-md :is(blockquote,li) > :last-child { margin-bottom:0 }
+
+/* 手机阅读：让长段落、引文和预格式文本使用可用宽度。 */
+@media (max-width: 640px) {
+  .ff-md { line-break: auto; text-size-adjust:100%; -webkit-text-size-adjust:100% }
+  body[data-section] .ff-md:is(.thread-body,.quest-body) { font-size:16px; line-height:1.82; --md-gap:.67em }
+  .ff-md:is(.cm-text,.rp-text,.anka-text) { font-size:15px; line-height:1.76; --md-gap:.54em }
+  .ff-md h1 { font-size:1.22em }
+  .ff-md h2 { font-size:1.12em }
+  .ff-md :is(h1,h2,h3,h4,h5,h6) { letter-spacing:0; text-wrap:pretty }
+  .ff-md :is(ul,ol) { padding-left:1.45em }
+  .ff-md li ul { padding-left:1.1em }
+  .ff-md li li li :is(ul,ol) { padding-left:.75em; list-style-position:inside }
+  .ff-md blockquote, .ff-md:is(.rp-text,.cm-text,.anka-text) blockquote {
+    margin-inline:0; padding:.38em .6em; border-left-width:2px;
+  }
+  .ff-md blockquote blockquote, .ff-md:is(.rp-text,.cm-text,.anka-text) blockquote blockquote {
+    padding:.12em 0 .12em .5em; margin:.28em 0;
+  }
+  .ff-md blockquote blockquote blockquote blockquote { padding-left:0!important; border:0; background:none }
+  .ff-md pre {
+    white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; tab-size:2;
+    font:inherit; line-height:1.72; padding:.52em .68em; overflow-x:visible;
+    background:#0c1218; border-color:#34414d;
+  }
+  .ff-md pre code { font:inherit; color:#d2dfe3; overflow-wrap:inherit; white-space:inherit }
+  .ff-md :not(pre) > code { font-size:.96em; padding:.06em .15em; overflow-wrap:anywhere }
+  .ff-md table { font-size:14px; line-height:1.6; -webkit-overflow-scrolling:touch }
+  .ff-md :is(td,th) { padding:.35em .48em; min-width:4em; white-space:normal; overflow-wrap:anywhere }
+  .ff-md td:not(:empty) { min-width:5.2em }
+  .ff-md .inline-img-link { margin-right:0 }
+  .ff-md img.inline-img { max-width:100%; height:auto; object-fit:contain }
+  .ff-md-choice { min-height:42px; margin:0; gap:8px; font-size:14px; padding-right:5px }
+  .ff-md-choice input[type=checkbox] { width:19px; height:19px }
+  .quest-comments:has(.ff-md) { padding-inline:9px }
+  .cm-item:has(.cm-text.ff-md) { row-gap:5px; align-items:center }
+  .cm-item:has(.cm-text.ff-md) .cm-main { display:contents }
+  .cm-item:has(.cm-text.ff-md) .cm-head { grid-column:2; min-width:0; overflow-wrap:anywhere; gap:4px 7px }
+  .cm-item .cm-text.ff-md, .cm-item .cm-text.ff-md + .cm-imgs { grid-column:1 / -1; min-width:0 }
+}
+
+/* 委托人身份只在署名处标注，正文与普通楼层一致。 */
+.quest-comments .cm-item.owner {
+  background:transparent; border-left:0; padding-left:0; margin-left:0;
+}
+.quest-comments .cm-item.owner.picked { background:rgba(7,116,129,.075) }
+.quest-comments .cm-item.owner .cm-text { color:#dedede }
+.quest-comments .cm-item.owner .cm-name { color:#f0d8cc }
+.quest-comments .cm-owner-tag {
+  color:#d6b99e; background:transparent; border-color:#604c3d;
+  font:12px/1.4 SimSun,"Songti SC",serif; letter-spacing:0; padding:0 4px;
+}

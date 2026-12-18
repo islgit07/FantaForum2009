@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="abyss">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>怪啖论坛 · 「书海迷踪」支线 // 立体沙盘工作台 v2.1</title>
+
+  <link rel="stylesheet" href="./styles/theme-surface-light.css" />
+  <link rel="stylesheet" href="./styles/theme-abyss-dark.css" />
+  <link rel="stylesheet" href="./styles/base-y2k-layout.css" />
+</head>
+<body>
+  <!-- 启动标题画面 -->
+  <div id="title-screen-overlay" class="fullscreen-overlay"></div>
+
+  <!-- 主工作台外壳：顶栏 + 全高可拉伸三栏区（小队栏内嵌于中央地图窗底部） -->
+  <div id="app-shell">
+    <header id="top-bar">
+      <div class="top-group">
+        <button class="y2k-btn" id="btn-open-title" title="返回主标题菜单">🏠 标题</button>
+        <div class="brand-chip">
+          <span>书海迷踪</span>
+          <span class="sys-code">v2.1</span>
+        </div>
+        <button class="y2k-btn primary" id="btn-open-save">💾 存档</button>
+        <button class="y2k-btn" id="btn-open-load">📂 读档</button>
+        <button class="y2k-btn" id="btn-sync-json" title="导出/同步 campaign_state.json">📤 导出JSON</button>
+        <button class="y2k-btn" id="btn-import-json" title="读取本地 campaign_state.json">📥 导入JSON</button>
+        <input type="file" id="hidden-json-file-input" accept=".json,application/json" style="display:none;" />
+      </div>
+
+      <div class="top-group">
+        <div style="display:inline-flex;align-items:center;gap:3px;">
+          <button class="tiny-btn" id="btn-round-prev" title="上一轮">-</button>
+          <span class="round-badge" id="top-round-num">R01</span>
+          <button class="tiny-btn" id="btn-round-next" title="下一轮">+</button>
+        </div>
+
+        <div style="display:inline-flex;gap:3px;margin-left:4px;">
+          <button class="y2k-btn active-toggle" id="btn-view-gm">GM全知</button>
+          <button class="y2k-btn" id="btn-view-fog">玩家迷雾</button>
+        </div>
+
+        <div style="display:inline-flex;gap:3px;margin-left:4px;">
+          <button class="y2k-btn" id="btn-skin-surface" title="表界棕米亮色主题">☀ 表界</button>
+          <button class="y2k-btn active-toggle" id="btn-skin-abyss" title="里界暗核主题">🌑 里界</button>
+        </div>
+
+        <button class="y2k-btn danger" id="btn-export-png" title="将当前层地图与底部小队状态合并导出为发帖 PNG">📸 导出发帖图</button>
+      </div>
+    </header>
+
+    <!-- 全高三栏核心区（左右侧边栏直通页面底部，支持拖拽分隔条左右拉伸） -->
+    <main id="middle-workspace">
+      <aside id="left-sidebar"></aside>
+      <div id="resizer-left" class="sidebar-resizer" title="左右拖动调整左侧栏宽度"></div>
+
+      <section id="viewport-panel">
+        <!-- 上半部：3D/2D 地图舞台区 -->
+        <div id="viewport-canvas-wrap">
+          <div class="abyss-halftone-deco"></div>
+
+          <div class="hud-corner tl"></div>
+          <div class="hud-corner tr"></div>
+          <div class="hud-corner bl"></div>
+          <div class="hud-corner br"></div>
+
+          <div class="viewport-hud-top">
+            <div class="hud-telemetry-box">
+              <span class="telemetry-kv">PITCH:<b id="hud-val-pitch">56°</b></span>
+              <span class="telemetry-kv">YAW:<b id="hud-val-yaw">-28°</b></span>
+              <span class="telemetry-kv">导览距离:<b id="hud-val-guide-dist">—</b></span>
+            </div>
+            <div class="hud-telemetry-box hud-help-tip" style="font-size:10.5px;color:var(--fg-secondary);">
+              <span>左键旋转 ｜ 右键平移 ｜ 滚轮缩放 ｜ 双击房间切 2D/3D</span>
+            </div>
+          </div>
+
+          <svg id="cross-links-overlay"></svg>
+
+          <div id="stage-3d">
+            <div id="camera-rig"></div>
+          </div>
+
+          <div class="viewport-hud-bottom">
+            <div class="hud-floor-tabs" id="hud-floor-tabs"></div>
+            <div class="hud-cam-controls">
+              <button class="y2k-btn" id="btn-cam-3d">🧊立体总览</button>
+              <button class="y2k-btn" id="btn-cam-2d">🗺单层平面</button>
+              <button class="y2k-btn" id="btn-cam-reset">↺重置</button>
+            </div>
+          </div>
+
+          <div class="hud-ruler-strip"></div>
+        </div>
+
+        <!-- 下半部：内嵌于地图窗口底部的小队横向阵列栏（导出发帖图时一并导出） -->
+        <div id="bottom-party-dock"></div>
+      </section>
+
+      <div id="resizer-right" class="sidebar-resizer" title="左右拖动调整右侧栏宽度"></div>
+      <aside id="right-sidebar"></aside>
+    </main>
+  </div>
+
+  <!-- 模态弹窗挂载点 -->
+  <div id="saveload-modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="avatar-modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="slot-modal-backdrop" class="modal-backdrop hidden"></div>
+
+  <script defer src="./config/items-and-rules.data.js"></script>
+  <script defer src="./config/monsters.data.js"></script>
+  <script defer src="./config/chatrooms-and-lore.data.js"></script>
+  <script defer src="./config/floors-and-rooms.data.js"></script>
+  <script defer src="./config/default-party.data.js"></script>
+
+  <script defer src="./js/avatar-halftone.js"></script>
+  <script defer src="./js/map-engine.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/viewport-3d.js"></script>
+  <script defer src="./js/title-and-saveload.js"></script>
+  <script defer src="./js/dm-sidebar.js"></script>
+  <script defer src="./js/party-dock.js"></script>
+  <script defer src="./js/tools-and-dice.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾页 · 正在加载</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-shiye.svg">
+<style>
+  :root{--green:#435840;--ink:#29352b;--sage:#e8eddf;--line:#dfe4d6}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:#f2f3ed;color:var(--ink);font:15px/1.7 'Microsoft Yahei',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:min(460px,100%);background:#fafbf7;border:1px solid var(--line);border-radius:14px;padding:34px 30px;box-shadow:0 10px 40px rgba(43,53,43,.08)}
+  .logo{width:52px;height:52px;border-radius:14px;background:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+  .logo svg{width:30px;height:30px;fill:none;stroke:#f2ecda;stroke-width:2.4}
+  h1{font-size:19px;text-align:center;margin:0 0 6px;letter-spacing:1px}
+  .sub{text-align:center;color:#7d8577;font-size:13px;margin:0 0 26px}
+  .bar{height:10px;border-radius:99px;background:#e6e9df;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#5f7a56,#88a37c);transition:width .2s}
+  .stat{display:flex;justify-content:space-between;font-size:12px;color:#7d8577;margin-top:10px}
+  .tip{margin-top:22px;font-size:12px;color:#9aa094;text-align:center;line-height:1.9}
+  .err{display:none;margin-top:18px;padding:12px 14px;border-radius:8px;background:#fbeaea;color:#a13b32;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M8 8h7M8 12h7M8 16h5"/></svg></div>
+    <h1>拾页 · 玩家资料工作室</h1>
+    <p class="sub">应用体积较大（约 32MB），首次加载需要一点时间</p>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="stat"><span id="pct">准备中…</span><span id="mb">0 / 32 MB</span></div>
+    <div class="err" id="err"></div>
+    <div class="tip">请保持此页面打开，加载完成后会自动进入。<br>之后浏览器会缓存，下次打开会快很多。</div>
+  </div>
+<script>
+(function(){
+  var APP = '/apps/shiye/index.html?v=1.7.5';
+  var TOTAL = 32 * 1024 * 1024; // gzip 后约 31.86MB
+  var fill = document.getElementById('fill');
+  var pct  = document.getElementById('pct');
+  var mb   = document.getElementById('mb');
+  var err  = document.getElementById('err');
+  function fail(msg){
+    err.style.display='block';
+    err.textContent=msg+'　';
+    var a=document.createElement('a');
+    a.href=APP; a.textContent='点此重试'; a.style.color='#a13b32'; a.style.textDecoration='underline';
+    err.appendChild(a);
+  }
+  fetch(APP, {cache:'force-cache'})
+    .then(function(resp){
+      if(!resp.ok) throw new Error('HTTP '+resp.status);
+      var len = Number(resp.headers.get('Content-Length')) || TOTAL;
+      TOTAL = len;
+      if(!resp.body || !resp.body.getReader){
+        return resp.text().then(function(t){ return new Blob([t],{type:'text/html'}); });
+      }
+      var reader = resp.body.getReader();
+      var chunks = [], received = 0;
+      function pump(){
+        return reader.read().then(function(r){
+          if(r.done){
+            return new Blob(chunks,{type:'text/html'});
+          }
+          chunks.push(r.value); received += r.value.length;
+          var ratio = Math.min(0.99, received / TOTAL);
+          fill.style.width = (ratio*100).toFixed(1)+'%';
+          pct.textContent = '正在加载 '+(ratio*100).toFixed(0)+'%';
+          mb.textContent = (received/1048576).toFixed(1)+' / '+(TOTAL/1048576).toFixed(0)+' MB';
+          return pump();
+        });
+      }
+      return pump();
+    })
+    .then(function(blob){
+      fill.style.width='100%';
+      pct.textContent='加载完成，正在启动…';
+      mb.textContent=(TOTAL/1048576).toFixed(0)+' / '+(TOTAL/1048576).toFixed(0)+' MB';
+      var url = URL.createObjectURL(blob);
+      location.replace(url);
+    })
+    .catch(function(e){
+      fail('加载失败：'+(e && e.message ? e.message : '网络异常'));
+    });
+})();
+</script>
+</body>
+</html>

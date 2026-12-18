@@ -1,0 +1,1619 @@
+{
+  "version": "2.1.0",
+  "meta": {
+    "currentRound": 1,
+    "theme": "surface",
+    "savedAt": "2026-12-06T09:58:05.706Z"
+  },
+  "globalResources": {
+    "scrollExp": 0,
+    "scrollLevel": 1,
+    "forceCommandInfinite": true,
+    "forceCommandCount": 3,
+    "forceCommandMax": 3,
+    "bossSearchProgress": 0,
+    "diaries": [],
+    "shards": []
+  },
+  "party": [
+    {
+      "id": "npc_luoming",
+      "isCompanion": true,
+      "name": "罗明",
+      "player": "",
+      "prologueBuff": "clairvoyance",
+      "buffs": [],
+      "hp": 6,
+      "maxHp": 6,
+      "san": 3,
+      "maxSan": 3,
+      "deathSaves": {
+        "success": 0,
+        "fail": 0
+      },
+      "avatar": {
+        "cropZoom": 1,
+        "cropPanX": 0,
+        "cropPanY": 0,
+        "sourceDataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20160%22%3E%0A%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%3CradialGradient%20id%3D%22bg%22%20cx%3D%2250%25%22%20cy%3D%2242%25%22%20r%3D%2262%25%22%3E%0A%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23e8edf5%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2270%25%22%20stop-color%3D%22%239aaec9%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23475978%22%2F%3E%0A%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22160%22%20height%3D%22160%22%20fill%3D%22url(%23bg)%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M22%20160%20C28%20124%2050%20114%2080%20114%20C110%20114%20132%20124%20138%20160%20Z%22%20fill%3D%22%232c374b%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M56%20116%20L80%20144%20L104%20116%22%20fill%3D%22%23cbd5e1%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M52%2044%20C34%2020%2026%2028%2032%2046%20C36%2056%2046%2056%2054%2052%22%20fill%3D%22%2364748b%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%2235%22%20cy%3D%2236%22%20r%3D%226.5%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%2235%22%20cy%3D%2236%22%20r%3D%222.8%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M108%2044%20C126%2020%20134%2028%20128%2046%20C124%2056%20114%2056%20106%2052%22%20fill%3D%22%2364748b%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22125%22%20cy%3D%2236%22%20r%3D%226.5%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22125%22%20cy%3D%2236%22%20r%3D%222.8%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M52%2066%20C52%20102%2064%20116%2080%20116%20C96%20116%20108%20102%20108%2066%20Z%22%20fill%3D%22%23f1f5f9%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223.5%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M48%2064%20L58%2082%20L66%2068%20L78%2080%20L88%2067%20L100%2080%20L112%2064%22%20fill%3D%22%23334155%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Cellipse%20cx%3D%2267%22%20cy%3D%2280%22%20rx%3D%225.5%22%20ry%3D%224%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%2267%22%20cy%3D%2280%22%20r%3D%222.3%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%3Cellipse%20cx%3D%2293%22%20cy%3D%2280%22%20rx%3D%225.5%22%20ry%3D%224%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%2293%22%20cy%3D%2280%22%20r%3D%222.3%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M56%2090%20Q80%2085%20104%2090%20L101%20111%20Q80%20118%2059%20111%20Z%22%20fill%3D%22%23475569%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Cpolyline%20points%3D%2264%2C101%2070%2C96%2075%2C103%2080%2C96%2085%2C103%2090%2C96%2096%2C101%22%20fill%3D%22none%22%20stroke%3D%22%23cbd5e1%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M44%2058%20L52%2030%20Q80%2022%20108%2030%20L116%2058%20Z%22%20fill%3D%22%233b4963%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223.5%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M28%2062%20Q80%2048%20132%2062%20Q80%2072%2028%2062%20Z%22%20fill%3D%22%2364748b%22%20stroke%3D%22%230f172a%22%20stroke-width%3D%223.5%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+        "processedDataUrl": "data:image/png;base64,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",
+        "color": "#1B4696",
+        "mode": "bayer4",
+        "threshold": 128,
+        "contrast": 1.22,
+        "edgeStrength": 0.65,
+        "bitmapSize": 80
+      },
+      "equipments": [
+        "item_twin_projector",
+        null,
+        null
+      ]
+    }
+  ],
+  "dungeon": {
+    "currentFloor": 0,
+    "currentRoomId": "0F-R01",
+    "floors": [
+      {
+        "floor": 6,
+        "code": "FLOOR_06",
+        "callNumber": "CLASS Z // 怪谈特藏禁区",
+        "name": "6F 怪谈特藏区",
+        "realm": "abyss",
+        "threat": "终局决战",
+        "fixedLayout": true,
+        "anchored": true,
+        "elevatorUnlocked": true,
+        "shiftCount": 0,
+        "gridCols": 3,
+        "gridRows": 1,
+        "rooms": [
+          {
+            "id": "6F-R01",
+            "templateId": "r6_entry",
+            "name": "6F特藏室入口",
+            "role": "entry",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门底渗出刺骨寒气，隐约听见钢笔疾书与怪异的梦呓声。",
+            "desc": "升降梯与 5F 封锁门汇合处（需 Lv.4）。书架如蜡融化，地面遗落【程爱手记⑤《致推门而入的你》】，明确一阶段找原稿、二阶段严禁伤及程爱大脑的铁律。",
+            "dmNotes": "拾取手记⑤ (+1 EXP)，双线汇合。",
+            "fixedDiaryId": "diary_5",
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "6F-R02",
+            "templateId": "r6_corridor",
+            "name": "散稿书海长廊",
+            "role": "normal",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "无光深处涌出粘稠如墨的波动，伴随着一刻不停的纸笔沙沙摩擦声。",
+            "desc": "遍地散落《二十一世纪怪谈目录》废稿。推开深处大门前的最后整备格，可调整队列、分配恢复品与【留声海螺】。",
+            "dmNotes": "Lv.5 开战享 2/4 检索进度与每回合活化图书挡 1 伤。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "6F-R03",
+            "templateId": "r6_boss",
+            "name": "无光深处",
+            "role": "boss",
+            "gx": 2,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "无光深处涌出粘稠如墨的波动，伴随着一刻不停的纸笔沙沙摩擦声。",
+            "desc": "【宇梦妖花】盘踞于此，中央黑蕊（程爱躯体）伏地疾书。一阶段物理无敌，集满 4 点检索进度念出《下丘脑恶魔》原稿转二阶段；二阶段清空 HP 休眠回收，前往 1F 正门脱出。",
+            "dmNotes": "若物理破坏宿主大脑，直接触发【结局C：幻梦决堤】。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "boss_yumeng",
+              "hp": 14,
+              "maxHp": 14,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true,
+              "bossSearchProgress": 0
+            },
+            "lootSlots": []
+          }
+        ],
+        "corridors": [
+          {
+            "from": "6F-R01",
+            "to": "6F-R02",
+            "state": "open"
+          },
+          {
+            "from": "6F-R02",
+            "to": "6F-R03",
+            "state": "open"
+          }
+        ]
+      },
+      {
+        "floor": 5,
+        "code": "FLOOR_05",
+        "callNumber": "CLASS B/D/F // 政法哲学宗教",
+        "name": "5F 政法·哲学区",
+        "realm": "abyss",
+        "threat": "安全引导",
+        "fixedLayout": false,
+        "anchored": false,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 4,
+        "gridRows": 3,
+        "rooms": [
+          {
+            "id": "5F-R01",
+            "templateId": "r5_entry",
+            "name": "5F门厅",
+            "role": "entry",
+            "gx": 2,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "里界入场点。头顶为 6F 封锁铁门（Lv.4 准入）；墙挂【消防安全疏散图】标出导览台方位；中立《图书管理员》驻守于此。",
+            "dmNotes": "引导下楼升 Lv.4 与前往导览台拿钥匙。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "npc_librarian",
+              "hp": 99,
+              "maxHp": 99,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": []
+          },
+          {
+            "id": "5F-R02",
+            "templateId": "r5_stairs",
+            "name": "深红书脊房",
+            "role": "stairs_down",
+            "gx": 0,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "从钥匙孔望去，里面整排书架呈现出完全一致的纯色书脊。",
+            "desc": "整屋深红色硬壳书脊旧法典，书架暗门通往 4F。",
+            "dmNotes": "下往 4F 楼梯间。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": 4,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_5f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "5F-R03",
+            "templateId": "r5_guide",
+            "name": "5F索书导览台",
+            "role": "guide_desk",
+            "gx": 1,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝里透出老式电脑屏幕的微弱蓝光与低频电流声。",
+            "desc": "锁定 5F 地图并开启升降梯；固定获得【程爱手记①】(+1 EXP)、保底【5F钥匙】，合上桌上乱翻异变书再 +1 EXP。",
+            "dmNotes": "激活后揭开本层全通路与下楼房方位。",
+            "fixedDiaryId": "diary_1",
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_5f",
+                "picked": false
+              },
+              {
+                "itemId": "item_crowbar",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "5F-R04",
+            "templateId": "r5_religion",
+            "name": "宗教典籍室",
+            "role": "normal",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "查阅梦境寄生手札可获知原体畏惧规则定义的线索并 +1 EXP。",
+            "dmNotes": "查阅手札 +1 EXP。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "5F-R05",
+            "templateId": "r5_chat_law",
+            "name": "法理判牍室",
+            "role": "chatroom",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "口袋里的翻盖手机忽然震动了一下，门内似乎有微弱的 56K 拨号信号。",
+            "desc": "捕获《信息高速路》信号，桌上摆着金、银、铅三木匣与真假证词题，可发往【公共聊天室】求助。",
+            "dmNotes": "答对【银匣】：+1 EXP、强制指令+1、防蠹薄荷香片。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": "chat_5f_law",
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_mint_tablet",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "5F-R06",
+            "templateId": "r5_archive",
+            "name": "旧法案档案室",
+            "role": "normal",
+            "gx": 2,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "铁皮文件柜半掩，高概率搜出止血宣纸书签或本层钥匙。",
+            "dmNotes": "物资探索点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          }
+        ],
+        "corridors": [
+          {
+            "from": "5F-R01",
+            "to": "5F-R05",
+            "state": "locked"
+          },
+          {
+            "from": "5F-R01",
+            "to": "5F-R06",
+            "state": "open"
+          },
+          {
+            "from": "5F-R02",
+            "to": "5F-R03",
+            "state": "open"
+          },
+          {
+            "from": "5F-R02",
+            "to": "5F-R04",
+            "state": "open"
+          },
+          {
+            "from": "5F-R03",
+            "to": "5F-R05",
+            "state": "open"
+          },
+          {
+            "from": "5F-R03",
+            "to": "5F-R06",
+            "state": "open"
+          },
+          {
+            "from": "5F-R04",
+            "to": "5F-R05",
+            "state": "locked"
+          }
+        ]
+      },
+      {
+        "floor": 4,
+        "code": "FLOOR_04",
+        "callNumber": "CLASS G/N/R // 文化科学医药",
+        "name": "4F 文化·科学·医药区",
+        "realm": "abyss",
+        "threat": "轻度威胁",
+        "fixedLayout": false,
+        "anchored": false,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 4,
+        "gridRows": 3,
+        "rooms": [
+          {
+            "id": "4F-R01",
+            "templateId": "r4_entry",
+            "name": "4F楼梯间",
+            "role": "entry",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "承接 5F 下行阶梯，墙面疏散图标出 4F 索书导览台坐标。",
+            "dmNotes": "本层起点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "4F-R02",
+            "templateId": "r4_stairs",
+            "name": "群青书脊房",
+            "role": "stairs_down",
+            "gx": 2,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "从钥匙孔望去，里面整排书架呈现出完全一致的纯色书脊。",
+            "desc": "整排群青色书脊自然科学丛书，后藏下 3F 楼梯。",
+            "dmNotes": "下往 3F 楼梯间。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": 3,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_chenpi_tea",
+                "picked": false
+              },
+              {
+                "itemId": "item_sunny_soda",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "4F-R03",
+            "templateId": "r4_guide",
+            "name": "4F索书导览台",
+            "role": "guide_desk",
+            "gx": 1,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝里透出老式电脑屏幕的微弱蓝光与低频电流声。",
+            "desc": "锚定 4F 地图并开启升降梯；固定获得【程爱手记②】(+1 EXP) 与保底【4F钥匙】。",
+            "dmNotes": "手记②提示用目录残页削弱原体。",
+            "fixedDiaryId": "diary_2",
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_4f",
+                "picked": false
+              },
+              {
+                "itemId": "item_mustard_page",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "4F-R04",
+            "templateId": "r4_medical_elite",
+            "name": "医学图谱室",
+            "role": "elite_shard",
+            "gx": 0,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门底渗出刺骨寒气，隐约听见钢笔疾书与怪异的梦呓声。",
+            "desc": "天花板盘踞【食忆夜枭】，解剖台散落《不眠啼鸟》目录残页。",
+            "dmNotes": "读残页(+1 EXP)切空想态，捂耳或说出遗憾即可化解，掉【夜啼黑羽】。",
+            "fixedDiaryId": null,
+            "fixedShardId": "shard_4f_bird",
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "elite_night_owl",
+              "hp": 9,
+              "maxHp": 9,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": [
+              {
+                "itemId": "item_mustard_page",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "4F-R05",
+            "templateId": "r4_sports",
+            "name": "体育器材室",
+            "role": "normal",
+            "gx": 0,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "存放旧护具与球棒，可搜寻【破障短撬棍】或恢复品。",
+            "dmNotes": "工具补给房。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_mustard_page",
+                "picked": false
+              },
+              {
+                "itemId": "item_mint_tablet",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "4F-R06",
+            "templateId": "r4_psych",
+            "name": "心理测试归档室",
+            "role": "normal",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "散落《罗夏花》墨迹卡与精神病院旧剪报，高概率产出恢复品或钥匙。",
+            "dmNotes": "背景线索补给房。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_4f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "4F-R07",
+            "templateId": "r4_chat_math",
+            "name": "数论演算室",
+            "role": "chatroom",
+            "gx": 1,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "口袋里的翻盖手机忽然震动了一下，门内似乎有微弱的 56K 拨号信号。",
+            "desc": "黑板留有“消失的一元钱”算术诡辩题，可连线【公共聊天室】破解。",
+            "dmNotes": "指出偷换概念即过：+1 EXP、强制指令+1、防蠹薄荷香片。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": "chat_4f_math",
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_chenpi_tea",
+                "picked": false
+              },
+              {
+                "itemId": "item_mint_tablet",
+                "picked": false
+              }
+            ]
+          }
+        ],
+        "corridors": [
+          {
+            "from": "4F-R01",
+            "to": "4F-R06",
+            "state": "open"
+          },
+          {
+            "from": "4F-R01",
+            "to": "4F-R07",
+            "state": "open"
+          },
+          {
+            "from": "4F-R02",
+            "to": "4F-R03",
+            "state": "open"
+          },
+          {
+            "from": "4F-R03",
+            "to": "4F-R04",
+            "state": "open"
+          },
+          {
+            "from": "4F-R03",
+            "to": "4F-R07",
+            "state": "open"
+          },
+          {
+            "from": "4F-R04",
+            "to": "4F-R05",
+            "state": "wall"
+          },
+          {
+            "from": "4F-R05",
+            "to": "4F-R06",
+            "state": "locked"
+          },
+          {
+            "from": "4F-R05",
+            "to": "4F-R07",
+            "state": "open"
+          }
+        ]
+      },
+      {
+        "floor": 3,
+        "code": "FLOOR_03",
+        "callNumber": "CLASS H/I/J // 语言文学艺术",
+        "name": "3F 文学·艺术区",
+        "realm": "abyss",
+        "threat": "中度威胁 · 共鸣层",
+        "fixedLayout": false,
+        "anchored": false,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 4,
+        "gridRows": 3,
+        "rooms": [
+          {
+            "id": "3F-R01",
+            "templateId": "r3_entry",
+            "name": "3F楼梯间",
+            "role": "entry",
+            "gx": 0,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "承接 4F 下行楼梯，弥漫红蜡笔与油墨气味，疏散图标出 3F 导览台。",
+            "dmNotes": "程爱共鸣层起点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "3F-R02",
+            "templateId": "r3_stairs",
+            "name": "明黄书脊房",
+            "role": "stairs_down",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "从钥匙孔望去，里面整排书架呈现出完全一致的纯色书脊。",
+            "desc": "整屋明黄色书脊诗集，藏有下 2F 楼梯，摊开《远离死亡的地方》：可直接下楼；若进荷花淀休整则全队回满 SAN（离开投 DC3，败者-1HP）。",
+            "dmNotes": "战略回满 SAN 休整点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": 2,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_blood_bookmark",
+                "picked": false
+              },
+              {
+                "itemId": "master_key_3f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "3F-R03",
+            "templateId": "r3_guide",
+            "name": "3F索书导览台",
+            "role": "guide_desk",
+            "gx": 1,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝里透出老式电脑屏幕的微弱蓝光与低频电流声。",
+            "desc": "锚定 3F 地图并开启升降梯；固定获得【程爱手记③】(+1 EXP) 与保底【3F钥匙】。",
+            "dmNotes": "手记③呼应本层《胭脂虫》。",
+            "fixedDiaryId": "diary_3",
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "master_key_3f",
+                "picked": false
+              },
+              {
+                "itemId": "key_3f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "3F-R04",
+            "templateId": "r3_sculpture",
+            "name": "石膏雕塑展厅",
+            "role": "normal",
+            "gx": 2,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门后隐约传来厚重书页啪嗒开合或器物磕碰的声响。",
+            "desc": "徘徊《雕塑家》（合上漂浮石头书 DC4 秒解；若达 3 只必须撤退）或低概率《改头换面》。",
+            "dmNotes": "自动按模组随机 1~3 只雕塑家或改头换面，亦可点击右侧随机重骰。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "mob_sculptor_1",
+              "hp": 6,
+              "maxHp": 6,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": false
+            },
+            "lootSlots": [
+              {
+                "itemId": "item_mint_tablet",
+                "picked": false
+              },
+              {
+                "itemId": "key_3f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "3F-R05",
+            "templateId": "r3_comic",
+            "name": "连环画阅览角",
+            "role": "normal",
+            "gx": 2,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "散落《芥子小人书》，高概率搜出【半块万能橡皮】或【芥子手账残页】。",
+            "dmNotes": "奇物补给角。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "mob_sculptor_2",
+              "hp": 12,
+              "maxHp": 12,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": false
+            },
+            "lootSlots": [
+              {
+                "itemId": "master_key_3f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "3F-R06",
+            "templateId": "r3_children_elite",
+            "name": "少儿奇幻专架",
+            "role": "elite_shard",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门底渗出刺骨寒气，隐约听见钢笔疾书与怪异的梦呓声。",
+            "desc": "可见程爱出道作《羽花鸟》；墙面附着无实体【散碎红线】，架下压着《“巴拉巴拉君”》残页。",
+            "dmNotes": "读残页(+1 EXP)后交错换位或低头盯鞋尖即可无伤通过。",
+            "fixedDiaryId": null,
+            "fixedShardId": "shard_3f_bala",
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "elite_red_lines",
+              "hp": 99,
+              "maxHp": 99,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": []
+          },
+          {
+            "id": "3F-R07",
+            "templateId": "r3_oil_elite",
+            "name": "油画修复室",
+            "role": "elite_shard",
+            "gx": 0,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门底渗出刺骨寒气，隐约听见钢笔疾书与怪异的梦呓声。",
+            "desc": "全身镜后盘踞高甲【啃面红疽】，镜框夹着《胭脂虫》残页。",
+            "dmNotes": "读残页破甲(+1 EXP)，高调自夸/互夸颜值直接收容为【封存的胭脂虫】。",
+            "fixedDiaryId": null,
+            "fixedShardId": "shard_3f_bug",
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "elite_face_ulcer",
+              "hp": 10,
+              "maxHp": 10,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": [
+              {
+                "itemId": "key_3f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "3F-R08",
+            "templateId": "r3_chat_riddle",
+            "name": "字谜校勘室",
+            "role": "chatroom",
+            "gx": 1,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "口袋里的翻盖手机忽然震动了一下，门内似乎有微弱的 56K 拨号信号。",
+            "desc": "活字字模锁贴着拆字谜条，可发往【公共聊天室】求助。",
+            "dmNotes": "谜底【秋】：+1 EXP、强制指令+1、半块万能橡皮。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": "chat_3f_riddle",
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_3f",
+                "picked": false
+              },
+              {
+                "itemId": "item_mustard_page",
+                "picked": false
+              }
+            ]
+          }
+        ],
+        "corridors": [
+          {
+            "from": "3F-R01",
+            "to": "3F-R07",
+            "state": "open"
+          },
+          {
+            "from": "3F-R01",
+            "to": "3F-R08",
+            "state": "open"
+          },
+          {
+            "from": "3F-R02",
+            "to": "3F-R03",
+            "state": "open"
+          },
+          {
+            "from": "3F-R02",
+            "to": "3F-R06",
+            "state": "wall"
+          },
+          {
+            "from": "3F-R03",
+            "to": "3F-R04",
+            "state": "open"
+          },
+          {
+            "from": "3F-R03",
+            "to": "3F-R07",
+            "state": "open"
+          },
+          {
+            "from": "3F-R03",
+            "to": "3F-R08",
+            "state": "locked"
+          },
+          {
+            "from": "3F-R04",
+            "to": "3F-R05",
+            "state": "open"
+          },
+          {
+            "from": "3F-R05",
+            "to": "3F-R08",
+            "state": "open"
+          },
+          {
+            "from": "3F-R06",
+            "to": "3F-R07",
+            "state": "open"
+          }
+        ]
+      },
+      {
+        "floor": 2,
+        "code": "FLOOR_02",
+        "callNumber": "CLASS K // 历史地理舆图",
+        "name": "2F 历史·地理区",
+        "realm": "abyss",
+        "threat": "中度威胁 · 地形篡改",
+        "fixedLayout": false,
+        "anchored": false,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 4,
+        "gridRows": 3,
+        "rooms": [
+          {
+            "id": "2F-R01",
+            "templateId": "r2_entry",
+            "name": "2F楼梯间",
+            "role": "entry",
+            "gx": 2,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "承接 3F 下行通道，满地泛黄的闻山市旧舆图。",
+            "dmNotes": "冲刺 Lv.4/Lv.5 关键层。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "2F-R02",
+            "templateId": "r2_stairs",
+            "name": "灰白书脊房",
+            "role": "stairs_down",
+            "gx": 0,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "从钥匙孔望去，里面整排书架呈现出完全一致的纯色书脊。",
+            "desc": "整屋灰白色书脊地方编年史，后方石阶直通 1F 中央大厅。",
+            "dmNotes": "连接 1F 中央大厅。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": 1,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_magic_eraser",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "2F-R03",
+            "templateId": "r2_guide",
+            "name": "2F索书导览台",
+            "role": "guide_desk",
+            "gx": 1,
+            "gy": 2,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝里透出老式电脑屏幕的微弱蓝光与低频电流声。",
+            "desc": "固定得【程爱手记④】(+1 EXP) 与保底【2F钥匙】。若《测绘家》未清除则屏幕乱码，合上测绘家地图册后恢复锚定并开升降梯。",
+            "dmNotes": "手记④在神秘脚步声处留白。",
+            "fixedDiaryId": "diary_4",
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_2f",
+                "picked": false
+              },
+              {
+                "itemId": "item_chenpi_tea",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "2F-R04",
+            "templateId": "r2_specimen",
+            "name": "勘探标本储藏间",
+            "role": "normal",
+            "gx": 0,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门后隐约传来厚重书页啪嗒开合或器物磕碰的声响。",
+            "desc": "勘探志化作《活化图书》盘旋，清理归位(+1 EXP)后可搜寻短撬棍。",
+            "dmNotes": "常规战斗补给点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "mob_living_books",
+              "hp": 4,
+              "maxHp": 4,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": false
+            },
+            "lootSlots": []
+          },
+          {
+            "id": "2F-R05",
+            "templateId": "r2_chat_polar",
+            "name": "缩微胶片密档室",
+            "role": "chatroom",
+            "gx": 1,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "口袋里的翻盖手机忽然震动了一下，门内似乎有微弱的 56K 拨号信号。",
+            "desc": "缩微阅读器显示极地测绘与熊色推理题，可发往【公共聊天室】求助。",
+            "dmNotes": "谜底【北极点/白熊】：+1 EXP、强制指令+1、止血宣纸书签。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": "chat_2f_polar",
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_chenpi_tea",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "2F-R06",
+            "templateId": "r2_gazetteer_elite",
+            "name": "潮湿地方志库",
+            "role": "elite_shard",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门底渗出刺骨寒气，隐约听见钢笔疾书与怪异的梦呓声。",
+            "desc": "墙角盘踞伪声夺喉的【窃声软蛭】，木桌摊着半成品草稿《留声海螺》。",
+            "dmNotes": "读草稿(+1 EXP)并动笔补完温和结尾，直接钙化为【留声海螺】。",
+            "fixedDiaryId": null,
+            "fixedShardId": "shard_2f_conch",
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "elite_voice_leech",
+              "hp": 8,
+              "maxHp": 8,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": [
+              {
+                "itemId": "item_crowbar",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "2F-R07",
+            "templateId": "r2_dutyroom",
+            "name": "夜间值班室",
+            "role": "normal",
+            "gx": 2,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "值班行军床与药箱，高概率搜出备用钥匙或热茶。",
+            "dmNotes": "安全补给点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_blood_bookmark",
+                "picked": false
+              },
+              {
+                "itemId": "item_sunny_soda",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "2F-R08",
+            "templateId": "r2_warhistory",
+            "name": "古战史阅览室",
+            "role": "normal",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门后隐约传来厚重书页啪嗒开合或器物磕碰的声响。",
+            "desc": "红黑两支《死兵团》正在互砍，潜行合上双方领队兵书(DC4)可一举清场获 +2 EXP。",
+            "dmNotes": "专属机制怪房。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "mob_dead_corps",
+              "hp": 12,
+              "maxHp": 12,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": [
+              {
+                "itemId": "key_2f",
+                "picked": false
+              },
+              {
+                "itemId": "item_blood_bookmark",
+                "picked": false
+              }
+            ]
+          }
+        ],
+        "corridors": [
+          {
+            "from": "2F-R01",
+            "to": "2F-R07",
+            "state": "locked"
+          },
+          {
+            "from": "2F-R01",
+            "to": "2F-R08",
+            "state": "open"
+          },
+          {
+            "from": "2F-R02",
+            "to": "2F-R03",
+            "state": "wall"
+          },
+          {
+            "from": "2F-R02",
+            "to": "2F-R04",
+            "state": "open"
+          },
+          {
+            "from": "2F-R03",
+            "to": "2F-R05",
+            "state": "open"
+          },
+          {
+            "from": "2F-R04",
+            "to": "2F-R05",
+            "state": "open"
+          },
+          {
+            "from": "2F-R04",
+            "to": "2F-R06",
+            "state": "wall"
+          },
+          {
+            "from": "2F-R05",
+            "to": "2F-R07",
+            "state": "open"
+          },
+          {
+            "from": "2F-R05",
+            "to": "2F-R08",
+            "state": "open"
+          },
+          {
+            "from": "2F-R06",
+            "to": "2F-R08",
+            "state": "open"
+          }
+        ]
+      },
+      {
+        "floor": 1,
+        "code": "FLOOR_01",
+        "callNumber": "LOBBY // 中央大厅",
+        "name": "1F 中央大厅",
+        "realm": "abyss",
+        "threat": "整备与现实出口",
+        "fixedLayout": false,
+        "anchored": false,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 3,
+        "gridRows": 3,
+        "rooms": [
+          {
+            "id": "1F-R01",
+            "templateId": "r1_elevator",
+            "name": "中央升降梯口",
+            "role": "entry",
+            "gx": 0,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝里透出老式电脑屏幕的微弱蓝光与低频电流声。",
+            "desc": "贯通全馆的黄铜升降梯。《图书管理员》在此核验：满 Lv.4 即放行乘梯直达 6F 决战。",
+            "dmNotes": "通往 6F 主干枢纽。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": {
+              "monsterId": "npc_librarian",
+              "hp": 99,
+              "maxHp": 99,
+              "weakened": false,
+              "defeated": false,
+              "isBoundEvent": true
+            },
+            "lootSlots": []
+          },
+          {
+            "id": "1F-R02",
+            "templateId": "r1_exit",
+            "name": "图书馆正门",
+            "role": "exit",
+            "gx": 2,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝外透进久违的现实白昼天光与隐约的仙江区街道车流声。",
+            "desc": "门外透进仙江区白光。推门即结束副本：救出程爱为【结局B】；未击败 BOSS 提前推门为【半途撤离结局A】。",
+            "dmNotes": "唯一现实出口。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_1f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "1F-R03",
+            "templateId": "r1_service",
+            "name": "总服务台与书车",
+            "role": "guide_desk",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门缝飘来淡淡的陈皮热茶与防蠹薄荷香片的气味。",
+            "desc": "经验保底点：若还差 1~2 EXP 未满 Lv.4，整理归还书车即可补齐！抽屉含常规补给。",
+            "dmNotes": "防卡关保底升 Lv.4。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "key_1f",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "1F-R04",
+            "templateId": "r1_chat_clock",
+            "name": "值班挂钟储物柜",
+            "role": "chatroom",
+            "gx": 2,
+            "gy": 1,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "口袋里的翻盖手机忽然震动了一下，门内似乎有微弱的 56K 拨号信号。",
+            "desc": "12小时内时针与分针重合次数题，可连线【公共聊天室】求助。",
+            "dmNotes": "谜底【11次】：+1 EXP、强制指令+1、热茶+香片。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": "chat_1f_clock",
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "1F-R05",
+            "templateId": "r1_lostfound",
+            "name": "失物招领处",
+            "role": "normal",
+            "gx": 0,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门框边缘空气轻微扭曲，漏出不属于这一层的陈旧灰尘或焦墨气息。",
+            "desc": "若 3F 未进过《万尘典当铺》，此处内侧木门连拉三次台灯绳可作为保底交易入口。",
+            "dmNotes": "决战前最后置换点。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "item_magic_eraser",
+                "picked": false
+              },
+              {
+                "itemId": "item_mustard_page",
+                "picked": false
+              }
+            ]
+          }
+        ],
+        "corridors": [
+          {
+            "from": "1F-R01",
+            "to": "1F-R05",
+            "state": "open"
+          },
+          {
+            "from": "1F-R02",
+            "to": "1F-R03",
+            "state": "open"
+          },
+          {
+            "from": "1F-R02",
+            "to": "1F-R04",
+            "state": "locked"
+          },
+          {
+            "from": "1F-R03",
+            "to": "1F-R05",
+            "state": "open"
+          }
+        ]
+      },
+      {
+        "floor": 0,
+        "code": "PROLOGUE_0F",
+        "callNumber": "SURFACE // 仙江区表界",
+        "name": "0F 仙江区表界",
+        "realm": "surface",
+        "threat": "表界整备",
+        "fixedLayout": true,
+        "anchored": true,
+        "elevatorUnlocked": false,
+        "shiftCount": 0,
+        "gridCols": 3,
+        "gridRows": 1,
+        "rooms": [
+          {
+            "id": "0F-R01",
+            "templateId": "r0_meetup",
+            "name": "自选碰头点",
+            "role": "entry",
+            "gx": 0,
+            "gy": 0,
+            "visited": true,
+            "intelRevealed": true,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "2009年冬，闻山市仙江区。接下委托的参战干员在此碰头，由楼友支招决定见面场所后，前往【程爱故居】与【表界闻知图书馆】。",
+            "dmNotes": "序幕享无限次【强制指令】，可分头行动。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": [
+              {
+                "itemId": "none",
+                "picked": false
+              },
+              {
+                "itemId": "none",
+                "picked": false
+              }
+            ]
+          },
+          {
+            "id": "0F-R02",
+            "templateId": "r0_home",
+            "name": "程爱故居",
+            "role": "normal",
+            "gx": 1,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门内静悄悄的，只有高大书架与陈年纸张的干涩气味。",
+            "desc": "闻山湖港—江潞滩老式公寓。满地稿纸、红牛罐与脑瘤手术单。搜查可得《羽花鸟》长篇、程爱的情报部职员卡（罗明首次得知），高难调查可察觉屋内无罗明生活痕迹；询问罗明获知失联经过与皮埃罗异化原委，随后罗明入队排末号位。",
+            "dmNotes": "离开前罗明携《双生投影仪》与【澄明之眼】入驻末号位。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          },
+          {
+            "id": "0F-R03",
+            "templateId": "r0_library_hq",
+            "name": "地下情报据点",
+            "role": "stairs_down",
+            "gx": 2,
+            "gy": 0,
+            "visited": false,
+            "intelRevealed": false,
+            "sensoryText": "门框边缘空气轻微扭曲，漏出不属于这一层的陈旧灰尘或焦墨气息。",
+            "desc": "表界图书馆地下档案室据点，BREAKER、塞伊拉值班，萧芷晗在场。对暗号【什么长】（答【玉米肠】即过）。获知馆规常识、收缴读书卷与 6F 剧变委托。可选 RP 自带读书卷奖【强制指令】，整备后推门入里界 5F。",
+            "dmNotes": "进入 5F 后自动切为里界暗色皮肤，强制指令转为共享有限次数。",
+            "fixedDiaryId": null,
+            "fixedShardId": null,
+            "puzzleId": null,
+            "puzzleSolved": false,
+            "portalType": null,
+            "portalTargetFloor": null,
+            "targetFloor": null,
+            "monster": null,
+            "lootSlots": []
+          }
+        ],
+        "corridors": [
+          {
+            "from": "0F-R01",
+            "to": "0F-R02",
+            "state": "open"
+          },
+          {
+            "from": "0F-R02",
+            "to": "0F-R03",
+            "state": "open"
+          }
+        ]
+      }
+    ],
+    "crossFloorLinks": [
+      {
+        "id": "link_0f_to_5f",
+        "type": "stairs",
+        "label": "进入里界 5F",
+        "fromFloor": 0,
+        "fromRoomId": "0F-R03",
+        "toFloor": 5,
+        "toRoomId": "5F-R01",
+        "bidirectional": false,
+        "discovered": false
+      },
+      {
+        "id": "link_stairs_5f_4f",
+        "type": "stairs",
+        "label": "书脊楼梯 (5F ↔ 4F)",
+        "fromFloor": 5,
+        "fromRoomId": "5F-R02",
+        "toFloor": 4,
+        "toRoomId": "4F-R01",
+        "bidirectional": true,
+        "discovered": false
+      },
+      {
+        "id": "link_stairs_4f_3f",
+        "type": "stairs",
+        "label": "书脊楼梯 (4F ↔ 3F)",
+        "fromFloor": 4,
+        "fromRoomId": "4F-R02",
+        "toFloor": 3,
+        "toRoomId": "3F-R01",
+        "bidirectional": true,
+        "discovered": false
+      },
+      {
+        "id": "link_stairs_3f_2f",
+        "type": "stairs",
+        "label": "书脊楼梯 (3F ↔ 2F)",
+        "fromFloor": 3,
+        "fromRoomId": "3F-R02",
+        "toFloor": 2,
+        "toRoomId": "2F-R01",
+        "bidirectional": true,
+        "discovered": false
+      },
+      {
+        "id": "link_stairs_2f_1f",
+        "type": "stairs",
+        "label": "书脊楼梯 (2F ↔ 1F)",
+        "fromFloor": 2,
+        "fromRoomId": "2F-R02",
+        "toFloor": 1,
+        "toRoomId": "1F-R01",
+        "bidirectional": true,
+        "discovered": false
+      },
+      {
+        "id": "link_5f_gate_6f",
+        "type": "stairs",
+        "label": "6F封锁铁门 (需Lv.4)",
+        "fromFloor": 5,
+        "fromRoomId": "5F-R01",
+        "toFloor": 6,
+        "toRoomId": "6F-R01",
+        "bidirectional": true,
+        "discovered": true
+      },
+      {
+        "id": "link_elev_1f_6f",
+        "type": "elevator",
+        "label": "中央升降梯 (1F ↔ 6F · 需Lv.4)",
+        "fromFloor": 1,
+        "fromRoomId": "1F-R01",
+        "toFloor": 6,
+        "toRoomId": "6F-R01",
+        "bidirectional": true,
+        "discovered": false
+      }
+    ]
+  }
+}

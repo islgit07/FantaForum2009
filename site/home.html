@@ -7,12 +7,12 @@
 <title>怪啖论坛 · 主页</title>
 <link rel="stylesheet" href="/assets/forum.css">
 <style>
-/* 论坛小工具：只显示名字 + 编号（01 02 这种） */
-#forum-tools .chan-card { display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
-#forum-tools .chan-card h3 { margin: 0; }
-#forum-tools .tool-no { font: 700 22px var(--mono); color: #7a828c; letter-spacing: 2px; transition: color .15s; }
-#forum-tools .chan-card:hover .tool-no { color: var(--red-hot); }
-@media (max-width: 640px) { #forum-tools .tool-no { font-size: 19px; } }
+/* 论坛小工具 / 论坛游戏：只显示名字 + 编号（01 02 这种），编号靠右 */
+#forum-tools .chan-card, #forum-games .chan-card { display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
+#forum-tools .chan-card h3, #forum-games .chan-card h3 { margin: 0; }
+#forum-tools .tool-no, #forum-games .tool-no { font: 700 22px var(--mono); color: #7a828c; letter-spacing: 2px; transition: color .15s; }
+#forum-tools .chan-card:hover .tool-no, #forum-games .chan-card:hover .tool-no { color: var(--red-hot); }
+@media (max-width: 640px) { #forum-tools .tool-no, #forum-games .tool-no { font-size: 19px; } }
 .home-module .module-note { margin: 0 0 10px; color: #8d99a7; font-size: 13px; }
 .site-foot .footer-link { margin-left: 10px; color: #9bd9ff; text-decoration: none; white-space: nowrap; }
 .site-foot .footer-link:hover { color: #fff; text-decoration: underline; }
@@ -226,7 +226,7 @@ function renderHome(d) {
   document.getElementById('friend-links').innerHTML =
     friendLink('/cuw.html', '闻山传媒大学') +
     friendLink('/wisu.html', '闻山市第二外国语学院') +
-    friendLink('/wwsu.html', '闻山大学') +
+    friendLink('/wsu.html', '闻山大学') +
     friendLink('/aad.html', '异常对策课');
   rankBox.innerHTML = d.ranking.length ? d.ranking.map(r =>
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +

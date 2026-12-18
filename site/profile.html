@@ -245,7 +245,7 @@ function renderSheet(u) {
       '<div class="ps-top"><span>个人主页 / PROFILE</span><span class="ps-tag">公开档案</span></div>' +
       '<div class="ps-body">' +
         '<div class="ps-identity">' +
-          '<img class="ps-avatar" src="' + FF.esc(u.avatar || '') + '" alt="头像">' +
+          '<img class="ps-avatar" src="' + FF.esc(u.avatar || '') + '" alt="头像" data-shade-user="' + FF.esc(u.id) + '">' +
           '<div><h1>' + FF.esc(u.nickname) + (u.banned ? ' <span class="ban-tag">已禁封</span>' : '') + (u.muted ? ' <span class="mute-tag">已禁言</span>' : '') + '</h1>' +
           '<div class="kicker cool">PLAYER / ' + FF.esc(u.playerName || '（匿名）') + '</div>' +
           followBtnHtml(u) +
@@ -290,7 +290,8 @@ function openAchPanel(u) {
   const got = u.achievements || {};
   const list = achDefs.map(a => {
     const on = !!got[a.id];
-    return '<div class="ach-item' + (on ? ' on' : '') + '">' +
+    /* 名字被 ellipsis 压缩，鼠标悬停时用原生 title 只显示全名 */
+    return '<div class="ach-item' + (on ? ' on' : '') + '" title="' + FF.esc(a.name) + '">' +
       '<span class="ico">' + FF.esc(on ? a.icon : '?') + '</span>' +
       '<span class="nm">' + FF.esc(a.name) + '</span></div>';
   }).join('');
@@ -392,7 +393,7 @@ function renderGbList(list) {
   if (!list.length) { box.innerHTML = '<p class="hint">还没有留言，来留下第一条吧。</p>'; return; }
   box.innerHTML = list.map(g => {
     const avatar = g.avatar
-      ? '<img class="gb-avatar" loading="lazy" decoding="async" src="' + FF.esc(g.avatar) + '" alt="">'
+      ? '<img class="gb-avatar" loading="lazy" decoding="async" src="' + FF.esc(g.avatar) + '" alt="" data-shade-user="' + FF.esc(g.authorId || '') + '">'
       : '<span class="gb-avatar gb-avatar-ph">' + FF.esc((g.author || '?').slice(0, 1)) + '</span>';
     const del = g.canDelete
       ? '<button class="btn ghost gb-del" type="button" data-id="' + FF.esc(g.id) + '">删除</button>'
@@ -517,7 +518,7 @@ async function loadGuestbook() {
       origin.querySelector('.origin-inner').innerHTML = '<p class="tz-card-line">管理员本员呵呵哒^_^</p>';
       const mq = document.createElement('div');
       mq.className = 'tz-marquee';
-      mq.innerHTML = '<span>★☆★ 欢迎光临 坛主的个人主页 ★☆★ 本站最佳浏览分辨率 800×600 ★☆★ 推荐使用 IE6.0 或 Netscape 4.7 浏览 ★☆★ 千禧纪元 · 2009 ★☆★</span>';
+      mq.innerHTML = '<span>★☆★ 欢迎光临 坛主的个人主页 ★☆★ 本站最佳浏览分辨率 800×600 ★☆★ 推荐使用 IE6.0 或 Netscape 4.7 浏览 ★☆★ 千禧纪元 · 2002 ★☆★</span>';
       $('sheet-box').insertAdjacentElement('beforebegin', mq);
       /* 漂浮弹窗：全端生成（手机为小尺寸版），可以叉掉 */
       setTimeout(() => spawnTzPop('系统提示', '恭喜您！您是本站第 <b style="color:#ed3828">444444</b> 位访客，已获得称号：盯梢者。'), 1600);

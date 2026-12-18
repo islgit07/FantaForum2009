@@ -5,7 +5,8 @@
 <link rel="icon" type="image/webp" href="/assets/openeye.webp">
 <title>怪啖论坛 · 管理后台</title>
 <link rel="stylesheet" href="/assets/forum.css">
-<body data-section="admin" data-section-name="管理后台">
+<link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
+</head><body data-section="admin" data-section-name="管理后台">
 <header id="site-header"></header>
 
 <div class="auth-win" id="gate" hidden>
@@ -75,7 +76,7 @@ function htmlOverview() {
 function htmlUsers() {
   return '<table class="table"><tr><th>头像</th><th>角色 / 玩家</th><th>阵营</th><th>状态</th><th>操作</th></tr>' +
     data.users.map(u => '<tr>' +
-      '<td>' + (u.avatar ? '<img class="thumb" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" data-view="' + FF.esc(u.avatar) + '" data-view-title="头像 · ' + FF.esc(u.nickname) + '" alt="头像（点击查看）">' : '') + '</td>' +
+      '<td>' + (u.avatar ? '<img class="thumb" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" data-view="' + FF.esc(u.avatar) + '" data-view-title="头像 · ' + FF.esc(u.nickname) + '" alt="头像（点击查看）" data-shade-user="' + FF.esc(u.id) + '">' : '') + '</td>' +
       '<td><b style="color:#ffd9cf">' + FF.esc(u.nickname) + '</b><br><span class="hint">玩家 ' + FF.esc(u.playerName) + '</span><br><span class="hint">' + FF.esc((u.public || {}).signature || '') + '</span></td>' +
       '<td>' + factionText(u.faction, u) + '</td>' +
       '<td>' + (u.banned ? '<span class="ban-tag">已禁封</span><br>' : '') + (FF.isUnknownUser(u) ? '未通过审核' : (STATUS_TEXT[u.status] || u.status)) + '<br><span class="hint">' + FF.fmtTime(u.createdAt) + '</span></td>' +
@@ -172,7 +173,8 @@ function htmlQuests() {
       '<td>' + questKindTag(q) + '</td>' +
       '<td>' + (q.status === 'closed' ? '已结案' : '进行中') + '</td>' +
       '<td>' + FF.esc(q.author || '—') + '</td>' +
-      '<td>' + (q.kind === 'main' ? (q.voteTotal || 0) + ' 票' : '—') + '</td>' +
+      '<td>' + (q.voteTotal ? q.voteTotal + ' 票' : '—') +
+        (q.participantCount ? '<br><span class="hint">报名 ' + q.participantCount + ' 人</span>' : '') + '</td>' +
       '<td class="hint">' + FF.fmtTime(q.createdAt) + '</td>' +
       '<td><div class="actions">' +
         '<button class="btn" type="button" data-quest-edit="' + FF.esc(q.id) + '">编辑</button>' +
@@ -185,16 +187,19 @@ function htmlQuests() {
     '<label class="lab">类型<select class="field" id="aq-kind"><option value="side">普通委托（白色标记）</option><option value="main">重要委托（红色标记）</option></select></label>' +
     '<label class="lab">委托标题<input class="field" id="aq-title" maxlength="80"></label>' +
     '<label class="lab">委托图片（可选）<input type="file" id="aq-file" accept="image/png,image/jpeg,image/webp"></label>' +
-    '<label class="lab">委托描述<textarea class="field" id="aq-desc" rows="6" maxlength="4000"></textarea></label>' +
+    '<label class="lab">委托描述<textarea class="field" id="aq-desc" rows="6" maxlength="10000"></textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="aq-md">使用 Markdown</label>' +
     '<label class="lab">委托地点<input class="field" id="aq-place" maxlength="120"></label>' +
     '<label class="lab">委托时间<input class="field" id="aq-when" maxlength="120"></label>' +
     '<label class="lab">委托要求<input class="field" id="aq-req" maxlength="600"></label>' +
-    '<label class="lab">异轨选项（仅重要委托，一行一个，可留空）<textarea class="field" id="aq-options" rows="3" maxlength="400"></textarea></label>' +
+    '<label class="lab">投票选项（一行一个，可留空，2~6 项）<textarea class="field" id="aq-options" rows="3" maxlength="400"></textarea></label>' +
+    '<label class="lab">投票开放时间（站点纪元，留空 = 立即开放）<input class="field" id="aq-vote-open" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<label class="lab">投票截止时间（站点纪元，留空 = 不设截止）<input class="field" id="aq-vote-close" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
     '<div style="margin-top:10px"><button class="btn primary" type="button" id="aq-go">发布委托</button></div></div>' +
     '<div class="profile-section"><h3>现有委托</h3><table class="table">' +
     '<tr><th>标题</th><th>类型</th><th>状态</th><th>委托人</th><th>投票</th><th>发布</th><th>操作</th></tr>' +
     (rows || '<tr><td colspan="7" class="hint">还没有委托</td></tr>') + '</table>' +
-    '<p class="hint" style="margin-top:8px">重要委托的发现在这里可改；带投票记录的委托只能改选项文字，不能增删选项。</p></div>';
+    '<p class="hint" style="margin-top:8px">委托人、投票选项与开放时间都可在此修改；已有投票记录时只能改选项文字，不能增删选项。</p></div>';
 }
 
 function bindQuests() {
@@ -224,15 +229,28 @@ function bindQuests() {
     const desc = document.getElementById('aq-desc').value.trim();
     if (!title || !desc) { statusEl.textContent = '请填写委托标题与委托描述。'; return; }
     const options = document.getElementById('aq-options').value.split('\n').map(x => x.trim()).filter(Boolean);
+    const openRaw = document.getElementById('aq-vote-open').value;
+    const closeRaw = document.getElementById('aq-vote-close').value;
+    const aqOpen = FF.parseEraTime(openRaw), aqClose = FF.parseEraTime(closeRaw);
+    if (Number.isNaN(aqOpen) || Number.isNaN(aqClose)) {
+      statusEl.textContent = '投票时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (aqOpen && aqClose && aqClose <= aqOpen) {
+      statusEl.textContent = '投票截止时间需要晚于开放时间。'; return;
+    }
     go.disabled = true;
     try {
       await FF.api('/api/quests', { body: {
         kind, title, desc,
+        markdown: document.getElementById('aq-md').checked,
         place: document.getElementById('aq-place').value.trim(),
         when: document.getElementById('aq-when').value.trim(),
         requirements: document.getElementById('aq-req').value.trim(),
         image: questAdminCover || '',
-        options
+        options,
+        vote: options.length > 0,
+        voteOpenAt: aqOpen,
+        voteCloseAt: aqClose
       } });
       statusEl.textContent = '委托已发布。';
       questAdminCover = '';
@@ -271,16 +289,24 @@ async function openQuestEditor(id) {
     '<label class="lab">状态<select class="field" id="eq-status">' +
       '<option value="open"' + (q.status === 'open' ? ' selected' : '') + '>进行中</option>' +
       '<option value="closed"' + (q.status === 'closed' ? ' selected' : '') + '>已结案</option></select></label>' +
+    '<label class="lab">委托人<select class="field" id="eq-author">' +
+      '<option value=""' + (!q.rawAuthorId ? ' selected' : '') + '>委托发布处（匿名）</option>' +
+      (data.users || []).map(u => '<option value="' + FF.esc(u.id) + '"' + (u.id === q.rawAuthorId ? ' selected' : '') + '>' +
+        FF.esc((u.nickname || u.playerName || u.id) + (u.playerName ? '（玩家 ' + u.playerName + '）' : '')) + '</option>').join('') +
+    '</select></label>' +
     '<label class="lab">委托标题<input class="field" id="eq-title" maxlength="80" value="' + FF.esc(q.title) + '"></label>' +
     '<label class="lab">封面<input type="file" id="eq-file" accept="image/png,image/jpeg,image/webp"></label>' +
     '<div style="margin-top:6px"><img src="' + FF.esc(q.cover) + '" alt="当前封面" style="width:96px;height:96px;object-fit:cover;border:1px solid #ad2217"></div>' +
     '<label class="lab" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="eq-clear"> 清空封面（用默认图标）</label>' +
-    '<label class="lab">委托描述<textarea class="field" id="eq-desc" rows="7" maxlength="4000">' + FF.esc(q.desc) + '</textarea></label>' +
+    '<label class="lab">委托描述<textarea class="field" id="eq-desc" rows="7" maxlength="10000">' + FF.esc(q.desc) + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="eq-md"' + (q.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
     '<label class="lab">委托地点<input class="field" id="eq-place" maxlength="120" value="' + FF.esc(q.place) + '"></label>' +
     '<label class="lab">委托时间<input class="field" id="eq-when" maxlength="120" value="' + FF.esc(q.when) + '"></label>' +
     '<label class="lab">委托要求<input class="field" id="eq-req" maxlength="600" value="' + FF.esc(q.requirements) + '"></label>' +
-    '<label class="lab">异轨选项（一行一个，可留空）<textarea class="field" id="eq-options" rows="3" maxlength="400">' +
+    '<label class="lab">投票选项（一行一个，可留空，2~6 项）<textarea class="field" id="eq-options" rows="3" maxlength="400">' +
       FF.esc((q.votes || []).map(v => v.label).join('\n')) + '</textarea></label>' +
+    '<label class="lab">投票开放时间（站点纪元，留空 = 立即开放）<input class="field" id="eq-vote-open" value="' + FF.esc(FF.eraInput(q.voteOpenAt)) + '" placeholder="2009-11-25 20:00" maxlength="16" autocomplete="off"></label>' +
+    '<label class="lab">投票截止时间（站点纪元，留空 = 不设截止）<input class="field" id="eq-vote-close" value="' + FF.esc(FF.eraInput(q.voteCloseAt)) + '" placeholder="2009-11-26 20:00" maxlength="16" autocomplete="off"></label>' +
     '<div style="margin-top:12px;display:flex;gap:8px"><button class="btn primary" type="button" id="eq-go">保存</button></div>' +
     '<p class="status" id="eq-status-note"></p>', true);
 
@@ -294,15 +320,27 @@ async function openQuestEditor(id) {
 
   back.querySelector('#eq-go').onclick = async () => {
     const note = back.querySelector('#eq-status-note');
+    const eqOpen = FF.parseEraTime(back.querySelector('#eq-vote-open').value);
+    const eqClose = FF.parseEraTime(back.querySelector('#eq-vote-close').value);
+    if (Number.isNaN(eqOpen) || Number.isNaN(eqClose)) {
+      note.textContent = '投票时间请按「2009-11-25 20:00」填写（站点纪元）。'; return;
+    }
+    if (eqOpen && eqClose && eqClose <= eqOpen) {
+      note.textContent = '投票截止时间需要晚于开放时间。'; return;
+    }
     const body = {
       kind: back.querySelector('#eq-kind').value,
       status: back.querySelector('#eq-status').value,
       title: back.querySelector('#eq-title').value.trim(),
       desc: back.querySelector('#eq-desc').value.trim(),
+      markdown: back.querySelector('#eq-md').checked,
       place: back.querySelector('#eq-place').value.trim(),
       when: back.querySelector('#eq-when').value.trim(),
       requirements: back.querySelector('#eq-req').value.trim(),
-      options: back.querySelector('#eq-options').value.split('\n').map(x => x.trim()).filter(Boolean)
+      options: back.querySelector('#eq-options').value.split('\n').map(x => x.trim()).filter(Boolean),
+      authorId: back.querySelector('#eq-author').value || null,
+      voteOpenAt: eqOpen,
+      voteCloseAt: eqClose
     };
     if (back.querySelector('#eq-clear').checked) body.cover = '';
     else if (cover) body.cover = cover;
@@ -428,6 +466,7 @@ function openThreadEdit(t) {
     '<h3 style="margin:0 0 12px;color:#ff5940">编辑帖子 · ' + FF.esc(t.title) + '</h3>' +
     '<label class="lab">标题<input class="field" id="et-title" maxlength="120" value="' + FF.esc(t.title) + '"></label>' +
     '<label class="lab">正文<textarea class="field" id="et-body" rows="10" maxlength="5000">' + FF.esc(t.body) + '</textarea></label>' +
+    '<label class="ff-md-choice"><input type="checkbox" id="et-md"' + (t.markdown ? ' checked' : '') + '>使用 Markdown</label>' +
     '<label class="lab">移动到频道<select class="field" id="et-channel">' +
       (data.channels || []).map(c => '<option value="' + FF.esc(c.id) + '"' + (c.id === t.channelId ? ' selected' : '') + '>' + FF.esc(c.name) + '</option>').join('') +
     '</select></label>' +
@@ -447,7 +486,7 @@ function openThreadEdit(t) {
     try {
       await FF.api('/api/admin/threads/' + encodeURIComponent(t.id) + '/edit', { body: {
         title: back.querySelector('#et-title').value.trim(),
-        body: back.querySelector('#et-body').value.trim(),
+        body: back.querySelector('#et-body').value.trim(), markdown: back.querySelector('#et-md').checked,
         channelId: back.querySelector('#et-channel').value,
         authorMode, authorId, author
       } });

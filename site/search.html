@@ -57,7 +57,7 @@ function hl(s, q) {
 }
 function userCard(u, q) {
   const avatar = u.avatar
-    ? '<img class="su-avatar" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" alt="头像">'
+    ? '<img class="su-avatar" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" alt="头像" data-shade-user="' + FF.esc(u.id) + '">'
     : '<span class="su-avatar avatar-ph">' + FF.esc(String(u.nickname || '?').slice(0, 1)) + '</span>';
   return '<a class="su-card" href="profile.html?id=' + FF.esc(u.id) + '">' + avatar +
     '<span class="su-main"><b>' + hl(u.nickname, q) + '</b>' + (u.banned ? ' <span class="ban-tag">已禁封</span>' : '') +
@@ -67,7 +67,7 @@ function userCard(u, q) {
 /* 「你可能认识的人」：同玩家 → 同阵营 → 其他，固定一行 */
 function suggestCard(u) {
   const avatar = u.avatar
-    ? '<img class="sg-avatar" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" alt="头像">'
+    ? '<img class="sg-avatar" loading="lazy" decoding="async" src="' + FF.esc(u.avatar) + '" alt="头像" data-shade-user="' + FF.esc(u.id) + '">'
     : '<span class="sg-avatar avatar-ph">' + FF.esc(String(u.nickname || '?').slice(0, 1)) + '</span>';
   return '<a class="sg-card" href="profile.html?id=' + FF.esc(u.id) + '">' + avatar +
     '<span class="sg-main"><b>' + FF.esc(u.nickname) + '</b>' + (u.banned ? ' <span class="ban-tag">已禁封</span>' : '') + '</span></a>';

@@ -1,0 +1,71 @@
+/**
+ * 【皮肤 01 · 明亮式样】SURFACE // 表界旧馆棕米复古 Y2K 风
+ * 适用：0F 仙江区表界默认皮肤（支持顶部手动锁定）
+ * 基调：旧书页暖米白 + 焦茶深棕硬边 + 1-bit 棋盘网点硬投影 + 印泥暗红/古铜青点缀
+ */
+:root,
+[data-theme="surface"] {
+  --bg-canvas: #efe8d8;
+  --bg-grid-fine: rgba(58, 38, 24, 0.07);
+  --bg-grid-major: rgba(58, 38, 24, 0.16);
+  --bg-panel: #faf5ea;
+  --bg-panel-alt: #f1e9d8;
+  --bg-panel-elevated: #fffdf8;
+  --bg-header: #2b1d14;
+  --fg-header: #faf5ea;
+
+  --fg-primary: #241811;
+  --fg-secondary: #5c4636;
+  --fg-muted: #8a7360;
+  --fg-inverse: #faf5ea;
+
+  --border-strong: #241811;
+  --border-mid: #7d6552;
+  --border-subtle: #cbbba4;
+
+  /* 严格双核高反差强调色预算 */
+  --accent-primary: #1d6b5e;       /* 古铜松石青：锚定导览台、安全通路、系统确认 */
+  --accent-primary-fg: #faf5ea;
+  --accent-danger: #b23324;        /* 借阅印泥红：当前坐标、上锁门、原体高危、扣血 */
+  --accent-danger-fg: #fffdf8;
+  --accent-amber: #a86214;         /* 烫金琥珀：读书卷印记、钥匙、目录残页 */
+  --accent-portal: #5e3582;        /* 异变暗紫：典当铺/跨层特殊门 */
+
+  /* 3D 共面楼层板与房间贴片专属变量 */
+  --slab-bg: rgba(250, 245, 234, 0.94);
+  --slab-bg-inactive: rgba(238, 230, 214, 0.76);
+  --slab-border: #2b1d14;
+  --slab-thickness: #b5a187;
+  --slab-grid: rgba(58, 38, 24, 0.11);
+  --slab-watermark-stroke: rgba(43, 29, 20, 0.18);
+
+  --room-bg-visited: #fffdf8;
+  --room-bg-fog: #e2d7c1;
+  --room-bg-current: #b23324;
+  --room-fg-current: #fffdf8;
+  --room-bg-guide: #dcece8;
+  --room-bg-stairs: #e4ebd8;
+  --room-bg-elite: #f7dfd9;
+  --room-border: #241811;
+  --room-side-shade: #9e8970;
+
+  /* 1-bit 2x2 棋盘有序网点阴影图案（棕褐色数字印刷质感） */
+  --dither-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect x='0' y='0' width='2' height='2' fill='%233a2618' fill-opacity='0.35'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%233a2618' fill-opacity='0.35'/%3E%3C/svg%3E");
+  --dither-accent-strip: repeating-linear-gradient(
+    90deg,
+    #2b1d14 0px,
+    #2b1d14 6px,
+    transparent 6px,
+    transparent 10px,
+    #b23324 10px,
+    #b23324 14px,
+    transparent 14px,
+    transparent 18px
+  );
+
+  --ruler-tick: rgba(43, 29, 20, 0.42);
+  --crosshair-color: rgba(43, 29, 20, 0.65);
+  --osc-line-safe: #1d6b5e;
+  --osc-line-warn: #b23324;
+  --avatar-paper-light: #f7f1e3;
+}
