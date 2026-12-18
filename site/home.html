@@ -204,7 +204,7 @@ function renderHome(d) {
   const TABLE_URL = 'https://trpg.xn--szrw0ciynt60c.cn/';
   const card = (href, title, no, desc, extra='') =>
     '<a class="chan-card" href="' + href + '"' + extra + '>' +
-      '<div><h3>' + title + '</h3><div class="desc">' + desc + '</div></div>' +
+      '<h3>' + title + '</h3>' +
       '<span class="tool-no">' + no + '</span>' +
     '</a>';
   toolBox.innerHTML =
@@ -219,17 +219,15 @@ function renderHome(d) {
     card('/wolf.html', '狼人杀', '02', '多人语音狼人杀') +
     card('/soup.html', '海龟汤', '03', '主持人和玩家共同推理') +
     card('/spy.html', '谁是卧底', '04', '描述版与问答版玩法') +
-    card('/bar.html', '酒吧', '05', '酒诡双人互动游戏');
+    card('/bar.html', '酒吧', '05', '酒诡双人互动游戏') +
+    card('/candy.html', '猫薄荷糖店', '06', '论坛小游戏');
   const friendLink = (href, title, extra='') =>
     '<a class="footer-link" href="' + href + '"' + extra + '>' + title + '</a>';
   document.getElementById('friend-links').innerHTML =
     friendLink('/cuw.html', '闻山传媒大学') +
     friendLink('/wisu.html', '闻山市第二外国语学院') +
     friendLink('/wwsu.html', '闻山大学') +
-    friendLink('/aad.html', '异常对策课') +
-    friendLink('/library.html', '闻知图书馆') +
-    friendLink('/music', 'GR4VES 音像店') +
-    friendLink('/candy.html', '猫薄荷糖店');
+    friendLink('/aad.html', '异常对策课');
   rankBox.innerHTML = d.ranking.length ? d.ranking.map(r =>
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +
       (r.isNew ? '<span class="tag-new">new</span>' : '') + '</a>' +
