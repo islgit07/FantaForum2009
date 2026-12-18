@@ -13,6 +13,15 @@
 #forum-tools .tool-no { font: 700 22px var(--mono); color: #7a828c; letter-spacing: 2px; transition: color .15s; }
 #forum-tools .chan-card:hover .tool-no { color: var(--red-hot); }
 @media (max-width: 640px) { #forum-tools .tool-no { font-size: 19px; } }
+.home-module .module-note { margin: 0 0 10px; color: #8d99a7; font-size: 13px; }
+.home-module .chan-card { min-height: 68px; gap: 12px; }
+.home-module .chan-card .desc { margin-top: 5px; color: #8995a3; font-size: 12px; line-height: 1.45; }
+@media (max-width: 640px) {
+  .home-module .chan-grid { grid-template-columns: 1fr; gap: 8px; }
+  .home-module .chan-card { min-height: 60px; padding: 12px 13px; }
+  .home-module .chan-card .desc { font-size: 12px; }
+}
+
 
 /* 距离新的一天倒计时（千禧年 CRT 风） */
 .cd-body { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 20px 12px 18px; }
@@ -66,6 +75,16 @@
 @media (prefers-reduced-motion: reduce) { .notice-ticker .nt-track { animation: none; transform: none; } .notice-ticker .nt-tag { animation: none; } }
 @media (max-width: 560px) { .notice-ticker .nt-tag { font-size: 11px; padding: 0 8px; letter-spacing: 1px; } .notice-ticker .nt-item { font-size: 12.5px; } }
 
+/* 手机端通知条：改为静态自动换行，保证文案与链接始终可见可点 */
+@media (max-width: 720px) {
+  .notice-ticker { height: auto; min-height: 38px; align-items: stretch; padding: 6px 0; }
+  .notice-ticker .nt-tag { height: auto; align-self: stretch; }
+  .notice-ticker .nt-view { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .notice-ticker .nt-track { position: static; display: block; width: 100%; white-space: normal; animation: none !important; transform: none !important; }
+  .notice-ticker .nt-item { display: block; white-space: normal; line-height: 1.7; padding: 2px 10px; }
+  .notice-ticker .nt-item .nt-go { display: inline-block; margin-top: 4px; }
+}
+
 /* 跨夜彩蛋：不肯进入新的一天 */
 html.egg-red, html.egg-red body, html.egg-red body * { color: #ed3828 !important; text-shadow: 0 0 8px #ed382844 !important; }
 button.egg-pressed { transform: translateY(2px) scale(.97); filter: brightness(.5); box-shadow: none; pointer-events: none; }
@@ -116,9 +135,19 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
       </div>
     </section>
 
-    <section class="win" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">论坛小工具</span><span class="corner" id="tool-zero-x" aria-hidden="true" title="关闭">×</span></div>
-      <div class="win-body"><div class="chan-grid" id="forum-tools"></div></div>
+    <section class="win home-module" style="margin-bottom:16px">
+      <div class="win-bar"><span class="bar-title">论坛工具</span><span class="corner" id="tool-zero-x" aria-hidden="true" title="关闭">×</span></div>
+      <div class="win-body"><p class="module-note">资料制作、编辑和论坛辅助工具</p><div class="chan-grid" id="forum-tools"></div></div>
+    </section>
+
+    <section class="win home-module" style="margin-bottom:16px">
+      <div class="win-bar"><span class="bar-title">论坛游戏</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-body"><p class="module-note">多人游戏和互动玩法</p><div class="chan-grid" id="forum-games"></div></div>
+    </section>
+
+    <section class="win home-module" style="margin-bottom:16px">
+      <div class="win-bar"><span class="bar-title">友情链接</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-body"><p class="module-note">论坛世界中的学校、机构和独立页面</p><div class="chan-grid" id="friend-links"></div></div>
     </section>
 
     <div class="home-grid">
@@ -172,65 +201,35 @@ function renderHome(d) {
           ? '<span class="new">NEW ' + FF.esc(c.latestThread.title) + '</span>'
           : '') + '</div>' +
     '</a>').join('') : '<p class="hint">暂无频道。</p>';
-  /* 怪啖跑团（原菠萝跑团魔改版）：独立子域，nginx 走论坛 SSO 鉴权 */
+  /* 首页入口按用途分组：工具、游戏、友情链接 */
   const TABLE_URL = 'https://trpg.xn--szrw0ciynt60c.cn/';
-  toolBox.innerHTML = '<a class="chan-card" href="identity.html">' +
-    '<h3>异常对策课</h3>' +
-    '<span class="tool-no">01</span>' +
-    '</a>' +
-    '<a class="chan-card" href="' + TABLE_URL + '" target="_blank" rel="noopener">' +
-    '<h3>怪啖跑团</h3>' +
-    '<span class="tool-no">02</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/apps/shiye/index.html?v=1.7.4" target="_blank" rel="noopener">' +
-    '<h3>拾页资料制作</h3>' +
-    '<span class="tool-no">03</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/map.html">' +
-    '<h3>缺德地图</h3>' +
-    '<span class="tool-no">04</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/card.html">' +
-    '<h3>TCG制卡器</h3>' +
-    '<span class="tool-no">05</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/canvas.html">' +
-    '<h3>涂鸦墙</h3>' +
-    '<span class="tool-no">07</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/xmas.html">' +
-    '<h3>圣诞贺卡</h3>' +
-    '<span class="tool-no">08</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/photos.html">' +
-    '<h3>照片墙</h3>' +
-    '<span class="tool-no">09</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/wolf.html">' +
-    '<h3>狼人杀</h3>' +
-    '<span class="tool-no">10</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/soup.html">' +
-    '<h3>海龟汤</h3>' +
-    '<span class="tool-no">11</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/spy.html">' +
-    '<h3>谁是卧底</h3>' +
-    '<span class="tool-no">12</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/bar.html">' +
-    '<h3>酒吧</h3>' +
-    '<span class="tool-no">13</span>' +
-    '</a>' +
-    '<a class="chan-card" href="/candy.html">' +
-    '<h3>猫薄荷糖店</h3>' +
-    '<span class="tool-no">14</span>' +
+  const card = (href, title, no, desc, extra='') =>
+    '<a class="chan-card" href="' + href + '"' + extra + '>' +
+      '<div><h3>' + title + '</h3><div class="desc">' + desc + '</div></div>' +
+      '<span class="tool-no">' + no + '</span>' +
     '</a>';
-    /* 工具6「闻知图书馆」按用户要求暂时隐藏：上线时删掉这段注释，并把上面 '</a>'; 改回 '</a>' +
-    + '<a class="chan-card" href="/library.html">' +
-    '<h3>闻知图书馆</h3><span class="tool-no">06</span>' +
-    '</a>'
-    */
+  toolBox.innerHTML =
+    card('/apps/shiye/index.html?v=1.7.4', '拾页资料制作', '01', '制作和整理资料页面', ' target="_blank" rel="noopener"') +
+    card('/map.html', '缺德地图', '02', '论坛地图与地点标记') +
+    card('/card.html', 'TCG制卡器', '03', '制作卡牌和自定义卡面') +
+    card('/canvas.html', '涂鸦墙', '04', '多人协作涂鸦画板') +
+    card('/xmas.html', '圣诞贺卡', '05', '制作节日贺卡') +
+    card('/photos.html', '照片墙', '06', '上传和浏览论坛照片');
+  document.getElementById('forum-games').innerHTML =
+    card(TABLE_URL, '怪啖跑团', '01', '多人跑团和主持人面板', ' target="_blank" rel="noopener"') +
+    card('/wolf.html', '狼人杀', '02', '多人语音狼人杀') +
+    card('/soup.html', '海龟汤', '03', '主持人和玩家共同推理') +
+    card('/spy.html', '谁是卧底', '04', '描述版与问答版玩法') +
+    card('/bar.html', '酒吧', '05', '酒诡双人互动游戏');
+  document.getElementById('friend-links').innerHTML =
+    card('/cuw.html', '闻山传媒大学', '01', 'Communication University of Wenshan') +
+    card('/wisu.html', '闻山市第二外国语学院', '02', 'Wenshan International Studies University') +
+    card('/wwsu.html', '闻山大学', '03', '闻山地区高校网站') +
+    card('/aad.html#certificate', '异常对策课', '04', '官网与对策科证件制作') +
+    card('/guard.html', '保安室', '05', '夜间巡查记录') +
+    card('/library.html', '闻知图书馆', '06', '立体沙盘与馆藏页面') +
+    card('/music', 'GR4VES 音像店', '07', '论坛音像店与共享曲库') +
+    card('/candy.html', '猫薄荷糖店', '08', '论坛里的独立商店');
   rankBox.innerHTML = d.ranking.length ? d.ranking.map(r =>
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +
       (r.isNew ? '<span class="tag-new">new</span>' : '') + '</a>' +
