@@ -31,3 +31,10 @@ Thumbs.db
 *.tmp
 _last_backup.txt
 srv_md5.txt
+
+# 服务器历史备份文件
+*.before*
+*.bak*
+*.stage*
+.bar-before-*
+
