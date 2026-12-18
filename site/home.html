@@ -14,6 +14,9 @@
 #forum-tools .chan-card:hover .tool-no { color: var(--red-hot); }
 @media (max-width: 640px) { #forum-tools .tool-no { font-size: 19px; } }
 .home-module .module-note { margin: 0 0 10px; color: #8d99a7; font-size: 13px; }
+.site-foot .footer-link { margin-left: 10px; color: #9bd9ff; text-decoration: none; white-space: nowrap; }
+.site-foot .footer-link:hover { color: #fff; text-decoration: underline; }
+@media (max-width: 640px) { .site-foot { line-height: 1.9; } .site-foot .footer-link { display: inline-block; margin-left: 8px; } }
 .home-module .chan-card { min-height: 68px; gap: 12px; }
 .home-module .chan-card .desc { margin-top: 5px; color: #8995a3; font-size: 12px; line-height: 1.45; }
 @media (max-width: 640px) {
@@ -137,18 +140,14 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
 
     <section class="win home-module" style="margin-bottom:16px">
       <div class="win-bar"><span class="bar-title">论坛工具</span><span class="corner" id="tool-zero-x" aria-hidden="true" title="关闭">×</span></div>
-      <div class="win-body"><p class="module-note">资料制作、编辑和论坛辅助工具</p><div class="chan-grid" id="forum-tools"></div></div>
+      <div class="win-body"><div class="chan-grid" id="forum-tools"></div></div>
     </section>
 
     <section class="win home-module" style="margin-bottom:16px">
       <div class="win-bar"><span class="bar-title">论坛游戏</span><span class="corner" aria-hidden="true">×</span></div>
-      <div class="win-body"><p class="module-note">多人游戏和互动玩法</p><div class="chan-grid" id="forum-games"></div></div>
+      <div class="win-body"><div class="chan-grid" id="forum-games"></div></div>
     </section>
 
-    <section class="win home-module" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">友情链接</span><span class="corner" aria-hidden="true">×</span></div>
-      <div class="win-body"><p class="module-note">论坛世界中的学校、机构和独立页面</p><div class="chan-grid" id="friend-links"></div></div>
-    </section>
 
     <div class="home-grid">
       <section class="win" id="channels">
@@ -163,7 +162,7 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
   </main>
 </div>
 
-<footer class="site-foot">本日活跃人数：<span id="today-visits">—</span>人　｜　致谢@苏英璃@Maru@苏南</footer>
+<footer class="site-foot">本日活跃人数：<span id="today-visits">—</span>人　｜　友情链接：<span id="friend-links"></span></footer>
 
 <script src="/assets/forum.js"></script>
 <script>
@@ -221,15 +220,16 @@ function renderHome(d) {
     card('/soup.html', '海龟汤', '03', '主持人和玩家共同推理') +
     card('/spy.html', '谁是卧底', '04', '描述版与问答版玩法') +
     card('/bar.html', '酒吧', '05', '酒诡双人互动游戏');
+  const friendLink = (href, title, extra='') =>
+    '<a class="footer-link" href="' + href + '"' + extra + '>' + title + '</a>';
   document.getElementById('friend-links').innerHTML =
-    card('/cuw.html', '闻山传媒大学', '01', 'Communication University of Wenshan') +
-    card('/wisu.html', '闻山市第二外国语学院', '02', 'Wenshan International Studies University') +
-    card('/wwsu.html', '闻山大学', '03', '闻山地区高校网站') +
-    card('/aad.html', '异常对策课', '04', '异常对策课官网') +
-    card('/guard.html', '保安室', '05', '夜间巡查记录') +
-    card('/library.html', '闻知图书馆', '06', '立体沙盘与馆藏页面') +
-    card('/music', 'GR4VES 音像店', '07', '论坛音像店与共享曲库') +
-    card('/candy.html', '猫薄荷糖店', '08', '论坛里的独立商店');
+    friendLink('/cuw.html', '闻山传媒大学') +
+    friendLink('/wisu.html', '闻山市第二外国语学院') +
+    friendLink('/wwsu.html', '闻山大学') +
+    friendLink('/aad.html', '异常对策课') +
+    friendLink('/library.html', '闻知图书馆') +
+    friendLink('/music', 'GR4VES 音像店') +
+    friendLink('/candy.html', '猫薄荷糖店');
   rankBox.innerHTML = d.ranking.length ? d.ranking.map(r =>
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +
       (r.isNew ? '<span class="tag-new">new</span>' : '') + '</a>' +
@@ -345,4 +345,5 @@ setInterval(cdTick, 1000);
 </script>
 </body>
 </html>
+
 
