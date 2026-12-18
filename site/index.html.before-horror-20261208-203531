@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/webp" href="/assets/openeye.webp">
+<title>怪啖论坛 · 公共聊天室</title>
+<link rel="stylesheet" href="/assets/forum.css">
+<body data-section="chat" data-section-name="公共聊天室">
+<header id="site-header"></header>
+
+<div class="layout">
+  <main>
+    <section class="win">
+      <div class="win-bar">
+        <span class="bar-title">公共聊天室</span>
+        <span class="bar-sub">PUBLIC CHAT / LIVE</span>
+        <a class="arch-entry" id="arch-entry" href="chat-archive.html" hidden title="查看聊天存档">存档</a>
+        <span class="corner" aria-hidden="true">×</span>
+      </div>
+      <div class="chat-log scan" id="chat-log" aria-live="polite"></div>
+      <div class="chat-gate" id="chat-gate" hidden>
+        <h2 id="gate-title">登入怪啖论坛</h2>
+        <p class="hint" id="gate-note">聊天室发言与怪谈投稿需要已注册并通过审核的账号。</p>
+        <div class="actions">
+          <button class="btn primary" type="button" id="gate-login">登入</button>
+          <a class="btn" href="register.html">创建账号（制卡工具）</a>
+        </div>
+        <p class="status" id="gate-status" role="status"></p>
+      </div>
+      <form class="chat-input" id="chat-form" hidden>
+        <textarea class="field" id="chat-text" maxlength="500" placeholder="说点什么……（Enter 发送，Shift + Enter 换行）"></textarea>
+        <button class="btn" type="button" id="chat-emoji" title="表情包">表情</button>
+        <button class="btn primary" type="submit" id="chat-send">发送</button>
+      </form>
+    </section>
+  </main>
+
+  <aside class="side">
+    <section class="win">
+      <div class="win-bar"><span class="bar-title">当前账号</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-body" id="me-box"></div>
+    </section>
+    <section class="win">
+      <div class="win-bar"><span class="bar-title">公告栏</span><span class="bar-sub">NOTICE</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-body">
+        <div id="motd"></div>
+      </div>
+    </section>
+    <section class="win">
+      <div class="win-bar"><span class="bar-title">当前在线</span><span class="bar-sub">ONLINE</span><span class="online-badge" id="online-count" title="当前在线人数"><i class="dot"></i>在线 —</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-body"><ul class="mini-list online-list" id="online-list"></ul></div>
+    </section>
+  </aside>
+</div>
+
+<script src="/assets/forum.js"></script>
+<script>
+'use strict';
+const log = document.getElementById('chat-log');
+const gate = document.getElementById('chat-gate');
+const gateTitle = document.getElementById('gate-title');
+const gateNote = document.getElementById('gate-note');
+const gateStatus = document.getElementById('gate-status');
+const form = document.getElementById('chat-form');
+const input = document.getElementById('chat-text');
+const meBox = document.getElementById('me-box');
+const onlineList = document.getElementById('online-list');
+const motdEl = document.getElementById('motd');
+const onlineEl = document.getElementById('online-count');
+let lastId = 0;
+let stick = true;
+
+/* 在线状态：初值来自 /api/online，之后由 SSE 的 online 事件实时刷新
+   徽标显示总人数（登入 + 访客），下方名单只列登入成员的网名 */
+function setOnline(d) {
+  if (!d || typeof d.count !== 'number') return;
+  onlineEl.innerHTML = '<i class="dot"></i>在线 ' + d.count + ' 人';
+  onlineEl.title = '当前在线 ' + d.count + ' 人（登入 ' + (d.members || 0) + ' 人 · 访客 ' + (d.guests || 0) + ' 人）';
+  const names = Array.isArray(d.names) ? d.names : [];
+  onlineList.innerHTML = names.length
+    ? names.map(n => '<li>' + FF.esc(n) + '</li>').join('')
+    : '<li><span class="hint">' + ((d.guests || 0) > 0 ? '暂无登入成员（访客 ' + d.guests + ' 人）' : '暂无成员在线') + '</span></li>';
+}
+
+/* 公告栏：管理员输入的每一行渲染成一条，沿用 mini-list 的虚线分隔与 hint 文字样式 */
+function renderMotd(value) {
+  const lines = String(value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  motdEl.innerHTML = lines.length
+    ? '<ul class="mini-list">' + lines.map(line => '<li><span class="hint">' + FF.esc(line) + '</span></li>').join('') + '</ul>'
+    : '';
+}
+
+FF.bindProfileClicks(log);
+log.addEventListener('scroll', () => { stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 40; });
+
+function appendMsg(msg) {
+  if (msg.id <= lastId) return;
+  lastId = msg.id;
+  const emptyHint = log.querySelector('.arch-empty');
+  if (emptyHint) emptyHint.remove();
+  log.appendChild(FF.msgRow(msg));
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+/* 存档入口：标题栏上的小按钮，手机端也不占聊天区空间（新增：聊天存档功能） */
+async function renderArchiveEntry() {
+  const entry = document.getElementById('arch-entry');
+  try {
+    const list = await FF.api('/api/chat/archives');
+    if (!list.length) { entry.hidden = true; return; }
+    const total = list.reduce((s, a) => s + (a.count || 0), 0);
+    entry.textContent = '存档 ' + total;
+    entry.title = '查看 ' + list.length + ' 卷聊天存档，共 ' + total + ' 条消息';
+    entry.hidden = false;
+  } catch (e) { entry.hidden = true; }
+}
+async function loadMessages() {
+  const list = await FF.api('/api/messages');
+  if (!list.length) {
+    log.innerHTML = '<div class="msg system arch-empty"><div class="body">存档之后还没有新消息，从你这里开始吧。</div></div>';
+  } else {
+    list.forEach(appendMsg);
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  renderArchiveEntry();
+}
+
+/* 回到前台补拉一次消息：手机浏览器切后台会挂起 SSE，回来后把期间的消息补上。
+   appendMsg 按 id 去重，重复拉取不会产生重复行；用户正在回翻历史时不强制拉到底。 */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  loadMessages().catch(() => {});
+});
+
+function renderMe(s) {
+  if (!s.user) {
+    meBox.innerHTML = '<p class="hint">尚未登入。</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="side-login">登入</button><a class="btn" href="register.html">创建账号</a></div>';
+    document.getElementById('side-login').onclick = doSwitch;
+    return;
+  }
+  const u = s.user;
+  /* 签到：只放在「当前账号」模块里（已过审账号可见），当日已签则显示连续天数 */
+  const canSign = u.status === 'approved' && !u.banned;
+  const signed = !!(u.checkin && u.checkin.todayDone);
+  meBox.innerHTML =
+    '<div class="me-row"><img src="' + FF.esc(u.avatar || '') + '" alt="头像"><div><div class="name">' + FF.esc(u.nickname) + '</div>' +
+    '<div class="hint">' + FF.statusText(u) + '</div></div></div>' +
+    '<div class="me-actions">' +
+      '<a class="btn" href="me.html">我的主页</a>' +
+      '<button class="btn ghost" type="button" id="side-switch">切换账号</button>' +
+      (canSign
+        ? (signed
+          ? '<span class="me-sign" id="side-sign">已签到 · 连续 ' + (u.checkin.streak || 0) + ' 天</span>'
+          : '<button class="btn primary me-sign-btn" type="button" id="side-sign">签到</button>')
+        : '') +
+      (canSign ? '<button class="btn" type="button" id="side-shake" title="求穷奇在群里喊人上论坛聊天（每人 5 分钟一次）">摇人</button>' : '') +
+    '</div>';
+  document.getElementById('side-switch').onclick = doSwitch;
+  const sign = document.getElementById('side-sign');
+  if (sign && sign.tagName === 'BUTTON') sign.onclick = async () => {
+    sign.disabled = true;
+    sign.textContent = '签到中…';
+    try {
+      const r = await FF.api('/api/checkin', { body: {} });
+      sign.outerHTML = '<span class="me-sign" id="side-sign">已签到 · 连续 ' + r.checkin.streak + ' 天</span>';
+    } catch (err) {
+      sign.outerHTML = '<span class="me-sign" id="side-sign">' + FF.esc(err.message) + '</span>';
+    }
+  };
+  const shakeEl = document.getElementById('side-shake');
+  if (shakeEl) { shakeEl.onclick = doShake; renderShakeBtn(); }
+}
+
+/* 统一的切换账号入口：已登录→同玩家账号切换弹窗；未登录→登入弹窗 */
+async function doSwitch() {
+  const s = await FF.session(true);
+  if (s.user) { await FF.switchAccount(); return; }
+  openLogin();
+}
+function renderGate(s) {
+  if (s.user && s.user.status === 'approved') {
+    gate.hidden = true; form.hidden = false; return;
+  }
+  form.hidden = true; gate.hidden = false;
+  if (s.user && s.user.status === 'pending') {
+    gateTitle.textContent = '账号审核中';
+    gateNote.textContent = '「' + s.user.nickname + '」的注册已提交，等待管理员审核。通过审核后即可发言与投稿。';
+  } else if (s.user) {
+    gateTitle.textContent = '账号未通过审核';
+    gateNote.textContent = '如有疑问请联系论坛管理员。';
+  } else {
+    gateTitle.textContent = '登入怪啖论坛';
+  }
+}
+function openLogin() { FF.openLogin(); }
+document.getElementById('gate-login').onclick = doSwitch;
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  if (await sendChat(text)) input.value = '';
+});
+
+/* 发一条聊天：文字里可以直接夹 [emoji:id] 占位符 */
+async function sendChat(text) {
+  const btn = document.getElementById('chat-send');
+  btn.disabled = true;
+  try {
+    const msg = await FF.api('/api/messages', { body: { text } });
+    appendMsg(msg);
+    stick = true; log.scrollTop = log.scrollHeight;
+    return true;
+  } catch (err) {
+    gateStatus.textContent = err.message;
+    if (/登入|审核/.test(err.message)) { gate.hidden = false; form.hidden = true; }
+    return false;
+  } finally { btn.disabled = false; }
+}
+
+/* 表情包：输入框为空时点一下直接发出去；已有文字则插在光标处 */
+const emojiBtn = document.getElementById('chat-emoji');
+emojiBtn.onclick = () => FF.openEmojiPicker(emojiBtn, {
+  onPick: em => {
+    const token = '[emoji:' + em.id + ']';
+    if (!input.value.trim()) { sendChat(token); return; }
+    const a = input.selectionStart == null ? input.value.length : input.selectionStart;
+    const b = input.selectionEnd == null ? a : input.selectionEnd;
+    input.value = input.value.slice(0, a) + token + input.value.slice(b);
+    input.focus();
+    input.selectionStart = input.selectionEnd = a + token.length;
+  }
+});
+
+/* ---- 摇人：求穷奇在 QQ 群里喊人上论坛聊天（每人 5 分钟一次） ---- */
+let shakeLeft = 0;
+let shakeTimer = null;
+function shakeFmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function chatToast(msg) {
+  let t = document.getElementById('chat-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'chat-toast';
+    t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(20,24,28,.95);color:#e5e9ec;padding:9px 16px;border-radius:8px;font-size:13px;z-index:9999;border:1px solid #333;opacity:0;transition:opacity .2s;pointer-events:none';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => { t.style.opacity = '0'; }, 2200);
+}
+function renderShakeBtn() {
+  const b = document.getElementById('side-shake');
+  if (!b) return;
+  if (shakeLeft > 0) { b.disabled = true; b.textContent = '摇人 ' + shakeFmt(shakeLeft); }
+  else { b.disabled = false; b.textContent = '摇人'; }
+}
+function shakeCooldown(sec) {
+  if (shakeTimer) { clearInterval(shakeTimer); shakeTimer = null; }
+  shakeLeft = Math.max(0, Math.floor(sec));
+  renderShakeBtn();
+  if (shakeLeft <= 0) return;
+  shakeTimer = setInterval(() => {
+    shakeLeft -= 1;
+    if (shakeLeft <= 0) { clearInterval(shakeTimer); shakeTimer = null; shakeLeft = 0; }
+    renderShakeBtn();
+  }, 1000);
+}
+async function doShake() {
+  const b = document.getElementById('side-shake');
+  if (b) { b.disabled = true; b.textContent = '召唤中…'; }
+  try {
+    const r = await FF.api('/api/chat/shake', { body: {} });
+    shakeCooldown((r && r.retryAfter) || 300);
+    chatToast('已召唤穷奇在群里喊人啦～');
+  } catch (err) {
+    const m = /(\d+)\s*秒/.exec(err.message || '');
+    if (m) shakeCooldown(Number(m[1]));
+    else { shakeLeft = 0; renderShakeBtn(); }
+    chatToast(err.message || '摇人失败');
+  }
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+});
+
+(async () => {
+  await FF.renderHeader();
+  const s = await FF.session();
+  renderGate(s);
+  renderMe(s);
+  renderMotd(s.config && s.config.motd);
+  await FF.loadEmojis();
+  await loadMessages();
+  FF.api('/api/online').then(setOnline).catch(() => {});
+  /* 恢复摇人冷却（刷新后仍显示剩余时间） */
+  FF.api('/api/chat/shake').then(r => { if (r && r.retryAfter > 0) shakeCooldown(r.retryAfter); }).catch(() => {});
+  FF.sse({
+    message: appendMsg,
+    messageDelete: d => { const row = log.querySelector('[data-id="' + d.id + '"]'); if (row) row.remove(); },
+    messageUpdate: msg => {
+      const old = log.querySelector('[data-id="' + msg.id + '"]');
+      const fresh = FF.msgRow(msg);
+      if (old) log.replaceChild(fresh, old);
+      else if (msg.id > lastId) { log.appendChild(fresh); lastId = msg.id; if (stick) log.scrollTop = log.scrollHeight; }
+    },
+    emojis: d => FF.applyEmojiData(d),
+    online: setOnline,
+    config: c => renderMotd(c.motd)
+  });
+})().catch(err => { gate.hidden = false; gateNote.textContent = err.message; });
+</script>
+</body>
+</html>

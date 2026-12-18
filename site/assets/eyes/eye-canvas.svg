@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="14" fill="#1a1424"/>
+<path d="M6 32 Q32 13 58 32 Q32 51 6 32 Z" fill="#120e1a" stroke="#c08be0" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="13" fill="#5a3f7a"/>
+<circle cx="32" cy="32" r="8" fill="#8b6fb0"/>
+<circle cx="32" cy="32" r="5" fill="#f0e6fa"/>
+<!-- 画笔斜插瞳孔 -->
+<path d="M27 37 L37 27" stroke="#e879a6" stroke-width="3" stroke-linecap="round"/>
+<path d="M37 27 l2.6 -2.6 -2 -2 -2.6 2.6 Z" fill="#f5d76e"/>
+<!-- 颜料点 -->
+<circle cx="24" cy="24" r="2" fill="#e879a6"/>
+<circle cx="41" cy="41" r="2" fill="#6fd0c8"/>
+<circle cx="30" cy="28" r="1.5" fill="#ffffff"/>
+</svg>

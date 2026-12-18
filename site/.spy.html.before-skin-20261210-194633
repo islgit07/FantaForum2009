@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>谁是卧底 · 怪啖论坛</title>
+<link rel="icon" type="image/svg+xml" href="/assets/eyes/eye-spy.svg">
+<style>
+  :root {
+    color-scheme: dark;
+    --gold: #e9c98a;
+    --gold-soft: rgba(233, 201, 138, .28);
+    --ink: #0b0a10;
+    --panel: rgba(16, 14, 22, .82);
+    --line: rgba(255, 255, 255, .1);
+    --text: #ece7dd;
+    --mute: #9a938a;
+    --red: #d96a5e;
+    --green: #93c08a;
+    --yellow: #e5c76b;
+    --blue: #7fb2d8;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; color: var(--text); font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(110% 70% at 50% 0%, #2b2338 0%, rgba(20, 17, 28, 0) 62%),
+      radial-gradient(90% 60% at 50% 100%, #17302c 0%, rgba(13, 12, 16, 0) 68%),
+      #0b0a10;
+    overflow: hidden;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  a { color: var(--gold); }
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 1240px; margin: 0 auto; }
+
+  /* 顶栏 */
+  .topbar {
+    flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+    padding: 10px 12px 8px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(10,9,14,.95), rgba(10,9,14,.6));
+  }
+  .brand { display: flex; justify-content: center; min-width: 0; }
+  .brand b { font-size: 19px; letter-spacing: .28em; color: var(--gold); font-weight: 600; text-indent: .28em; }
+  .topbar .right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+  .toolEntry {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--line);
+    border-radius: 999px; background: rgba(0,0,0,.3); color: var(--mute); font-size: 12px;
+    text-decoration: none; white-space: nowrap;
+  }
+  .toolEntry:hover { color: var(--gold); border-color: var(--gold-soft); }
+  .toolEntry svg { width: 14px; height: 14px; }
+  .roleBadge {
+    display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--gold-soft); background: rgba(233,201,138,.08); color: var(--gold);
+    font-size: 12px; white-space: nowrap;
+  }
+  .roleBadge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+  .iconBtn {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(0,0,0,.35); color: var(--gold); display: grid; place-items: center; cursor: pointer; padding: 0;
+  }
+  .iconBtn:hover { border-color: var(--gold-soft); }
+  .iconBtn svg { width: 17px; height: 17px; }
+
+  /* 公告横幅 */
+  .notice {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin: 8px 12px 0;
+    padding: 7px 13px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(255,255,255,.03); color: #cfc8bc; font-size: 12px; line-height: 1.5;
+  }
+  .notice b { color: var(--gold); white-space: nowrap; font-weight: 600; }
+  .notice .warn { flex: 0 0 auto; font-size: 14px; color: var(--mute); }
+  .err {
+    flex: 0 0 auto; margin: 8px 12px 0; border: 1px solid rgba(217,106,94,.4);
+    background: rgba(120,28,22,.25); color: #f0b3a8; border-radius: 10px; padding: 8px 11px; font-size: 12px;
+  }
+  .lobby { flex: 1 1 auto; display: grid; place-items: center; padding: 24px; text-align: center; }
+  .lobby .box { max-width: 420px; line-height: 1.8; color: var(--mute); }
+  .lobby h3 { color: var(--gold); font-size: 18px; margin: 0 0 8px; }
+
+  /* 房间 */
+  .room {
+    flex: 1 1 auto; min-height: 0; display: grid;
+    grid-template-columns: 276px minmax(0, 1fr); gap: 10px; padding: 9px 9px 0;
+  }
+  .side { min-height: 0; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .card {
+    border: 1px solid var(--line); border-radius: 14px;
+    background: linear-gradient(180deg, rgba(28,25,35,.84), rgba(14,13,19,.86)); padding: 11px 12px;
+  }
+  .card h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; color: var(--gold); font-weight: 600; }
+  .hint { font-size: 12px; color: var(--mute); line-height: 1.7; }
+  .hostLine { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #cfc8bc; }
+  .hostLine img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #2a2730; }
+  .hostLine b { color: var(--gold); font-weight: 600; }
+  .kv { display: flex; gap: 8px; align-items: baseline; margin-top: 8px; font-size: 12px; color: var(--mute); }
+  .kv b { color: var(--text); font-weight: 600; }
+
+  .seats { display: flex; flex-direction: column; gap: 5px; }
+  .seat {
+    display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px;
+    border: 1px solid transparent; background: rgba(255,255,255,.025);
+  }
+  .seat.me { border-color: var(--gold-soft); background: rgba(233,201,138,.09); }
+  .seat.out { opacity: .45; }
+  .seat img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #2a2730; flex: 0 0 auto; }
+  .seat .no { font: 700 11px/1 "Courier New", monospace; color: var(--mute); flex: 0 0 auto; width: 18px; }
+  .seat .nm { flex: 1 1 auto; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .flags { display: flex; gap: 3px; flex: 0 0 auto; }
+  .flag { font-size: 10px; padding: 1px 5px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); }
+  .flag.yes { color: var(--green); border-color: rgba(147,192,138,.45); }
+  .flag.out { color: var(--red); border-color: rgba(217,106,94,.45); }
+  .flag.role { color: var(--gold); border-color: var(--gold-soft); }
+
+  /* 主区 */
+  .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: rgba(12,11,16,.62); }
+  .meCard {
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+    padding: 11px 14px; border-bottom: 1px solid var(--line); background: rgba(0,0,0,.24);
+  }
+  .meCard .block { display: flex; flex-direction: column; gap: 3px; }
+  .meCard .lab { font-size: 11px; color: var(--mute); letter-spacing: .08em; }
+  .meCard .val { font-size: 17px; font-weight: 700; color: var(--text); }
+  .meCard .val.spy { color: var(--red); }
+  .meCard .val.civilian { color: var(--green); }
+  .meCard .val.blank { color: var(--blue); }
+  .meCard .word { font-size: 20px; font-weight: 700; letter-spacing: .1em; color: var(--gold); }
+  .meCard .state { margin-left: auto; font-size: 12px; color: var(--mute); text-align: right; }
+  .phaseBar {
+    flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+    padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--mute);
+  }
+  .phaseBar b { color: var(--gold); font-size: 13px; }
+  .phaseBar .sep { color: #4a4640; }
+  .phaseBar .tie { color: var(--yellow); }
+  .winner {
+    flex: 0 0 auto; margin: 8px 12px 0; padding: 9px 12px; border-radius: 10px; font-size: 13px;
+    border: 1px solid var(--gold-soft); background: rgba(233,201,138,.1); color: #f0dcae;
+  }
+  .winner.spy { border-color: rgba(217,106,94,.45); background: rgba(120,28,22,.25); color: #f0bdb5; }
+  .stream { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 13px 4px; scrollbar-width: thin; scrollbar-color: var(--gold-soft) transparent; }
+  .stream::-webkit-scrollbar { width: 6px; }
+  .stream::-webkit-scrollbar-thumb { background: var(--gold-soft); border-radius: 3px; }
+  .secTitle { font-size: 12px; letter-spacing: .14em; color: var(--gold); margin: 4px 0 9px; display: flex; align-items: center; gap: 8px; }
+  .secTitle .rule { flex: 1 1 auto; height: 1px; background: repeating-linear-gradient(90deg, var(--gold-soft) 0 7px, transparent 7px 12px); }
+  .entry { margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.025); }
+  .entry .head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .entry img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #2a2730; }
+  .entry .nm { font-size: 12px; color: var(--gold); font-weight: 600; }
+  .entry .rd { font-size: 10px; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; }
+  .entry .tm { margin-left: auto; font-size: 10px; color: var(--mute); }
+  .entry .body { font-size: 14px; line-height: 1.7; word-break: break-word; white-space: pre-wrap; }
+  .voteLine { font-size: 12px; color: #cfc8bc; padding: 5px 2px; border-bottom: 1px dashed var(--line); }
+  .voteLine b { color: var(--gold); }
+  .logs { font-size: 12px; color: var(--mute); line-height: 1.8; }
+  .logs div::before { content: '· '; color: var(--gold); }
+
+  /* 底部操作 */
+  .controls { flex: 0 0 auto; padding: 9px 12px 11px; border-top: 1px solid var(--line); background: rgba(0,0,0,.26); }
+  .composer { display: flex; gap: 8px; }
+  .composer input {
+    flex: 1 1 auto; min-width: 0; border: 1px solid var(--line); border-radius: 9px;
+    background: rgba(0,0,0,.35); color: #eee; padding: 8px 10px; font-size: 13px;
+  }
+  .composer input:focus { outline: none; border-color: var(--gold); }
+  .composer input:disabled { opacity: .5; }
+  .btn {
+    flex: 0 0 auto; border: 1px solid var(--line); background: rgba(0,0,0,.32); color: #ddd6cb;
+    border-radius: 9px; padding: 7px 13px; font-size: 13px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--gold); color: var(--gold); }
+  .btn.primary { border-color: var(--gold-soft); background: rgba(233,201,138,.14); color: var(--gold); }
+  .btn.danger { border-color: rgba(217,106,94,.5); color: #f0b3a8; background: rgba(120,28,22,.2); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .voteTargets { display: flex; flex-wrap: wrap; gap: 7px; }
+  .voteBtn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(0,0,0,.32); color: #ddd6cb; font-size: 13px; cursor: pointer;
+  }
+  .voteBtn:hover { border-color: var(--red); color: #f0b3a8; }
+  .voteBtn img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+  .voteBtn:disabled { opacity: .45; cursor: not-allowed; }
+  .guessBox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .guessBox .tip { font-size: 12px; color: var(--red); }
+
+  /* 弹幕 */
+  #danmuLayer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+  .danmuItem { position: absolute; left: 100%; white-space: nowrap; font-size: 18px; font-weight: 700; color: #f6e7c6; text-shadow: 0 2px 6px #000, 0 0 2px #000; will-change: transform; }
+  .danmuItem.danmuEmoji { display: flex; align-items: center; gap: 6px; }
+  .danmuEmoji img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 3px 6px #000); }
+  .danmuEmoji .emojiName { font-size: 13px; font-weight: 600; color: #f6e7c6; text-shadow: 0 2px 6px #000; }
+  .danmuBar {
+    flex: 0 0 auto; display: flex; gap: 8px; align-items: center;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(9,8,12,.94); border-top: 1px solid var(--line);
+  }
+  .emojiBtn {
+    flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center;
+    border: 1px solid var(--line); background: rgba(0,0,0,.32); color: var(--gold); border-radius: 9px; cursor: pointer;
+  }
+  .emojiBtn svg { width: 22px; height: 22px; }
+  .emojiBtn:hover { border-color: var(--gold-soft); }
+  .danmuBar .field { flex: 1 1 auto; min-width: 0; color: #eee; border: 1px solid var(--line); background: rgba(0,0,0,.35); border-radius: 9px; padding: 8px 11px; font-size: 13px; }
+
+  /* 弹层 */
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(4,4,7,.72); display: grid; place-items: center; padding: 16px; }
+  .sheet {
+    width: min(540px, 100%); max-height: 86vh; overflow: auto; border: 1px solid var(--gold-soft);
+    background: #14121b; border-radius: 16px; padding: 16px 16px 18px;
+  }
+  .sheet h2 { margin: 0 0 4px; font-size: 16px; color: var(--gold); font-weight: 600; }
+  .sheet .sub { font-size: 12px; color: var(--mute); margin-bottom: 12px; line-height: 1.7; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .field label { display: block; font-size: 12px; color: var(--mute); margin-bottom: 5px; }
+  .field input, .field textarea, .field select {
+    width: 100%; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: #eee;
+    border-radius: 9px; padding: 8px 10px; font-size: 13px; resize: vertical;
+  }
+  .field input:disabled, .field select:disabled { opacity: .55; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sectionTitle { font-size: 12px; color: var(--gold); margin: 14px 0 7px; letter-spacing: .08em; }
+  .modes label { font-size: 13px; color: #d9d2c7; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .tplRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .tplBtn { border: 1px solid var(--line); background: rgba(0,0,0,.3); color: var(--mute); border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; }
+  .tplBtn:hover { border-color: var(--gold); color: var(--gold); }
+  .modeTabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 4px 0 6px; }
+  .modeTab {
+    border: 1px solid var(--line); background: rgba(0,0,0,.3); color: var(--mute);
+    border-radius: 11px; padding: 10px 12px; cursor: pointer; text-align: left;
+  }
+  .modeTab b { display: block; font-size: 14px; color: #ddd6cb; margin-bottom: 3px; }
+  .modeTab span { font-size: 11px; line-height: 1.5; }
+  .modeTab.on { border-color: var(--gold); background: rgba(233,201,138,.12); }
+  .modeTab.on b { color: var(--gold); }
+  .hintRow { display: flex; gap: 7px; align-items: center; margin-bottom: 6px; }
+  .hintRow input { flex: 1 1 auto; min-width: 0; }
+  .hintRow button { flex: 0 0 auto; }
+  .qalist { display: flex; flex-direction: column; gap: 5px; }
+  .qItem { border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; background: rgba(255,255,255,.025); }
+  .qItem .qh { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
+  .qItem img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: #2a2730; }
+  .qItem .nm { font-size: 12px; color: var(--gold); font-weight: 600; }
+  .qItem .to { font-size: 11px; color: var(--blue); }
+  .qItem .tm { margin-left: auto; font-size: 10px; color: var(--mute); }
+  .qItem .qt { font-size: 13px; line-height: 1.6; word-break: break-word; }
+  .qItem .qa { font-size: 12px; color: var(--mute); }
+  .hintChip { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 6px 0; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--gold-soft); background: rgba(233,201,138,.09); color: #f0dcae; font-size: 12px; }
+  .emojiSheet { width: min(560px, 100%); }
+  .emojiGroups { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+  .emojiGroup { border: 1px solid var(--line); background: rgba(0,0,0,.3); color: var(--mute); border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  .emojiGroup.on { border-color: var(--gold); color: var(--gold); background: rgba(233,201,138,.14); }
+  .emojiGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px,1fr)); gap: 8px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+  .emojiCell { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid var(--line); background: rgba(0,0,0,.28); border-radius: 10px; padding: 8px 4px 6px; cursor: pointer; }
+  .emojiCell:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .emojiCell img { width: 56px; height: 56px; object-fit: contain; }
+  .emojiCell span { font-size: 11px; color: var(--mute); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 860px) {
+    body { overflow-y: auto; }
+    .app { height: auto; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .notice { margin: 7px 10px 0; font-size: 12px; }
+    .notice b { white-space: normal; }
+    .room { grid-template-columns: minmax(0,1fr); gap: 10px; padding: 8px 10px 12px; }
+    .side { overflow: visible; }
+    .main { min-height: 620px; }
+    .stream { max-height: 46vh; }
+    .brand b { font-size: 16px; }
+    .toolEntry span { display: none; }
+    .danmuBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(9,8,12,.95); }
+    .grid2 { grid-template-columns: minmax(0,1fr); }
+    .sheet { border-radius: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="left">
+      <a class="toolEntry" href="/" title="返回论坛">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+        <span>返回论坛</span>
+      </a>
+    </div>
+    <div class="brand"><b>谁是卧底</b></div>
+    <div class="right">
+      <div class="roleBadge"><span class="dot"></span><span id="roleText">连接中</span></div>
+      <button class="iconBtn" id="cfgOpen" type="button" title="房间设置" aria-label="房间设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="notice"><span class="warn">⚠</span><span id="noticeText"><b>公告</b> 禁止直接说词性、字数、“我和上一个不一样”，只允许描述特征。</span></div>
+  <div class="err" id="err" hidden></div>
+
+  <section class="lobby" id="lobby" hidden>
+    <div class="box">
+      <h3>需要先登入论坛</h3>
+      <p>谁是卧底使用论坛现有账号和头像，不需要另外注册。<br><a href="/">回到怪啖论坛登入</a></p>
+    </div>
+  </section>
+
+  <div class="room" id="game" hidden>
+    <aside class="side">
+      <div class="card">
+        <h4>主 持 人</h4>
+        <div class="hostLine" id="hostLine"></div>
+        <div class="kv">房间配置 <b id="templateLabel">—</b></div>
+        <div class="kv" id="wordInfo"></div>
+      </div>
+      <div class="card">
+        <h4>席 位 <span id="seatCount"></span></h4>
+        <div class="seats" id="seats"></div>
+      </div>
+      <div class="card">
+        <h4>旁 观 <span id="specCount"></span></h4>
+        <div id="spectators"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="meCard" id="meCard"></div>
+      <div class="phaseBar">
+        <b id="phaseText">—</b><span class="sep">/</span><span id="roundText">—</span>
+        <span class="sep">/</span><span id="aliveText">—</span>
+        <span class="tie" id="tieText"></span>
+      </div>
+      <div class="winner" id="winner" hidden></div>
+      <div class="stream" id="stream"></div>
+      <div class="controls" id="controls"></div>
+    </main>
+  </div>
+
+  <div class="danmuBar" id="danmuBar" hidden>
+    <button class="emojiBtn" type="button" id="emojiOpen" title="发表情包" aria-label="发表情包">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+    </button>
+    <input class="field" type="text" id="danmuText" maxlength="60" placeholder="发条弹幕吧~">
+    <button class="btn" type="button" id="danmuSend">发送</button>
+  </div>
+</div>
+
+<div id="danmuLayer" aria-hidden="true"></div>
+
+<div class="modal" id="emojiModal" hidden>
+  <div class="sheet emojiSheet">
+    <h2>表情包</h2>
+    <div class="emojiGroups" id="emojiGroups"></div>
+    <div class="emojiGrid" id="emojiGrid"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="emojiClose">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal" id="cfgModal" hidden>
+  <div class="sheet">
+    <h2>房间设置</h2>
+    <div class="sub">只有一个房间。主持人不参与游戏，只负责发词与开局；主持席先到先得，可释放。人满了只能旁观，但观众也能发弹幕。</div>
+    <div class="row" id="hostActions"></div>
+    <div class="sectionTitle">玩法模式</div>
+    <div class="modeTabs">
+      <button class="modeTab" type="button" id="modeDescribe"><b>描述版</b><span>4–12 人，每人描述特征再投票；卧底另有一词。</span></button>
+      <button class="modeTab" type="button" id="modeQa"><b>问答版</b><span>固定 5 人，平民同一词、卧底空白；@ 提问，随时指认。</span></button>
+    </div>
+    <div id="describeBox">
+      <div class="sectionTitle">人数与配置</div>
+      <div class="field"><label for="cfgCap">玩家人数（4–20，可直接输入）</label>
+        <input id="cfgCap" type="number" min="4" max="20" step="1" value="6">
+      </div>
+      <div class="tplRow" id="tplRow"></div>
+      <div class="grid2" style="margin-top:9px">
+        <div class="field"><label for="cfgBlankCount">白板数量（任意人数可加）</label>
+          <input id="cfgBlankCount" type="number" min="0" max="10" step="1" value="0">
+          <div class="hint" style="margin-top:4px">白板发不到词，属于平民阵营；卧底人数按上方模板自动计算。</div>
+        </div>
+        <div class="field"><label>卧底人数</label>
+          <div class="hint" id="spyCountHint" style="padding-top:6px">按人数自动分配。</div>
+        </div>
+      </div>
+      <div class="sectionTitle">主持人发词</div>
+      <div class="grid2">
+        <div class="field"><label for="cfgCivilian">平民词</label><input id="cfgCivilian" type="text" maxlength="30" placeholder="例如：奶茶"></div>
+        <div class="field"><label for="cfgSpy">卧底词</label><input id="cfgSpy" type="text" maxlength="30" placeholder="例如：咖啡"></div>
+      </div>
+    </div>
+    <div id="qaBox" hidden>
+      <div class="sectionTitle">问答局设置</div>
+      <div class="hint" style="margin-bottom:10px">固定 5 人（4 平民 + 1 卧底）。平民全部拿到同一个词，卧底空白。裁判给一点提示，最多 5 条。</div>
+      <div class="field"><label for="cfgQaWord">平民词（卧底看不到）</label><input id="cfgQaWord" type="text" maxlength="30" placeholder="例如：奶茶"></div>
+      <div class="sectionTitle">裁判提示（最多 5 条）</div>
+      <div id="qahints"></div>
+      <div class="row" style="margin-top:6px"><button class="btn" type="button" id="qaAddHint">+ 添加一条提示</button></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" type="button" id="cfgSave">保存设置</button>
+      <button class="btn primary" type="button" id="cfgStart" hidden>开局发词</button>
+      <button class="btn danger" type="button" id="cfgReset" hidden>重开一局</button>
+      <button class="btn" type="button" id="cfgClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var view = null, sig = '';
+  var cfgMode = 'describe', qaHints = [];
+  var ROLE = { civilian: '平民', spy: '卧底', blank: '白板' };
+  var PHASE = { waiting: '等待开局', describe: '描述阶段', vote: '投票阶段', qa: '问答阶段', over: '本局结束' };
+
+  function showError(msg) { var n = $('err'); n.textContent = msg || ''; n.hidden = !msg; }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmtTime(ts) {
+    var d = new Date(ts || Date.now());
+    function p(n) { return String(n).padStart(2, '0'); }
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function avatar(m) {
+    var img = el('img');
+    img.src = m.avatar || '/assets/banned.svg'; img.alt = ''; img.loading = 'lazy';
+    return img;
+  }
+  function act(payload) {
+    return fetch('/api/spy/act', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '操作失败'); return null; }
+        showError(''); return out.j;
+      }).catch(function () { showError('网络错误，请重试。'); return null; });
+  }
+  function refresh() {
+    return fetch('/api/spy/state', { credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) {
+          $('game').hidden = true; $('danmuBar').hidden = true; $('lobby').hidden = false;
+          $('roleText').textContent = out.status === 401 ? '未登入' : '暂不可用';
+          return null;
+        }
+        $('lobby').hidden = true; $('game').hidden = false; $('danmuBar').hidden = false;
+        render(out.j);
+        return out.j;
+      }).catch(function () { showError('无法连接论坛服务。'); });
+  }
+
+  function render(v) {
+    view = v;
+    var qa = v.mode === 'qa';
+    $('noticeText').innerHTML = qa
+      ? '<b>公告</b> 问答版：平民拿同一个词、卧底空白。用 @ 互相提问，随时可以发起指认。裁判提示：类别、字数等（最多 5 条）。'
+      : '<b>公告</b> 禁止直接说词性、字数、“我和上一个不一样”，只允许描述特征。';
+    $('roleText').textContent = { host: qa ? '裁判' : '主持人', player: '玩家', spectator: '旁观中', guest: '未进入' }[v.viewerRole] || '连接中';
+    var hostLine = $('hostLine'); hostLine.textContent = '';
+    if (v.host) { hostLine.appendChild(avatar(v.host)); hostLine.appendChild(el('b', '', v.host.name)); }
+    else hostLine.appendChild(el('span', 'hint', '主持席空着，点右上角齿轮申请。'));
+    $('templateLabel').textContent = v.templateLabel;
+    $('wordInfo').textContent = qa
+      ? (v.viewerRole === 'host'
+        ? ('平民词：' + (v.words.civilian || '未设') + ' · 卧底空白')
+        : '平民同一词、卧底空白；提示由裁判公开')
+      : (v.viewerRole === 'host'
+        ? ('平民词：' + (v.words.civilian || '未设') + ' · 卧底词：' + (v.words.spy || '未设'))
+        : '平民词与卧底词由主持人私下发放');
+
+    var sc = $('seats'); sc.textContent = '';
+    $('seatCount').textContent = '(' + v.seats.length + '/' + v.capacity + ')';
+    if (!v.seats.length) sc.appendChild(el('div', 'hint', '还没有玩家。'));
+    v.seats.forEach(function (s) {
+      var row = el('div', 'seat' + (s.me ? ' me' : '') + (s.alive ? '' : ' out'));
+      row.appendChild(el('span', 'no', String(s.seat).padStart(2, '0')));
+      row.appendChild(avatar(s));
+      row.appendChild(el('span', 'nm', s.name + (s.me ? '（我）' : '')));
+      var flags = el('div', 'flags');
+      if (!s.alive) flags.appendChild(el('span', 'flag out', s.outRound + '轮出局'));
+      else {
+        if (s.described) flags.appendChild(el('span', 'flag yes', '已描述'));
+        if (s.voted) flags.appendChild(el('span', 'flag yes', '已投'));
+      }
+      if (s.role) flags.appendChild(el('span', 'flag role', ROLE[s.role] || ''));
+      row.appendChild(flags);
+      sc.appendChild(row);
+    });
+    var sp = $('spectators'); sp.textContent = '';
+    $('specCount').textContent = '(' + v.spectators.length + ')';
+    if (!v.spectators.length) sp.appendChild(el('div', 'hint', '人满后后来的人会坐在这里。'));
+    v.spectators.forEach(function (m) {
+      var row = el('div', 'seat');
+      row.appendChild(avatar(m));
+      row.appendChild(el('span', 'nm', m.name + (m.me ? '（我）' : '')));
+      sp.appendChild(row);
+    });
+
+    var me = $('meCard'); me.textContent = '';
+    var b1 = el('div', 'block');
+    b1.appendChild(el('span', 'lab', '我的身份'));
+    b1.appendChild(el('span', 'val ' + (v.me ? v.me.role : ''), v.me ? ROLE[v.me.role] : '未入座'));
+    me.appendChild(b1);
+    var b2 = el('div', 'block');
+    b2.appendChild(el('span', 'lab', '我的词'));
+    var wordText = v.me && v.me.word ? v.me.word
+      : (v.me && (v.me.role === 'blank' || (qa && v.me.role === 'spy')) ? '空白' : '—');
+    b2.appendChild(el('span', 'word', wordText));
+    me.appendChild(b2);
+    var b3 = el('div', 'block');
+    b3.appendChild(el('span', 'lab', '座位'));
+    b3.appendChild(el('span', 'val', v.me ? (v.me.seat + ' 号') : '—'));
+    me.appendChild(b3);
+    var state = el('div', 'state');
+    state.appendChild(el('div', '', v.me ? (v.me.alive ? '在场' : '已出局') : (v.viewerRole === 'host' || v.viewerRole === '裁判' ? '裁判不参与游戏' : '旁观中')));
+    state.appendChild(el('div', '', v.me && !qa ? ((v.me.described ? '本轮已描述' : '本轮待描述') + ' · ' + (v.me.voted ? '已投票' : '未投票')) : ''));
+    me.appendChild(state);
+
+    $('phaseText').textContent = PHASE[v.phase] || v.phase;
+    $('roundText').textContent = v.round ? ('第 ' + v.round + ' 轮') : '尚未开局';
+    $('aliveText').textContent = v.counts.seats ? ('场上 ' + v.counts.alive + ' 人') : ('已入座 ' + v.seats.length + ' 人');
+    $('tieText').textContent = v.tieNotice || '';
+
+    var win = $('winner');
+    if (v.phase === 'over' && v.result) {
+      win.hidden = false;
+      win.className = 'winner' + (v.result.winner === 'spy' ? ' spy' : '');
+      win.textContent = (v.result.winner === 'spy' ? '卧底胜利 · ' : '平民胜利 · ') + v.result.reason;
+    } else win.hidden = true;
+
+    var s2 = JSON.stringify({
+      d: v.descriptions.map(function (x) { return [x.id, x.text]; }),
+      q: (v.questions || []).map(function (x) { return [x.id, x.text]; }),
+      h: (v.hints || []).map(function (x) { return x.id; }),
+      v: v.votes, lp: v.voteProposer, lt: v.voteTarget, l: v.logs, p: v.phase
+    });
+    if (s2 !== sig) {
+      sig = s2;
+      var st = $('stream'); st.textContent = '';
+      if (qa) {
+        if (v.hints && v.hints.length) {
+          var hTitle = el('div', 'secTitle'); hTitle.appendChild(el('span', '', '裁判提示')); hTitle.appendChild(el('span', 'rule'));
+          st.appendChild(hTitle);
+          v.hints.forEach(function (h) { st.appendChild(el('span', 'hintChip', h.text)); });
+        }
+        var qTitle = el('div', 'secTitle'); qTitle.appendChild(el('span', '', '提问记录')); qTitle.appendChild(el('span', 'rule'));
+        st.appendChild(qTitle);
+        if (!v.questions || !v.questions.length) st.appendChild(el('div', 'hint', '还没有人提问。用 @ 点名问某人，或直接问大家。'));
+        v.questions.forEach(function (d) {
+          var n = el('div', 'qItem');
+          var head = el('div', 'qh');
+          head.appendChild(avatar(d));
+          head.appendChild(el('span', 'nm', d.byName));
+          head.appendChild(el('span', 'to', d.toName ? ('@' + d.toName) : '@大家'));
+          head.appendChild(el('span', 'tm', fmtTime(d.at)));
+          n.appendChild(head);
+          n.appendChild(el('div', 'qt', d.text));
+          st.appendChild(n);
+        });
+        if (v.voteProposer) {
+          var vr = el('div', 'voteLine', v.voteProposer + ' 发起指认 → ' + (v.voteTarget || '—'));
+          st.appendChild(vr);
+        }
+      } else {
+        var title = el('div', 'secTitle'); title.appendChild(el('span', '', '描述记录')); title.appendChild(el('span', 'rule'));
+        st.appendChild(title);
+        if (!v.descriptions.length) st.appendChild(el('div', 'hint', '还没有人描述。'));
+        v.descriptions.forEach(function (d) {
+          var n = el('div', 'entry');
+          var head = el('div', 'head');
+          head.appendChild(avatar(d));
+          head.appendChild(el('span', 'nm', d.byName));
+          head.appendChild(el('span', 'rd', '第 ' + d.round + ' 轮'));
+          head.appendChild(el('span', 'tm', fmtTime(d.at)));
+          n.appendChild(head);
+          n.appendChild(el('div', 'body', d.text));
+          st.appendChild(n);
+        });
+        if (v.votes.length) {
+          var t2 = el('div', 'secTitle'); t2.appendChild(el('span', '', '本轮票型')); t2.appendChild(el('span', 'rule'));
+          st.appendChild(t2);
+          v.votes.forEach(function (x) {
+            st.appendChild(el('div', 'voteLine', x.voterName + ' → ' + x.targetName));
+          });
+        }
+      }
+      var t3 = el('div', 'secTitle'); t3.appendChild(el('span', '', '房间消息')); t3.appendChild(el('span', 'rule'));
+      st.appendChild(t3);
+      var lg = el('div', 'logs');
+      v.logs.slice(-8).forEach(function (line) { lg.appendChild(el('div', '', line)); });
+      st.appendChild(lg);
+      st.scrollTop = 0;
+    }
+    renderControls(v);
+  }
+
+  function guessBox(v, box) {
+    if (!v.me || !v.me.canGuess) return;
+    var g = el('div', 'guessBox');
+    g.style.marginTop = '8px';
+    g.appendChild(el('span', 'tip', v.mode === 'qa'
+      ? '卧底翻盘：在被指认前说出平民词，猜对直接赢'
+      : '卧底猜词（一局一次，猜对直接赢，猜错直接输）'));
+    var gi = el('input'); gi.type = 'text'; gi.maxLength = 30; gi.placeholder = '猜平民词…';
+    gi.style.cssText = 'flex:1 1 160px;min-width:0;border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:9px;padding:7px 10px;font-size:13px';
+    var gb = el('button', 'btn danger', '猜词翻盘'); gb.type = 'button';
+    function guess() {
+      var text = gi.value.trim(); if (!text) return;
+      act({ type: 'guess', text: text }).then(function (out) { if (out) { gi.value = ''; render(out); } });
+    }
+    gb.onclick = guess;
+    gi.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); guess(); } };
+    g.appendChild(gi); g.appendChild(gb); box.appendChild(g);
+  }
+
+  function renderControls(v) {
+    var box = $('controls'); box.textContent = '';
+    var qa = v.mode === 'qa';
+    if (qa) {
+      /* 问答局：@提问 + 随时发起指认 */
+      if (v.phase === 'qa' && v.me && v.me.alive) {
+        var row = el('div', 'composer');
+        var sel = el('select'); sel.id = 'askTo';
+        sel.style.cssText = 'flex:0 0 auto;max-width:130px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.35);padding:8px 6px;font-size:13px';
+        var o0 = el('option', '', '@大家'); o0.value = ''; sel.appendChild(o0);
+        v.seats.forEach(function (s) {
+          if (!s.alive || s.me) return;
+          var op = el('option', '', '@' + s.name); op.value = s.id; sel.appendChild(op);
+        });
+        var input = el('input'); input.type = 'text'; input.id = 'askInput'; input.maxLength = 200;
+        input.placeholder = '用 @ 点名提问，或直接问大家…';
+        var btn = el('button', 'btn primary', '发送提问'); btn.type = 'button';
+        function sendAsk() {
+          var text = input.value.replace(/[\r\n\t]+/g, ' ').trim();
+          if (!text) return;
+          act({ type: 'ask', text: text, toId: sel.value }).then(function (out) { if (out) { input.value = ''; render(out); } });
+        }
+        btn.onclick = sendAsk;
+        input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); sendAsk(); } };
+        row.appendChild(sel); row.appendChild(input); row.appendChild(btn); box.appendChild(row);
+
+        var vr = el('div', 'secTitle', '');
+        vr.appendChild(el('span', '', '随时发起指认（一锤定音：指认卧底平民赢，指认错卧底赢）')); vr.appendChild(el('span', 'rule'));
+        box.appendChild(vr);
+        var list = el('div', 'voteTargets');
+        v.seats.forEach(function (s) {
+          if (!s.alive || s.me) return;
+          var b = el('button', 'voteBtn'); b.type = 'button';
+          b.appendChild(avatar(s)); b.appendChild(el('span', '', '指认 ' + s.name));
+          b.onclick = function () {
+            if (!window.confirm('确定指认 ' + s.name + ' 是卧底？指认错则卧底直接获胜！')) return;
+            act({ type: 'callVote', targetId: s.id }).then(function (out) { if (out) render(out); });
+          };
+          list.appendChild(b);
+        });
+        box.appendChild(list);
+      } else if (v.phase === 'qa') {
+        box.appendChild(el('div', 'hint', v.me ? '你已出局，只能旁观和发弹幕。' : '等待玩家提问与指认…'));
+      }
+      guessBox(v, box);
+      if (!box.children.length) box.appendChild(el('div', 'hint', v.phase === 'waiting' ? '等待裁判开局。' : '本局已结束。'));
+      return;
+    }
+    /* 描述局：原流程 */
+    if (v.phase === 'describe' && v.me && v.me.alive && !v.me.described) {
+      var row = el('div', 'composer');
+      var input = el('input'); input.type = 'text'; input.id = 'descInput'; input.maxLength = 200;
+      input.placeholder = '描述你的词的特征（不要说词性、字数）…';
+      var btn = el('button', 'btn primary', '发送描述'); btn.type = 'button';
+      function send() {
+        var text = input.value.replace(/[\r\n\t]+/g, ' ').trim();
+        if (!text) return;
+        act({ type: 'describe', text: text }).then(function (out) { if (out) { input.value = ''; render(out); } });
+      }
+      btn.onclick = send;
+      input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+      row.appendChild(input); row.appendChild(btn); box.appendChild(row);
+    } else if (v.phase === 'describe') {
+      box.appendChild(el('div', 'hint', v.me && v.me.alive ? '这一轮你已经描述过了，等其他玩家。' : '等待存活玩家描述…'));
+    }
+    if (v.phase === 'vote' && v.me && v.me.alive) {
+      if (v.me.voted) box.appendChild(el('div', 'hint', '你已经投过票了，等待其他人。'));
+      else {
+        var t = el('div', 'secTitle'); t.appendChild(el('span', '', '投给谁（不能投自己）')); t.appendChild(el('span', 'rule'));
+        box.appendChild(t);
+        var list = el('div', 'voteTargets');
+        v.seats.forEach(function (s) {
+          if (!s.alive || s.me) return;
+          var b = el('button', 'voteBtn'); b.type = 'button';
+          b.appendChild(avatar(s)); b.appendChild(el('span', '', s.name));
+          b.onclick = function () { act({ type: 'vote', targetId: s.id }).then(function (out) { if (out) render(out); }); };
+          list.appendChild(b);
+        });
+        box.appendChild(list);
+      }
+    }
+    guessBox(v, box);
+    if (!box.children.length) box.appendChild(el('div', 'hint', '等待主持人开局。'));
+  }
+
+  /* 房间设置 */
+  /* 人数模板快捷按钮 */
+  var TPL = [
+    { n: 4, s: 1 }, { n: 5, s: 1 }, { n: 6, s: 2 }, { n: 7, s: 2 }, { n: 8, s: 2 },
+    { n: 9, s: 3 }, { n: 10, s: 3 }, { n: 11, s: 3 }, { n: 12, s: 3 },
+    { n: 16, s: 4 }, { n: 20, s: 4 }
+  ];
+  function spyCountFor(n) {
+    n = Number(n);
+    if (!Number.isFinite(n)) return 1;
+    return n <= 5 ? 1 : (n <= 8 ? 2 : (n <= 12 ? 3 : 4));
+  }
+  function renderTpl() {
+    var row = $('tplRow'); row.textContent = '';
+    TPL.forEach(function (t) {
+      var b = el('button', 'tplBtn', t.n + ' 人 · ' + t.s + ' 卧底'); b.type = 'button';
+      b.onclick = function () { $('cfgCap').value = String(t.n); updateSpyHint(); };
+      row.appendChild(b);
+    });
+  }
+  function updateSpyHint() {
+    var n = Number($('cfgCap').value);
+    var s = spyCountFor(n);
+    var bc = Math.max(0, Math.floor(Number($('cfgBlankCount').value) || 0));
+    $('spyCountHint').textContent = Number.isFinite(n) && n >= 4
+      ? (n + ' 人 → ' + s + ' 卧底 · ' + Math.max(0, n - s - bc) + ' 平民' + (bc ? ' · ' + bc + ' 白板' : ''))
+      : '按人数自动分配。';
+  }
+  renderTpl();
+  $('cfgCap').addEventListener('input', updateSpyHint);
+  $('cfgBlankCount').addEventListener('input', updateSpyHint);
+
+  /* 问答局裁判提示输入行 */
+  function renderQaHintInputs() {
+    var box = $('qahints'); box.textContent = '';
+    qaHints.forEach(function (h, i) {
+      var row = el('div', 'hintRow');
+      var inp = el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = h; inp.placeholder = '例如：类别是饮品 / 两个字';
+      inp.oninput = function () { qaHints[i] = inp.value; };
+      var rm = el('button', 'btn', '删'); rm.type = 'button';
+      rm.onclick = function () { qaHints.splice(i, 1); renderQaHintInputs(); };
+      row.appendChild(inp); row.appendChild(rm); box.appendChild(row);
+    });
+    if (!qaHints.length) box.appendChild(el('div', 'hint', '还没加提示。推荐给类别、字数这类线索。'));
+    $('qaAddHint').disabled = qaHints.length >= 5;
+  }
+  $('qaAddHint').onclick = function () { if (qaHints.length < 5) { qaHints.push(''); renderQaHintInputs(); } };
+
+  function setCfgMode(mode) {
+    cfgMode = mode;
+    var qa = mode === 'qa';
+    $('modeDescribe').classList.toggle('on', !qa);
+    $('modeQa').classList.toggle('on', qa);
+    $('describeBox').hidden = qa;
+    $('qaBox').hidden = !qa;
+  }
+  $('modeDescribe').onclick = function () { setCfgMode('describe'); };
+  $('modeQa').onclick = function () { setCfgMode('qa'); };
+
+  $('cfgOpen').onclick = function () {
+    if (!view) return;
+    var host = view.viewerRole === 'host';
+    setCfgMode(view.mode === 'qa' ? 'qa' : 'describe');
+    $('cfgCap').value = String(view.capacity);
+    $('cfgBlankCount').value = String(view.blankCount || 0);
+    $('cfgCivilian').value = view.words.civilian || '';
+    $('cfgSpy').value = view.words.spy || '';
+    $('cfgQaWord').value = view.words.civilian || '';
+    qaHints = (view.hints || []).map(function (h) { return h.text; });
+    renderQaHintInputs();
+    updateSpyHint();
+    [$('cfgCap'), $('cfgBlankCount'), $('cfgCivilian'), $('cfgSpy'), $('cfgQaWord'), $('qaAddHint')].forEach(function (n) { n.disabled = !host; });
+    $('cfgSave').hidden = !host;
+    $('cfgStart').hidden = !host;
+    $('cfgReset').hidden = !host || view.phase === 'waiting';
+    var acts = $('hostActions'); acts.textContent = '';
+    if (host) {
+      var b = el('button', 'btn', '释放主持席'); b.type = 'button';
+      b.onclick = function () { act({ type: 'releaseHost' }).then(function (out) { if (out) { $('cfgModal').hidden = true; render(out); } }); };
+      acts.appendChild(b);
+    } else if (!view.host) {
+      var c = el('button', 'btn primary', '申请成为主持人'); c.type = 'button';
+      c.onclick = function () { act({ type: 'claimHost' }).then(function (out) { if (out) { render(out); $('cfgModal').hidden = true; } }); };
+      acts.appendChild(c);
+    } else acts.appendChild(el('span', 'hint', '当前主持人：' + view.host.name));
+    $('cfgModal').hidden = false;
+  };
+  $('cfgClose').onclick = function () { $('cfgModal').hidden = true; };
+  $('cfgModal').addEventListener('click', function (e) { if (e.target === $('cfgModal')) $('cfgModal').hidden = true; });
+  function cfgPayload() {
+    if (cfgMode === 'qa') {
+      return {
+        type: 'config', mode: 'qa',
+        civilianWord: $('cfgQaWord').value.trim(),
+        hints: qaHints.map(function (h) { return String(h).trim(); }).filter(Boolean)
+      };
+    }
+    return {
+      type: 'config', mode: 'describe',
+      capacity: Number($('cfgCap').value), blankCount: Number($('cfgBlankCount').value) || 0,
+      civilianWord: $('cfgCivilian').value.trim(), spyWord: $('cfgSpy').value.trim()
+    };
+  }
+  $('cfgSave').onclick = function () { act(cfgPayload()).then(function (out) { if (out) { $('cfgModal').hidden = true; render(out); } }); };
+  $('cfgStart').onclick = function () {
+    act(cfgPayload()).then(function (out) {
+      if (!out) return;
+      act({ type: 'start' }).then(function (o2) { if (o2) { $('cfgModal').hidden = true; render(o2); } });
+    });
+  };
+  $('cfgReset').onclick = function () { act({ type: 'reset' }).then(function (out) { if (out) { $('cfgModal').hidden = true; render(out); } }); };
+
+  /* 弹幕 */
+  var lane = 0;
+  function fly(n) {
+    var lanes = Math.max(1, Math.floor((window.innerHeight - 80) / 72));
+    n.style.top = (12 + (lane++ % lanes) * 72) + 'px';
+    $('danmuLayer').appendChild(n);
+    var width = n.offsetWidth || 200;
+    var duration = Math.max(6000, Math.min(14000, Math.round((window.innerWidth + width) / 0.18)));
+    n.style.transition = 'transform ' + duration + 'ms linear';
+    requestAnimationFrame(function () { n.style.transform = 'translateX(calc(-100vw - ' + width + 'px))'; });
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, duration + 200);
+  }
+  function spawnDanmu(text) { fly(el('div', 'danmuItem', text)); }
+  function spawnEmojiDanmu(emoji) {
+    if (!emoji || !emoji.url) return;
+    var n = el('div', 'danmuItem danmuEmoji');
+    var img = el('img'); img.src = emoji.url; img.alt = emoji.name || '表情';
+    n.appendChild(img);
+    if (emoji.name) n.appendChild(el('span', 'emojiName', emoji.name));
+    fly(n);
+  }
+  function sendDanmu() {
+    var input = $('danmuText');
+    var text = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+    if (!text) return;
+    fetch('/api/spy/danmu', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) { if (!out.ok) showError(out.j.error || '弹幕发送失败'); else { showError(''); input.value = ''; } })
+      .catch(function () { showError('弹幕发送失败，请重试。'); });
+  }
+  $('danmuSend').onclick = sendDanmu;
+  $('danmuText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendDanmu(); } });
+
+  /* 表情包 */
+  var emojiCache = null, emojiGroup = null;
+  function loadEmojis() {
+    if (emojiCache) { renderEmojiPanel(); return; }
+    fetch('/api/emojis', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        emojiCache = d || { groups: [], emojis: [] };
+        emojiGroup = (emojiCache.groups[0] || {}).id || null;
+        renderEmojiPanel();
+      }).catch(function () { $('emojiGrid').textContent = '表情加载失败，请重试。'; });
+  }
+  function renderEmojiPanel() {
+    var groups = $('emojiGroups'), grid = $('emojiGrid');
+    groups.textContent = ''; grid.textContent = '';
+    (emojiCache.groups || []).forEach(function (g) {
+      var b = el('button', 'emojiGroup' + (g.id === emojiGroup ? ' on' : ''), g.name); b.type = 'button';
+      b.onclick = function () { emojiGroup = g.id; renderEmojiPanel(); };
+      groups.appendChild(b);
+    });
+    var list = (emojiCache.emojis || []).filter(function (e) { return e.groupId === emojiGroup; });
+    if (!list.length) { grid.appendChild(el('div', 'hint', '这个分组还没有表情。')); return; }
+    list.forEach(function (e) {
+      var cell = el('div', 'emojiCell');
+      var img = el('img'); img.src = e.url; img.alt = e.name || '表情';
+      cell.appendChild(img); cell.appendChild(el('span', '', e.name || '表情'));
+      cell.title = '发送表情：' + (e.name || '表情');
+      cell.onclick = function () {
+        fetch('/api/spy/danmu', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emojiId: e.id })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (out) { if (out.ok) $('emojiModal').hidden = true; else showError(out.j.error || '表情发送失败'); })
+          .catch(function () { showError('表情发送失败，请重试。'); });
+      };
+      grid.appendChild(cell);
+    });
+  }
+  $('emojiOpen').onclick = function () { $('emojiModal').hidden = false; loadEmojis(); };
+  $('emojiClose').onclick = function () { $('emojiModal').hidden = true; };
+  $('emojiModal').addEventListener('click', function (e) { if (e.target === $('emojiModal')) $('emojiModal').hidden = true; });
+
+  refresh();
+  var es = new EventSource('/api/events?spy=1');
+  es.addEventListener('spy', function (e) { try { render(JSON.parse(e.data)); } catch (_) {} });
+  es.addEventListener('spy_danmu', function (e) {
+    try {
+      var d = JSON.parse(e.data);
+      if (d.kind === 'emoji' && d.emoji) spawnEmojiDanmu(d.emoji);
+      else if (d.text) spawnDanmu(String(d.text));
+    } catch (_) {}
+  });
+  window.addEventListener('pagehide', function () { try { es.close(); } catch (_) {} });
+  setInterval(function () { if (!document.hidden) refresh(); }, 10000);
+})();
+</script>
+<script src="/assets/store-player.js?v=1"></script>
+</body>
+</html>

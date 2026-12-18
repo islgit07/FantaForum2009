@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>狼人房 · 怪啖论坛</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0d0c10; color: #e7e3da; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .16em; color: #e9c98a; font-weight: 600; }
+  .sub { margin-top: 8px; font-size: 13px; color: #8f8a86; }
+  .badge { border: 1px solid rgba(233,201,138,.25); background: rgba(233,201,138,.07); color: #e9c98a; border-radius: 999px; padding: 5px 12px; font-size: 12px; }
+  .card { border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 16px; }
+  @media (min-width: 880px) { .main { grid-template-columns: minmax(0,1fr) 320px; align-items: start; } }
+  h2 { margin: 0 0 14px; font-size: 16px; color: #e9c98a; font-weight: 600; }
+  .players { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 10px; }
+  .seat { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px 14px; }
+  .seat.dead { opacity: .5; }
+  .seat .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .seat .no { color: #e9c98a; font-family: ui-monospace, monospace; margin-right: 6px; }
+  .seat .meta { margin-top: 6px; font-size: 12px; color: #8f8a86; }
+  .hint { color: #aaa39a; font-size: 13px; line-height: 1.7; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); color: #ddd7cc; border-radius: 9px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: rgba(233,201,138,.5); color: #f3dba7; }
+  button:disabled { cursor: not-allowed; opacity: .35; }
+  button.primary { background: #e9c98a; color: #17140f; border-color: #e9c98a; font-weight: 700; }
+  button.danger { background: #d67a6d; color: #1a0f0c; border-color: #d67a6d; font-weight: 700; }
+  button.on { border-color: #e9c98a; background: rgba(233,201,138,.14); color: #f3dba7; }
+  input[type=text], input[type=number] { width: 100%; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.3); color: #eee; border-radius: 9px; padding: 10px 12px; font: inherit; }
+  .cfgGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 10px; margin-top: 12px; }
+  .cfgField label { display: block; font-size: 12px; color: #8f8a86; margin-bottom: 6px; }
+  .cfgButtons { margin-top: 12px; }
+  .stack { display: grid; gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ddd7cc; }
+  .log { max-height: 320px; overflow: auto; display: grid; gap: 6px; font-size: 13px; color: #9d968d; line-height: 1.6; }
+  .msg { border-radius: 9px; background: rgba(0,0,0,.22); padding: 8px 10px; font-size: 13px; }
+  .msg b { color: #e9c98a; font-weight: 600; margin-right: 8px; }
+  .role { font-size: 25px; font-weight: 700; color: #fff; margin: 8px 0 4px; }
+  .private { border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 13px; line-height: 1.7; }
+  .private.wolf { border-color: rgba(214,122,109,.3); color: #e6a79c; }
+  .err { border: 1px solid rgba(214,122,109,.4); background: rgba(214,122,109,.1); color: #f0b3a8; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+  a { color: #e9c98a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>狼人房</h1>
+      <div class="sub">怪啖论坛账号直接入座 · 只有一个房间 · 房主可配人数与职业 · 没有 AI 玩家</div>
+    </div>
+    <div class="badge" id="conn">连接中…</div>
+  </header>
+
+  <div class="err" id="err" hidden></div>
+
+  <section id="lobby" class="card" hidden>
+    <h2>需要先登入论坛</h2>
+    <p class="hint">这个房间使用论坛现有账号，不需要另外注册或输入名字。<br><a href="/">回到怪啖论坛登入</a></p>
+  </section>
+
+  <div class="grid main" id="game" hidden>
+    <div>
+      <section class="card" id="cfgCard" hidden>
+        <h2>房间配置 <span class="badge" id="cfgMode"></span></h2>
+        <div id="cfgEditor" hidden>
+          <div class="hint">选一套平衡模板，或自己改人数和职业数量。只在等待阶段可以修改。</div>
+          <div class="row" id="cfgTemplates" style="margin-top:10px"></div>
+          <div class="cfgGrid" id="cfgFields"></div>
+          <div class="hint" id="cfgCheck" style="margin-top:12px"></div>
+          <div class="row cfgButtons">
+            <button class="primary" type="button" id="cfgSave">保存配置</button>
+            <button type="button" id="cfgCancel">取消修改</button>
+          </div>
+        </div>
+        <div id="cfgReadonly" class="hint" hidden></div>
+      </section>
+
+      <section class="card">
+        <h2>场上玩家 <span class="badge" id="phase">等待中</span></h2>
+        <div class="players" id="players"></div>
+      </section>
+
+      <section class="card">
+        <h2>操作</h2>
+        <div class="stack" id="actions"></div>
+      </section>
+
+      <section class="card">
+        <h2>发言记录</h2>
+        <div class="log" id="messages"></div>
+      </section>
+    </div>
+
+    <aside>
+      <section class="card">
+        <h2>你的身份</h2>
+        <div class="role" id="myrole">未发牌</div>
+        <div class="hint" id="myalign">等待开始</div>
+        <div id="private"></div>
+      </section>
+      <section class="card">
+        <h2>播报</h2>
+        <div class="log" id="logs"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var view = null;
+  var selected = null;
+  var saveChoice = false;
+  var poisonSeat = null;
+  var cfgDraft = null;
+  var cfgDirty = false;
+  var ROLE_ORDER = ['Werewolf', 'Seer', 'Witch', 'Guard', 'Hunter', 'Villager'];
+  var ROLE_NAMES = { Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Guard: '守卫', Hunter: '猎人', Villager: '村民' };
+
+  function showError(msg) {
+    var el = $('err');
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function cloneCfg(c) {
+    return { seats: c.seats, roles: Object.assign({}, c.roles), template: c.template };
+  }
+
+  function cfgSummary(c) {
+    var parts = ROLE_ORDER.filter(function (k) { return c.roles[k] > 0; })
+      .map(function (k) { return (c.roles[k] > 1 ? c.roles[k] : '') + ROLE_NAMES[k]; });
+    return c.seats + ' 人 · ' + parts.join(' / ');
+  }
+
+  function cfgProblem(c, v) {
+    if (!Number.isInteger(c.seats) || c.seats < v.config.minSeats || c.seats > v.config.maxSeats) {
+      return '人数需在 ' + v.config.minSeats + ' 到 ' + v.config.maxSeats + ' 之间。';
+    }
+    var sum = ROLE_ORDER.reduce(function (n, k) { return n + (Number(c.roles[k]) || 0); }, 0);
+    if (sum !== c.seats) return '职业数量合计为 ' + sum + '，需等于人数 ' + c.seats + '。';
+    var maxWolves = Math.min(4, Math.max(1, Math.floor(c.seats / 3)));
+    if (c.roles.Werewolf < 1 || c.roles.Werewolf > maxWolves) {
+      return '狼人数量需在 1 到 ' + maxWolves + ' 之间。';
+    }
+    var specials = ['Seer', 'Witch', 'Guard', 'Hunter'].filter(function (k) { return c.roles[k] > 1; });
+    if (specials.length) return specials.map(function (k) { return ROLE_NAMES[k]; }).join('、') + '最多一张。';
+    if (c.roles.Villager < 1) return '至少需要 1 名村民。';
+    if (c.seats - c.roles.Werewolf <= c.roles.Werewolf) return '好人必须多于狼人。';
+    return '';
+  }
+
+  function updateCfgCheck(v) {
+    var problem = cfgProblem(cfgDraft, v);
+    $('cfgCheck').textContent = problem || '合计 ' + cfgDraft.seats + ' 人，配置可用。';
+    $('cfgSave').disabled = !!problem;
+  }
+
+  function renderConfigEditor(v) {
+    var box = $('cfgTemplates'); box.textContent = '';
+    v.templates.forEach(function (t) {
+      var b = el('button', cfgDraft.template === t.id ? 'on' : '', t.name);
+      b.type = 'button';
+      b.title = cfgSummary(t);
+      b.onclick = function () {
+        cfgDraft = { seats: t.seats, roles: Object.assign({}, t.roles), template: t.id };
+        cfgDirty = true;
+        renderConfigEditor(v);
+      };
+      box.appendChild(b);
+    });
+    var fields = $('cfgFields'); fields.textContent = '';
+    function addField(labelText, key, max) {
+      var wrap = el('div', 'cfgField');
+      wrap.appendChild(el('label', '', labelText));
+      var input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0'; input.max = String(max); input.step = '1';
+      input.value = key === '__seats__' ? cfgDraft.seats : cfgDraft.roles[key];
+      input.oninput = function () {
+        var n = Number(input.value);
+        if (key === '__seats__') cfgDraft.seats = n;
+        else cfgDraft.roles[key] = n;
+        cfgDraft.template = 'custom';
+        cfgDirty = true;
+        updateCfgCheck(v);
+      };
+      wrap.appendChild(input);
+      fields.appendChild(wrap);
+    }
+    addField('人数（' + v.config.minSeats + '–' + v.config.maxSeats + '）', '__seats__', v.config.maxSeats);
+    ROLE_ORDER.forEach(function (k) {
+      addField(ROLE_NAMES[k], k, k === 'Werewolf' ? v.config.maxWolves : (k === 'Villager' ? v.config.maxSeats : 1));
+    });
+    updateCfgCheck(v);
+  }
+
+  function renderConfig(v) {
+    var card = $('cfgCard');
+    if (v.phase !== 'WAITING') { card.hidden = true; return; }
+    card.hidden = false;
+    var editable = !!v.can.configure;
+    $('cfgEditor').hidden = !editable;
+    $('cfgReadonly').hidden = editable;
+    $('cfgMode').textContent = editable ? '房主可修改' : '房主配置';
+    if (editable) {
+      if (!cfgDraft || !cfgDirty) { cfgDraft = cloneCfg(v.config); cfgDirty = false; }
+      renderConfigEditor(v);
+    } else {
+      $('cfgReadonly').textContent = '当前配置：' + (v.config.summary || cfgSummary(v.config)) + '。';
+    }
+  }
+
+  function targetButtons(list, onPick, isOn) {
+    var box = el('div', 'row');
+    list.forEach(function (p) {
+      var active = isOn ? isOn(p) : (selected === p.seat);
+      var b = el('button', active ? 'on' : '', p.seat + ' 号 ' + p.name);
+      b.type = 'button';
+      b.onclick = onPick ? onPick(p) : function () { selected = p.seat; render(view); };
+      box.appendChild(b);
+    });
+    return box;
+  }
+
+  function actionButton(label, type, extra, cls) {
+    var b = el('button', 'primary ' + (cls || ''), label);
+    b.type = 'button';
+    b.onclick = function () {
+      var payload = { type: type };
+      Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
+      if (payload.targetSeat === undefined && type !== 'witch' && type !== 'speak' && type !== 'start' && type !== 'endSpeech' && type !== 'restart') {
+        showError('请先选择目标。'); return;
+      }
+      act(payload);
+    };
+    return b;
+  }
+
+  function act(payload) {
+    fetch('/api/wolf/act', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok) { showError(out.j.error || '操作失败'); return; }
+        showError(''); selected = null; saveChoice = false; poisonSeat = null; cfgDirty = false;
+        render(out.j);
+      }).catch(function () { showError('网络错误，请重试。'); });
+  }
+
+  function loadState() {
+    return fetch('/api/wolf/state', { credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 401 || r.status === 403) return { unauthorized: true };
+        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+      })
+      .then(function (out) {
+        if (out.unauthorized) { $('lobby').hidden = false; $('game').hidden = true; return; }
+        if (!out.ok) { showError(out.j.error || '加载失败'); return; }
+        $('lobby').hidden = true; $('game').hidden = false;
+        render(out.j);
+      }).catch(function () { showError('无法连接论坛服务。'); });
+  }
+
+  function render(v) {
+    if (!v) return;
+    view = v;
+    renderConfig(v);
+    $('phase').textContent = (v.private.role ? '第 ' + v.day + ' 天 · ' : '') + (phaseName(v.phase));
+    $('conn').textContent = '唯一房间 · ' + v.players.length + '/' + (v.config ? v.config.seats : v.maxPlayers) + ' 人';
+
+    var pc = $('players'); pc.textContent = '';
+    v.players.forEach(function (p) {
+      var box = el('div', 'seat' + (p.alive ? '' : ' dead'));
+      var top = el('div', 'top');
+      var name = el('span');
+      name.appendChild(el('span', 'no', p.seat));
+      name.appendChild(document.createTextNode(p.name + (p.id === v.selfId ? '（你）' : '')));
+      top.appendChild(name);
+      top.appendChild(el('span', '', (p.isHost ? '房主 · ' : '') + (p.alive ? '存活' : '出局')));
+      box.appendChild(top);
+      box.appendChild(el('div', 'meta', p.revealedRole ? '身份：' + roleName(p.revealedRole) : (p.connected ? '身份未公开' : '连接中断')));
+      pc.appendChild(box);
+    });
+    if (v.players.length >= (v.config ? v.config.seats : v.maxPlayers) && !v.private.role) {
+      pc.appendChild(el('div', 'meta', '牌桌已满，你正在旁观。'));
+    }
+
+    var ac = $('actions'); ac.textContent = '';
+    var hint = el('div', 'hint', v.hint || ''); ac.appendChild(hint);
+    var alive = v.players.filter(function (p) { return p.alive; });
+    var others = alive.filter(function (p) { return p.id !== v.selfId; });
+
+    if (v.phase === 'WAITING') {
+      if (v.can.start) ac.appendChild(actionButton('开始游戏', 'start', {}));
+      else ac.appendChild(el('div', 'hint', '等待论坛账号进入。'));
+    } else if (v.phase === 'NIGHT_GUARD' && v.can.guard) {
+      ac.appendChild(targetButtons(alive));
+      ac.appendChild(actionButton('确认守护', 'guard', { targetSeat: selected }));
+    } else if (v.phase === 'NIGHT_WOLF' && v.can.wolf) {
+      ac.appendChild(targetButtons(others));
+      ac.appendChild(actionButton('确认击杀', 'wolf', { targetSeat: selected }));
+    } else if (v.phase === 'NIGHT_WITCH' && v.can.witch) {
+      ac.appendChild(el('div', 'hint', '今晚被刀：' + (v.private.witchVictim ? v.private.witchVictim + ' 号' : '无人')));
+      var cb = el('label', 'check');
+      var input = document.createElement('input'); input.type = 'checkbox';
+      input.disabled = !v.private.witchHealAvailable || !v.private.witchVictim;
+      input.checked = saveChoice;
+      input.onchange = function () { saveChoice = input.checked; };
+      cb.appendChild(input); cb.appendChild(document.createTextNode('使用解药救人')); ac.appendChild(cb);
+      ac.appendChild(el('div', 'hint', '毒药目标（可选）：'));
+      ac.appendChild(targetButtons(others, function (p) {
+        return function () { poisonSeat = p.seat; render(view); };
+      }, function (p) { return poisonSeat === p.seat; }));
+      ac.appendChild(actionButton('确认行动', 'witch', { save: saveChoice, poisonSeat: poisonSeat || undefined }));
+    } else if (v.phase === 'NIGHT_SEER' && v.can.seer) {
+      ac.appendChild(targetButtons(others));
+      ac.appendChild(actionButton('查验', 'seer', { targetSeat: selected }));
+    } else if (v.phase === 'DAY_SPEECH') {
+      if (v.can.speak) {
+        var input2 = document.createElement('input'); input2.type = 'text'; input2.maxLength = 500; input2.placeholder = '说点什么…';
+        var send = el('button', 'primary', '发言'); send.type = 'button';
+        send.onclick = function () { act({ type: 'speak', content: input2.value }); };
+        ac.appendChild(input2); ac.appendChild(send);
+      }
+      if (v.can.endSpeech) ac.appendChild(actionButton('结束发言，开始投票', 'endSpeech', {}));
+    } else if (v.phase === 'DAY_VOTE' && v.can.vote) {
+      ac.appendChild(targetButtons(alive));
+      ac.appendChild(actionButton('确认投票', 'vote', { targetSeat: selected }, 'danger'));
+    } else if (v.phase === 'HUNTER_SHOOT' && v.can.hunterShoot) {
+      ac.appendChild(targetButtons(others));
+      ac.appendChild(actionButton('开枪', 'hunterShoot', { targetSeat: selected }, 'danger'));
+    } else if (v.phase === 'GAME_END' && v.can.restart) {
+      ac.appendChild(actionButton('重置房间', 'restart', {}));
+    }
+
+    $('myrole').textContent = v.private.role ? roleName(v.private.role) : '未发牌';
+    $('myalign').textContent = v.private.alignment === 'wolf' ? '狼人阵营' : (v.private.alignment === 'village' ? '好人阵营' : '等待开始');
+    var pv = $('private'); pv.textContent = '';
+    if (v.private.seerResult) pv.appendChild(el('div', 'private', '查验：' + v.private.seerResult.targetSeat + ' 号是' + (v.private.seerResult.isWolf ? '狼人' : '好人') + '。'));
+    if (v.private.wolfTeammates && v.private.wolfTeammates.length) pv.appendChild(el('div', 'private wolf', '狼人同伴：' + v.private.wolfTeammates.map(function (p) { return p.seat + ' 号 ' + p.name; }).join('、')));
+    if (v.private.role === 'Witch') pv.appendChild(el('div', 'private', '解药：' + (v.private.witchHealAvailable ? '可用' : '已用') + ' · 毒药：' + (v.private.witchPoisonAvailable ? '可用' : '已用')));
+
+    var mc = $('messages'); mc.textContent = '';
+    if (!v.messages.length) mc.appendChild(el('div', 'hint', '还没有人发言。'));
+    v.messages.forEach(function (m) {
+      var n = el('div', 'msg'); n.appendChild(el('b', '', m.day + ' · ' + m.playerName)); n.appendChild(document.createTextNode(m.content)); mc.appendChild(n);
+    });
+    mc.scrollTop = mc.scrollHeight;
+
+    var lc = $('logs'); lc.textContent = '';
+    v.logs.forEach(function (line) { lc.appendChild(el('div', '', line)); });
+    lc.scrollTop = lc.scrollHeight;
+  }
+
+  function phaseName(p) {
+    var m = {
+      WAITING: '等待中', NIGHT_GUARD: '夜晚 · 守卫', NIGHT_WOLF: '夜晚 · 狼人',
+      NIGHT_WITCH: '夜晚 · 女巫', NIGHT_SEER: '夜晚 · 预言家', DAY_SPEECH: '白天 · 发言',
+      DAY_VOTE: '白天 · 投票', HUNTER_SHOOT: '猎人开枪', GAME_END: '游戏结束'
+    };
+    return m[p] || p;
+  }
+  function roleName(r) {
+    var m = { Villager: '村民', Werewolf: '狼人', Seer: '预言家', Witch: '女巫', Hunter: '猎人', Guard: '守卫' };
+    return m[r] || r;
+  }
+
+  $('cfgSave').onclick = function () {
+    if (view && cfgDraft) act({ type: 'config', config: cfgDraft });
+  };
+  $('cfgCancel').onclick = function () {
+    cfgDirty = false;
+    if (view) { cfgDraft = cloneCfg(view.config); render(view); }
+  };
+
+  loadState();
+  var es = new EventSource('/api/events');
+  es.addEventListener('wolf', function (e) {
+    try { render(JSON.parse(e.data)); } catch (_) {}
+  });
+  setInterval(function () { if (!document.hidden) loadState(); }, 10000);
+})();
+</script>
+</body>
+</html>

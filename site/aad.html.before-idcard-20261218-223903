@@ -1,0 +1,323 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>异常对策课 · 闻山市</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#242f42;font:16px/1.75 "Microsoft YaHei",sans-serif;--r:#bd0809}button,input,a{font:inherit;color:inherit}button,a{cursor:pointer;padding:0;background:none;border:0;text-decoration:none}a:hover,button:hover{color:var(--r)}[hidden]{display:none!important}h1,h2,h3,p{margin:0}.wrap{width:min(90%,1160px);margin:auto}.flex,nav .wrap,.bar,.tabs,.tools,form,.row,.title{display:flex;align-items:center}.bar,.title,.flex{justify-content:space-between}.mast{position:relative;isolation:isolate;background:radial-gradient(ellipse at 49% 35%,#fb100e 1%,#de0000 34%,#a60000 78%,#930000);color:white;text-align:center;padding:0 0 48px;overflow:hidden}.mast:before,.mast:after{content:'';position:absolute;pointer-events:none;z-index:-1}.mast:before{width:85%;height:430px;top:-318px;left:7.5%;background:repeating-radial-gradient(ellipse at center,transparent 0 14px,#ffdb6122 15px,transparent 17px 24px);mask-image:linear-gradient(90deg,transparent,#000,transparent)}.mast:after{inset:0;background:repeating-linear-gradient(90deg,#ffbe5614 0 1px,transparent 1px 16px,#ffdd6c0b 16px 18px,transparent 18px 111px);mask-image:linear-gradient(0deg,black,transparent 85%)}.bar{font-size:14px;width:min(92%,1320px);margin:auto;min-height:40px;color:#ffebbc}.tools{gap:22px}.mast a:hover,.mast button:hover,nav a:hover{color:#ffda79}.brand{display:inline-flex;align-items:center;flex-direction:column;color:white}.brand:hover{color:white!important}.seal{width:103px;height:103px;filter:drop-shadow(0 3px 3px #73000088)}h1{font:bold 50px/1.3 "Microsoft YaHei",sans-serif;letter-spacing:12px;padding-left:12px;text-shadow:0 2px 6px #fff5}.en{font:14px/2 Arial;letter-spacing:.6px;color:#ffede2}.motto{font:600 29px/1.6 KaiTi,STKaiti,serif;letter-spacing:8px;color:#ffdf64;display:flex;gap:38px;justify-content:center;margin:12px 0 25px}form{width:min(560px,84%);height:48px;background:white;border-radius:5px;overflow:hidden;margin:auto}input{flex:1;min-width:0;border:0;outline:none;padding:0 20px;color:#273142}form:focus-within{outline:3px solid #ffda85}form button{width:60px;background:#c40000;height:100%;border:1px solid #ffc193;display:grid;place-items:center;border-radius:5px}nav{background:#bd0000;color:#fff;border-top:2px solid #f5aa53}nav .wrap{justify-content:space-between}nav a{font-size:21px;font-weight:bold;position:relative;line-height:64px;text-align:center;flex:1}nav .active{color:#ffe17e}nav .active:after{content:'';height:4px;width:65%;background:#ffd475;position:absolute;bottom:0;left:17.5%}
+.headline{padding:30px 0 24px;border-bottom:1px solid #ddd;margin-bottom:32px}.headline h2{text-align:center;font-size:clamp(25px,2.4vw,38px);margin-bottom:8px}.headline p{font-size:17px;text-indent:2em;color:#354156}.duo{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-bottom:40px}.photo{display:block;position:relative;overflow:hidden;aspect-ratio:1.58;container-type:size;background:#ddd}.pic{position:absolute;left:50%;top:50%;width:max(100%,150cqh);aspect-ratio:1.5;transform:translate(-50%,-50%);background:url(assets/aad-news-5318c8869e4c.webp) 0 0/201% 201%}.p1{background-position:100% 0}.p2{background-position:0 100%}.p3{background-position:100% 100%}.gallery{position:relative;align-self:start}.caption{display:block;position:absolute;bottom:0;left:0;right:0;background:#10151dc7;color:white;padding:10px 102px 10px 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dots{position:absolute;right:10px;bottom:12px;display:flex}.dots button{width:20px;height:24px;display:grid;place-items:center}.dots button:before{content:'';width:9px;height:9px;border-radius:50%;background:#ffffffaa}.dots .active:before{background:#ff4b3c}.tabs{justify-content:space-between;margin-bottom:16px}.tabs button{font-size:20px;font-weight:bold;padding:6px 22px;position:relative;color:#575c67}.tabs .active{background:var(--r);color:white;border-radius:6px 6px 0 0}.tabs .active:after{content:'';position:absolute;left:calc(50% - 8px);top:100%;border:8px solid transparent;border-top-color:var(--r)}
+.row{gap:12px;padding:10px 0;justify-content:space-between}.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row span:before{content:'';display:inline-block;width:5px;height:5px;background:#c53636;margin:0 10px 4px 0}time{font:14px Arial;color:#737d89;flex:none}.title{border-bottom:1px solid #ddd;margin-bottom:15px}.title h2{font-size:24px;color:#ac0808;padding:0 0 7px;border-bottom:3px solid;margin-bottom:-1px}.title a{color:#666;font-size:14px}.soft{background:#f5f6f8;padding:34px 0 1px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.cards a{padding:19px 4px;background:white;border:1px solid #e7e8ea;text-align:center}.cards svg{width:32px;display:block;margin:0 auto 8px;color:#b41a18}.below{margin-top:36px}footer{border-top:3px solid #b71513;background:#f1f2f5;font-size:14px;text-align:center;color:#656976;padding:24px 10px}footer a{margin:0 12px}.path{border-bottom:1px solid #ddd;padding:16px 0;color:#657288}.paper{max-width:900px;margin:32px auto 60px}.paper h2{text-align:center;font-size:30px}.meta{color:#777;text-align:center;background:#f6f6f6;margin:20px 0;padding:10px;font-size:14px}.paper p{font:19px/2.1 SimSun,serif;text-indent:2em;margin:18px 0}.paper .photo{max-width:660px;margin:auto}.paper .row{border-bottom:1px dashed #ddd;padding:14px 0}.paper h3{color:var(--r);margin-top:35px}.paper .row span{white-space:normal}.compact .motto,.compact form{display:none}.compact .mast{padding-bottom:23px}.compact .seal{width:73px;height:73px}.compact h1{font-size:36px}.large{font-size:19px}.large .paper p{font-size:23px}.large .row span{white-space:normal}.large .headline p{font-size:20px}
+@media(max-width:940px){.duo{grid-template-columns:1fr;gap:24px}.tabs button{font-size:18px;padding:6px 14px}nav a{font-size:17px}.motto{font-size:22px;letter-spacing:4px;gap:18px}}
+@media(max-width:640px){.bar{font-size:12px;min-height:36px}.tools{gap:12px}.bar .optional{display:none}.mast{padding-bottom:24px}.seal{width:79px;height:79px}h1{font-size:35px;letter-spacing:8px;padding-left:8px}.en{font-size:11px}.motto{font-size:clamp(14px,4vw,18px);gap:3vw;letter-spacing:1px;margin:8px 0 17px}form{height:40px}form button{width:48px}nav .wrap{width:98%;display:grid;grid-template-columns:repeat(3,1fr)}nav a{font-size:16px;line-height:40px}.headline{padding:21px 0 15px;margin-bottom:20px}.headline h2{font-size:22px;line-height:1.45}.headline p{font-size:15px}.tabs button{font-size:16px;padding:6px 10px}.row{font-size:15px;gap:8px}.row time{font-size:12px}.row span:before{margin-right:6px}.duo{margin-bottom:24px}.cards{gap:7px}.cards a{font-size:14px}.paper h2{font-size:23px}.paper p{font:16px/1.95 sans-serif}.paper .row{align-items:baseline}.path{font-size:13px}.caption{font-size:14px}.dots{bottom:10px}footer{font-size:12px}.title h2{font-size:21px}}
+.duo>*{min-width:0}.headline h2{text-wrap:balance}.row span{min-width:0}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:360px){.bar,.tools{gap:6px}.bar{width:96%}.tabs button{padding:6px 8px}.bar .tools:first-child{font-size:11px}.motto{letter-spacing:0}} </style></head><body>
+<header class="mast"><div class="bar"><div class="tools"><a href="#home">闻山市　·　异常对策课</a><span class="optional">二〇〇九年十二月十六日　星期三</span></div><div class="tools"><a href="#a29">网站地图</a><button id="fontSize">大字版</button><a href="#a28">虚构站点声明</a></div></div>
+<a class="brand" href="#home"><svg class="seal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<defs><linearGradient id="gold" x2=".3" y2="1"><stop stop-color="#fffcac"/><stop offset=".6" stop-color="#efae31"/><stop offset="1" stop-color="#ffdc72"/></linearGradient><g id="laurel" fill="url(#gold)"><path d="M60 109Q7 97 8 47Q14 95 60 105"/><path id="leaf" d="M11 68Q0 62 4 45Q14 53 11 68M12 68Q11 52 21 48Q21 61 12 68"/><use href="#leaf" transform="rotate(-18 60 57)"/><use href="#leaf" transform="rotate(-36 60 57)"/><use href="#leaf" transform="rotate(-54 60 57)"/><use href="#leaf" transform="rotate(-72 60 57)"/></g></defs>
+<use href="#laurel"/><use href="#laurel" transform="translate(120) scale(-1 1)"/><path d="M60 5Q78 17 100 18V52Q99 79 60 98Q21 79 20 52V18Q42 17 60 5Z" fill="url(#gold)"/><path d="M60 11Q78 22 94 23V52Q92 77 60 91Q26 76 26 52V23Q44 21 60 11Z" fill="#10294c"/><circle cx="60" cy="49" r="27" fill="#971018" stroke="#ffe285" stroke-width="2"/><path fill="url(#gold)" d="M29 49Q58 19 91 49Q60 79 29 49Z"/><circle cx="60" cy="49" r="14" fill="#10294c"/><path d="M60 27L64 45L76 49L64 53L60 71L56 53L44 49L56 45Z" fill="#ffe591"/><path fill="url(#gold)" d="M34 100Q60 109 86 100L90 110Q60 119 30 110Z"/></svg>
+<h1>异常对策课</h1><span class="en">Wenshan Anomalous Affairs Division</span></a>
+<div class="motto"><span>据实记录</span><span>审慎求证</span><span>恪守职责</span><span>守护安宁</span></div>
+<form><input type="search" placeholder="请输入搜索关键字" aria-label="站内搜索" maxlength="60" required><button aria-label="搜索"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></form></header>
+<nav><div class="wrap"></div></nav>
+<main id="home"><div class="wrap"><div class="headline"></div><div class="duo"><div class="gallery"><a id="lead"></a><div class="dots"></div></div><section><div class="tabs"></div><div id="feed"></div></section></div></div>
+<div class="soft"><div class="wrap duo"><section id="open"></section><section id="notice"></section></div></div><div class="wrap duo below"><section id="guide"></section><section id="letters"></section></div></main>
+<main id="detail" class="wrap" hidden><div class="path flex"></div><div class="paper"></div></main>
+<footer><div><a href="#a6">机构职能</a>｜<a href="#a29">网站地图</a>｜<a href="#a28">网站声明</a></div>闻山市异常对策课　© 2009　怪啖论坛 · 虚构世界观展示<br>本页仅供故事浏览，不受理现实报警及办事申请。</footer>
+<script>
+const D=[
+ [
+  "对策要闻",
+  "全市异常情况记录整理工作座谈会召开",
+  "12-15",
+  "综合办公室",
+  "0",
+  "12月14日，闻山市异常对策课召开座谈会，听取各区联络员关于年末资料归档工作的汇报。会议就同一事项多次来函、录音与文字记录出入等问题交换了意见。",
+  "会议决定，自明年一月起，原始记录与整理稿分别装订。几份材料字句相同的，仍按各自的收件日期登记，不再只留最早的一份。",
+  "市档案馆、广播台及部分高校资料室工作人员参加座谈。"
+ ],
+ [
+  "对策要闻",
+  "市民资料阅览室迁至东楼一层",
+  "12-08",
+  "资料室",
+  "1",
+  "12月7日起，公开资料阅览室迁至东楼一层。原址收藏的报纸、照片和录音目录已经清点完毕。",
+  "新阅览室设十二个阅览席，靠窗两席备有放大镜和读报架。试开放期间，来访者可按年份、街道和资料类别查阅。"
+ ],
+ [
+  "对策要闻",
+  "我课完成首批馆藏录音整理工作",
+  "11-24",
+  "声像资料组",
+  "2",
+  "首批整理工作涉及一九七四年至一九八九年间的开盘带、盒式磁带和配套抄件。工作人员按原带盒上的编号编制目录，保留了过去登记的空白段落。",
+  "闻山市第二外国语学院移交的教学用带中，有一只标明“十一秒”的牛皮纸袋。该袋已随原盒单独编号，未作拼接。"
+ ],
+ [
+  "对策要闻",
+  "通惠河沿岸老地名走访工作结束",
+  "10-19",
+  "市区联络组",
+  "3",
+  "10月上旬，联络组会同地方志编写人员走访通惠河沿线六处居民区，补录桥名、码头和已撤销的公交站名。",
+  "东桥两岸的居民都习惯把桥的另一头叫作“旧站”。调查人员分别从两边走了一遍，沿途只找到一根站牌杆。原有的两张站牌照片已随走访笔记入档。"
+ ],
+ [
+  "对策要闻",
+  "市档案馆举办纸质材料修复讲习班",
+  "06-11",
+  "资料室",
+  "-",
+  "6月10日，市档案馆工作人员为各区资料员讲解了受潮纸张的分离与托裱方法。",
+  "课后，参加人员将铅笔字、蓝色复写纸和钢笔字的修复样本分别封存，供下次培训比较。"
+ ],
+ [
+  "对策要闻",
+  "春季高校联络员会议在闻山大学举行",
+  "03-20",
+  "综合办公室",
+  "-",
+  "本月十九日，市内三所高校的联络员在闻山大学旧讲堂举行例会。会议确定本年度馆际资料转递工作由各校图书馆统一登记。",
+  "普通书刊沿用互借目录。未刊手稿、录音和没有对应书目的借书条，由原保管单位留存。"
+ ],
+ [
+  "内设机构",
+  "机构职能",
+  "",
+  "综合办公室",
+  "-",
+  "闻山市异常对策课负责本市异常见闻的资料汇集、复核与地方档案整理工作。对跨地区、跨年度的同类记述，协调相关单位查证原始出处。",
+  "本课对外公开已经整理并获准查阅的情况摘要、工作动态及资料目录。个人来信、住址及未成年人资料不在公开目录内。"
+ ],
+ [
+  "内设机构",
+  "综合办公室",
+  "",
+  "综合办公室",
+  "-",
+  "承担文书收发、工作联络、公开目录编制和年度报告汇总。各区联络组按月报送书面材料，综合办公室核对收件日期后统一编目。"
+ ],
+ [
+  "内设机构",
+  "市区联络组",
+  "",
+  "综合办公室",
+  "-",
+  "负责街道、学校、公共文化场馆之间的日常联络。走访记录以受访人原话为准，地名沿用受访人当年的称呼，现名附注在后。"
+ ],
+ [
+  "内设机构",
+  "声像资料组",
+  "",
+  "综合办公室",
+  "-",
+  "负责音像材料的接收、转录、保管及抄件校核。原带与复制件分别编号，声源不明的语句只标时间，不代拟说话人姓名。"
+ ],
+ [
+  "内设机构",
+  "资料室",
+  "",
+  "综合办公室",
+  "-",
+  "管理纸本卷宗、照片底片和公开目录。资料室分设目录咨询、一般阅览和旧报装订三个岗位，负责馆际借阅事项的登记与交接。"
+ ],
+ [
+  "政务公开",
+  "2009年主动公开信息目录",
+  "01-16",
+  "综合办公室",
+  "-",
+  "本年度主动公开内容包括机构职能、内设机构、工作动态、公告公示、资料目录及来信选登。",
+  "资料条目以首次登记日期排列。原件形成日期与登记日期不同的，在正文注明。更新情况由综合办公室每季度核对一次。"
+ ],
+ [
+  "政务公开",
+  "异常见闻抄件整理办法（节录）",
+  "04-03",
+  "资料室",
+  "-",
+  "第一条　抄件保留原材料中的地名、称呼、日期和停顿。整理人需要说明的内容另起一行，以方括号注明。",
+  "第二条　同一段文字在数封来信中出现的，不据此认定来信人相识。",
+  "第三条　原稿没有的末句，不得根据其他来信补齐。"
+ ],
+ [
+  "政务公开",
+  "关于移交旧资料时保留原编号的说明",
+  "07-17",
+  "资料室",
+  "-",
+  "成套材料中如有缺页，请保留原页码。原件内夹有借阅卡、收据、底片袋的，与原件一同登记。",
+  "旧目录只记载一件、移交时出现两件的，分别加注甲、乙。不要将其中一件作为复印件处理。"
+ ],
+ [
+  "政务公开",
+  "2008年度资料整理工作摘要",
+  "02-26",
+  "综合办公室",
+  "-",
+  "上年度，资料室完成沿河街区旧报剪贴册、校舍修缮照片和历年市内交通图的交接工作。",
+  "本次清点中发现七张借书条不属于本室馆藏。因借出单位印章已褪色，暂列待查目录。可辨文字为“水落后还”。"
+ ],
+ [
+  "办事指南",
+  "公开资料查阅指南",
+  "",
+  "资料室",
+  "1",
+  "阅览地点为东楼一层。开放时间为星期一至星期五上午八时三十分至十一时三十分、下午二时至五时。星期三下午整理合订本。",
+  "读者可先查阅目录，再按题名及原编号索取。音像原件和未整理的私人来信不办理外借。"
+ ],
+ [
+  "办事指南",
+  "口述资料整理说明",
+  "",
+  "市区联络组",
+  "-",
+  "地方志征集的口述资料可采用手写稿或录音抄件。注明讲述日期、记录地点及当时使用的地名即可。",
+  "几位同学共同回忆一件事的，可各写一份。记不清的地方留空，不必事先统一说法。"
+ ],
+ [
+  "办事指南",
+  "旧照片与底片查阅说明",
+  "",
+  "资料室",
+  "-",
+  "底片按原卷的顺序排放。需要查找同一地点不同年份的影像，可在地名目录下查阅对应卷号。",
+  "照片背面的文字与照片正面分别编目。摄影者及画面中人物的姓名以原始登记为准。"
+ ],
+ [
+  "互动交流",
+  "来信选登：东桥过去有几个站？",
+  "11-05",
+  "市区联络组",
+  "-",
+  "来信：我在桥东住了三十年，早班车从来只停在西头。前几天看见你们征集的老照片，怎么站牌倒在我家楼下？",
+  "答复：照片是从您家二楼拍的。经与底片核对，冲印时左右没有颠倒。您补寄的车票已经收到，票面印的是“东桥至东桥”，我们已转交地方志办公室。"
+ ],
+ [
+  "互动交流",
+  "来信选登：已归还的图书还要保留借条吗？",
+  "12-15",
+  "资料室",
+  "-",
+  "来信：学校的书已经还清了，袋里的蓝印也都洗掉了。请问当年送到贵处的那七张条子是不是可以还给我了？",
+  "答复：请原移交单位核对原编号。上年度摘要所列七张借书条已于本月十四日随馆际公文退回。",
+  "编者注：此信寄出日期为十二月九日，信封邮戳清晰。"
+ ],
+ [
+  "公告公示",
+  "关于更正《通惠河沿岸旧地名表》一处图注的公告",
+  "12-16",
+  "市区联络组",
+  "-",
+  "原表第十二页图三、图四图注中的“东桥西端”“东桥东端”均改为“东桥”。其余内容不变。",
+  "两张照片为同一卷底片上前后相邻的两格。经原摄影者确认，拍摄期间未变换位置。"
+ ],
+ [
+  "公告公示",
+  "关于调整声像资料查阅目录的通知",
+  "12-11",
+  "声像资料组",
+  "-",
+  "12月14日起，部分会议录音目录按原语、译语分别编制。检索时请以会议名称为准。",
+  "只有译文、尚未找到原文的条目暂列补遗。请各移交单位保留带盒上的手写编号。"
+ ],
+ [
+  "公告公示",
+  "冬季阅览室开放时间公告",
+  "11-27",
+  "资料室",
+  "-",
+  "12月1日至次年2月底，阅览室下午闭室时间提前至十七时。旧报合订本请在闭室前半小时归还。",
+  "临近年末，资料室将分批收回外借目录。已到期的单位借阅证可在原窗口换发。"
+ ],
+ [
+  "公告公示",
+  "关于征集沿河公交线路旧照片的启事",
+  "09-04",
+  "市区联络组",
+  "-",
+  "为配合地方志修订，现征集通惠河两岸早期公交线路、站牌及候车亭照片。重点整理东桥、纸厂和翻译胡同沿线材料。",
+  "原片翻印后退还。照片背后有字的，请保留原样。"
+ ],
+ [
+  "情况通报",
+  "大学路沿线夜间广播情况核对记录",
+  "12-16",
+  "声像资料组",
+  "-",
+  "十二月十五日二十二时十七分，大学路沿线三处值班室先后记下同一则校园卡招领启事。校方当晚送播登记中未见此稿。",
+  "三份抄件的前两行相同。第三行分别记作“喂，能听见吗”“能听见”和“那我先挂了”。",
+  "今晨复核，三处值班员均表示，第三行是自己当时在电话里说的话。"
+ ],
+ [
+  "情况通报",
+  "关于明德楼会议录音目录的补记",
+  "12-14",
+  "声像资料组",
+  "-",
+  "十二月十二日冬季国际旅游论坛使用三间译员室。会务组移交光盘四张，其中一张只在第十七分零六秒起有十一秒人声。",
+  "移交清单另附一张油印讲义。经核对，该讲义最后一行与六月归档的旧教学带封套题记相同。资料室将两项材料分别登记。"
+ ],
+ [
+  "情况通报",
+  "砚湖南岸修缮材料接收情况",
+  "12-10",
+  "资料室",
+  "-",
+  "本月九日收到西山藏书楼修缮照片六张。第三张为拆除木地板后露出的青石阶，石阶一侧可见旧水尺。",
+  "来函希望查找一九三四年西窗下的旧照片。经查，原照背面注明“船到这里接人”。 "
+ ],
+ [
+  "情况通报",
+  "旧城地名补录工作说明",
+  "08-21",
+  "市区联络组",
+  "-",
+  "部分道路在不同年份使用过相同名称。此次补录将记录报纸、车票和居民用语三种出处。",
+  "同名的起点和终点暂不合并，待核实照片及行车记录后再作说明。"
+ ],
+ [
+  "网站信息",
+  "网站声明",
+  "",
+  "综合办公室",
+  "-",
+  "本页是「怪啖论坛」架空世界中的装饰性网站。闻山市、异常对策课、人物、机构及公文均属虚构，无现实行政职能。本站不受理报警、举报、投诉或个人资料提交。",
+  "页面参考云南省公安厅门户网站的栏目布局，使用原创虚构徽记和人工智能辅助生成的场景图，与现实公安机关无隶属关系。"
+ ],
+ [
+  "网站信息",
+  "网站地图",
+  "",
+  "综合办公室",
+  "-",
+  "可通过顶部导航进入要闻、内设机构、政务公开、办事指南及互动交流栏目。公告与情况通报按发文日期排列。",
+  "站内检索仅查询本页收录的公开资料，不连接外部数据库。"
+ ]
+],$=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],cats=[...new Set(D.map(x=>x[0]))];
+const ids=c=>D.map((x,i)=>i).filter(i=>D[i][0]===c),link=(i,t)=>'<a href="#a'+i+'">'+(t||D[i][1])+'</a>',group=c=>'<a href="#c'+cats.indexOf(c)+'">'+c+'</a>';
+const nav=['首页',...cats.slice(0,5)];$('nav div').innerHTML=nav.map((c,i)=>i?group(c):'<a href="#home">首页</a>').join('');
+const rows=arr=>arr.map(i=>link(i,'<span>'+D[i][1]+'</span>'+(D[i][2]?'<time>2009-'+D[i][2]+'</time>':'' )).replace('<a ','<a class="row" ')).join('');
+const title=c=>'<div class="title"><h2>'+c+'</h2><a href="#c'+cats.indexOf(c)+'">更多 +</a></div>';
+const photo=i=>'<span class="photo"><span class="pic p'+i+'"></span></span>';
+$('.headline').innerHTML='<h2>'+link(0)+'</h2><p>'+D[0][5]+'</p>';
+let n=0;function slide(i){n=i;$('#lead').href='#a'+i;$('#lead').innerHTML=photo(i)+'<span class="caption">'+D[i][1]+'</span>';all('.dots button').forEach((b,j)=>b.classList.toggle('active',i===j))}
+$('.dots').innerHTML=D.slice(0,4).map((x,i)=>'<button aria-label="'+x[1]+'"></button>').join('');all('.dots button').forEach((b,i)=>b.onclick=()=>slide(i));slide(0);
+setInterval(()=>{if(!document.hidden&&!$('#home').hidden&&!$('.gallery').matches(':hover,:focus-within')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)slide((n+1)%4)},7500);
+const tabs=['对策要闻','情况通报','公告公示'];$('.tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('');all('.tabs button').forEach((b,i)=>b.onclick=()=>{all('.tabs button').forEach(x=>x.classList.toggle('active',x===b));$('#feed').innerHTML=rows(ids(tabs[i]))});$('.tabs button').click();
+const icons=['M5 3h14v18H5zM9 8h6M9 12h6M9 16h4','M3 6h18v14H3zM6 6V3h12v3M8 11h8','M4 4h16v16H4zM4 9h16M10 9v11','M5 3h14v17H5zM9 7h6M9 11h6M9 15h4','M4 3h16v17H4zM8 7h8M8 11h8M8 15h8','M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M14 8h2'];
+$('#open').innerHTML=title('政务公开')+'<div class="cards">'+[6,11,12,13,14,17].map((i,j)=>link(i,'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="'+icons[j]+'"/></svg>'+['机构职能','公开目录','整理办法','资料移交','年度摘要','影像查阅'][j])).join('')+'</div>';
+for(const [id,c] of [['notice','公告公示'],['guide','办事指南'],['letters','互动交流']])$('#'+id).innerHTML=title(c)+rows(ids(c));
+const related={0:[12,24,25],1:[15,22],2:[25,21],3:[18,20,23],5:[26,14],14:[19,26],18:[3,20,27],19:[14,26],20:[18,3],21:[25,2],23:[3,18],24:[12,0],25:[2,21],26:[19,14],27:[18,23]};
+function show(){
+ const h=location.hash.slice(1),i=/^a\d+$/.test(h)?+h.slice(1):-1,d=D[i],q=h.startsWith('q=')?new URLSearchParams(h).get('q'):'',c=d?d[0]:/^c\d+$/.test(h)?cats[+h.slice(1)]:null,home=!c&&!q;
+ $('#home').hidden=!home;$('#detail').hidden=home;document.body.classList.toggle('compact',!home&&!q);document.title=(d?d[1]+' - ':c?c+' - ':'')+'闻山市异常对策课';
+ all('nav a').forEach((a,j)=>a.classList.toggle('active',home?j===0:nav[j]===c));
+ if(!home){$('.path').innerHTML='<div><a href="#home">首页</a>　/　'+(q?'站内检索':group(c))+'</div><button>返回上页</button>';$('.path button').onclick=()=>history.state?.inside?history.back():go('home');
+ let html='';
+ if(q){$('input').value=q;let found=D.map((_,i)=>i).filter(i=>D[i].join('').toLowerCase().includes(q.toLowerCase()));html='<h2>检索结果（'+found.length+'）</h2>'+rows(found)}
+ else if(!d)html='<h2>'+c+'</h2>'+rows(ids(c));
+ else {html='<h2>'+d[1]+'</h2><div class="meta">来源：'+d[3]+(d[2]?'　　2009-'+d[2]:'')+'</div>'+(d[4]==='-'?'':photo(d[4]))+d.slice(5).map(p=>'<p>'+p+'</p>').join('');if(i===29)html+=cats.map(c=>'<div class="row">'+group(c)+'</div>').join('');else if(i!==28)html+='<h3>相关信息</h3>'+rows(related[i]||ids(c).filter(j=>i!==j).slice(0,3))}
+ $('.paper').innerHTML=html}
+ scrollTo(0,history.state?.y||0)
+}
+function go(h){history.replaceState({...history.state,y:scrollY},'');history.pushState({inside:true},'','#'+h);show()}
+document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey)return;e.preventDefault();go(a.hash.slice(1))});$('form').onsubmit=e=>{e.preventDefault();let q=$('input').value.trim();if(q)go('q='+encodeURIComponent(q))};$('#fontSize').onclick=e=>{e.target.innerText=document.body.classList.toggle('large')?'标准版':'大字版'};history.scrollRestoration='manual';window.onpopstate=show;show();
+</script></body></html>
+
