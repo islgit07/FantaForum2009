@@ -265,7 +265,7 @@ const D=[
  ],
  [
   "情况通报",
-  "砚湖南岸修缮材料接收情况",
+  "北海南岸修缮材料接收情况",
   "12-10",
   "资料室",
   "-",
@@ -326,4 +326,5 @@ document.addEventListener('click',e=>{let a=e.target.closest('a');if(!a||a.hasAt
 // 页顶实时日期：月/日/星期跟随真实时间；年份=2009+(现实年-2026)，2026显示2009、2027显示2010
 (function(){var el=$('#liveDate');if(!el)return;var d=new Date(),ry=d.getFullYear(),vy=2009+Math.max(0,ry-2026);var n2c=n=>'〇一二三四五六七八九'[n];var ys=String(vy).split('').map(c=>n2c(+c)).join('');var m=d.getMonth()+1,day=d.getDate(),mon=m<10?n2c(m):m===10?'十':'十'+n2c(m-10);var dd=day<10?n2c(day):day===10?'十':day<20?'十'+n2c(day-10):day%10===0?n2c(day/10)+'十':n2c(Math.floor(day/10))+'十'+n2c(day%10);var wk='日一二三四五六'[d.getDay()];el.textContent=ys+'年'+mon+'月'+dd+'日　星期'+wk})();
 </script></body></html>
+
 
