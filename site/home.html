@@ -227,6 +227,7 @@ function renderHome(d) {
     friendLink('/cuw.html', '闻山传媒大学') +
     friendLink('/wisu.html', '闻山市第二外国语学院') +
     friendLink('/wsu.html', '闻山大学') +
+    friendLink('/wenshan-foreign.html', '文山市外国语大学') +
     friendLink('/aad.html', '异常对策课');
   rankBox.innerHTML = d.ranking.length ? d.ranking.map(r =>
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +
@@ -343,5 +344,6 @@ setInterval(cdTick, 1000);
 </script>
 </body>
 </html>
+
 
 
