@@ -4237,6 +4237,20 @@ route('POST', /^\/api\/photos$/, async (req, res) => {
 });
 
 /* ---------- 请求分发 ---------- */
+route('GET', /^\/api\/annual-summary$/, async (req, res) => {
+  const me = sessionUser(req);
+  if (!me) return sendJSON(res, 401, { error: '请先登录' });
+  const yearOf = x => { const t = Number(x.createdAt || x.ts || x.time || 0); return t ? new Date(t).getFullYear() : null; };
+  const mine = x => x.authorId === me.id || x.userId === me.id || x.submitterId === me.id;
+  const posts = (DB.posts || []).filter(x => mine(x) && yearOf(x) === 2009);
+  const messages = (DB.messages || []).filter(x => mine(x) && yearOf(x) === 2009);
+  const threads = (DB.threads || []).filter(x => mine(x) && yearOf(x) === 2009);
+  const all = [...posts, ...messages, ...threads];
+  const mentions = {};
+  for (const x of all) { const text = String(x.content || x.body || x.text || ''); for (const m of text.matchAll(/@([\w\u4e00-\u9fff-]{2,24})/g)) mentions[m[1]] = (mentions[m[1]] || 0) + 1; }
+  const paths = Object.values((DB.visits && DB.visits.days) || {}).flatMap(d => Object.entries(d.paths || {}));
+  sendJSON(res, 200, { user: { id: me.id, nickname: me.nickname }, totals: { posts:posts.length, replies:messages.length, threads:threads.length, mentions:Object.values(mentions).reduce((a,b)=>a+b,0), days:new Set(all.map(x => new Date(Number(x.createdAt || x.ts || x.time || 0)).toISOString().slice(0,10))).size }, topMentions:Object.entries(mentions).sort((a,b)=>b[1]-a[1]).slice(0,8), features:paths.sort((a,b)=>b[1]-a[1]).slice(0,8) });
+});
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   const pathname = url.pathname;
@@ -4345,4 +4359,5 @@ loadDb().then(async () => {
     console.log('root 监控页：/root.html（root 初始密码 rootpassword，登入后请立即修改）');
   });
 });
+
 
