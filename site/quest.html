@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/webp" href="/assets/quest-default.webp">
 <title>委托详情 · 怪啖论坛</title>
-<link rel="stylesheet" href="/assets/forum.css">
+<link rel="stylesheet" href="/assets/forum.css?v=20261222anka">
 <link rel="stylesheet" href="/assets/ff-markdown.css?v=1">
 </head>
 <body data-section="quests" data-section-name="调查委托">
@@ -284,9 +284,20 @@ function renderPlay(q) {
   }
   if (anka) {
     const r = q.ankaResult;
-    $('q-anka-result').innerHTML = r
-      ? '<b>按第 ' + (r.page || 1) + ' 页 · 第 ' + r.floor + ' 楼执行</b>' + commentBody(r, 'anka-text') +
-        '<div class="hint">采纳于 ' + FF.fmtTime(r.at) + (q.comments?.some(c => c.id === r.commentId && c.editedAt > r.at) ? ' · 留言已修改，此处保留采纳时的原文' : '') + '</div>'
+    /* 每轮（每页）的采纳都列出来，最新一条仍是当前执行内容；旧数据只有 ankaResult 时兼容显示 */
+    const picks = (q.ankaPicks && q.ankaPicks.length) ? q.ankaPicks : (r ? [r] : []);
+    $('q-anka-result').innerHTML = picks.length
+      ? '<div class="anka-pick-list">' + picks.map(p => {
+          const latest = !!(r && p.commentId === r.commentId);
+          return '<div class="anka-pick' + (latest ? ' latest' : '') + '">' +
+            '<div class="anka-pick-head"><span class="anka-pick-no">第 ' + (p.page || 1) + ' 轮</span>' +
+              '<b>按第 ' + (p.page || 1) + ' 页 · 第 ' + p.floor + ' 楼执行</b>' +
+              (latest ? '<span class="anka-pick-tag">当前执行</span>' : '') + '</div>' +
+            commentBody(p, 'anka-text') +
+            '<div class="hint">采纳于 ' + FF.fmtTime(p.at) +
+              (q.comments?.some(c => c.id === p.commentId && c.editedAt > p.at) ? ' · 留言已修改，此处保留采纳时的原文' : '') +
+            '</div></div>';
+        }).join('') + '</div>'
       : '<p class="hint" style="margin:0">还没有采纳任何楼层。读者在下方评论区出主意，委托人采纳后显示在这里。</p>';
   }
 }
@@ -321,6 +332,10 @@ function commentBody(c, cls) {
 function renderComments(q) {
   const list = q.comments || [];
   const maxPage = Math.max(1, q.maxPage || 1, ...list.map(c => c.page || 1));
+  /* 安价历史：每一轮的采纳都算数，切换回旧页也能看到标记 */
+  const pickList = (q.ankaPicks && q.ankaPicks.length) ? q.ankaPicks
+    : (q.ankaResult ? [q.ankaResult] : []);
+  const pickedPages = new Set(pickList.map(p => p.page || 1));
   if (!cmPageInit) { cmPage = maxPage; cmPageInit = true; }
   $('q-comment-total').textContent = '（' + (q.commentTotal || 0) + '）';
   /* 页签：页码即轮次，只有多页时才显示；默认停留在最新页 */
@@ -330,7 +345,7 @@ function renderComments(q) {
     pages.hidden = false;
     pages.innerHTML = Array.from({ length: maxPage }, (_, i) => i + 1).map(p =>
       '<button class="cm-page' + (p === cmPage ? ' active' : '') + '" type="button" data-cm-page="' + p + '">' +
-      '第 ' + p + ' 页' + (q.ankaResult && q.ankaResult.page === p ? ' · 采纳' : '') + '</button>').join('');
+      '第 ' + p + ' 页' + (pickedPages.has(p) ? ' · 采纳' : '') + '</button>').join('');
   } else {
     pages.hidden = true;
     pages.innerHTML = '';
@@ -362,12 +377,13 @@ function renderComments(q) {
     const ownerTag = c.isOwner ? '<span class="cm-owner-tag">委托人</span>' : '';
     const pickBtn = q.playMode === 'anka' && q.canPick && !c.isOwner && !oldPage
       ? '<button class="btn ghost cm-pick" type="button" data-cm-pick="' + FF.esc(c.id) + '">采纳</button>' : '';
-    const picked = q.ankaResult && q.ankaResult.commentId === c.id;
+    const picked = pickList.some(p => p.commentId === c.id);
+    const pickedTag = picked ? '<span class="cm-picked-tag">已采纳</span>' : '';
     const imgs = (c.images || []).map(u =>
       '<img class="cm-img" src="' + FF.esc(u) + '" alt="评论图片" loading="lazy" data-cm-zoom="' + FF.esc(u) + '">').join('');
     return '<div class="cm-item' + (picked ? ' picked' : '') + (c.isOwner ? ' owner' : '') + '">' + av +
       '<div class="cm-main">' +
-        '<div class="cm-head">' + floorTag + ownerTag + name + '<span class="cm-time">' + FF.fmtTime(c.createdAt) + '</span>' +
+        '<div class="cm-head">' + floorTag + ownerTag + pickedTag + name + '<span class="cm-time">' + FF.fmtTime(c.createdAt) + '</span>' +
           (c.editedAt ? '<span class="cm-time" title="' + FF.esc(FF.fmtTime(c.editedAt)) + '">已编辑</span>' : '') +
           pickBtn +
           (c.canEdit ? '<button class="btn ghost" style="font-size:12px;padding:4px 9px;min-height:32px" type="button" data-cm-edit="' + FF.esc(c.id) + '">编辑</button>' : '') +
@@ -545,7 +561,7 @@ function openNextAnkoRound() {
 }
 
 function editComment(c) {
-  const picked = cur.ankaResult?.commentId === c.id;
+  const picked = (cur.ankaPicks || []).some(p => p.commentId === c.id) || cur.ankaResult?.commentId === c.id;
   const m = FF.openModal(
     '<h3 style="margin:0 0 8px;color:#f0d8cc">编辑评论 · 第 ' + c.page + ' 页' + (c.floor ? ' · ' + c.floor + ' 楼' : '') + '</h3>' +
     (picked ? '<p class="hint">已采纳的安价结果保留采纳时的原文。</p>' : '') +

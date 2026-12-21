@@ -53,6 +53,15 @@ module.exports = function installQuests(ctx) {
       if (q.playMode !== 'anko' && q.playMode !== 'anka') q.playMode = 'normal';
       if (!q.ankoResult || typeof q.ankoResult !== 'object') q.ankoResult = null;
       if (!q.ankaResult || typeof q.ankaResult !== 'object') q.ankaResult = null;
+      /* 安价：每一轮（页）的采纳都留档，旧数据把当前采纳补进历史 */
+      if (!Array.isArray(q.ankaPicks)) q.ankaPicks = [];
+      q.ankaPicks = q.ankaPicks.filter(p => p && p.commentId);
+      if (q.ankaResult && q.ankaResult.commentId &&
+          !q.ankaPicks.some(p => p.commentId === q.ankaResult.commentId)) {
+        q.ankaPicks.push({ ...q.ankaResult });
+      }
+      q.ankaPicks.sort((a, b) => (a.at || 0) - (b.at || 0));
+      if (q.ankaPicks.length > 200) q.ankaPicks = q.ankaPicks.slice(-200);
       /* 多轮安科：第 1 轮沿用 q.votes / q.ankoResult；第 2 轮起存进 ankoRounds */
       if (!Array.isArray(q.ankoRounds)) q.ankoRounds = [];
       for (const r of q.ankoRounds) {
@@ -235,6 +244,13 @@ module.exports = function installQuests(ctx) {
       ankaResult: q.ankaResult && !(q.authorId && DB.questComments.some(c =>
         c.questId === q.id && c.id === q.ankaResult.commentId && c.authorId === q.authorId))
         ? { ...q.ankaResult, floor: pageFloors(q).floors.get(q.ankaResult.commentId) || q.ankaResult.floor } : null,
+      /* 安价历史：每一轮采纳都保留（含楼层与采纳时的文字快照）。
+       * 老数据 / 启动时 DB 尚未加载完的情况，用当前采纳补出第一条历史。 */
+      ankaPicks: ((q.ankaPicks && q.ankaPicks.length) ? q.ankaPicks
+        : (q.ankaResult && q.ankaResult.commentId ? [q.ankaResult] : []))
+        .filter(p => !(q.authorId && DB.questComments.some(c =>
+          c.questId === q.id && c.id === p.commentId && c.authorId === q.authorId)))
+        .map(p => ({ ...p, floor: pageFloors(q).floors.get(p.commentId) || p.floor || 0 })),
       cover: q.cover || DEFAULT_COVER,
       place: q.place || '',
       when: q.when || '',
@@ -787,7 +803,16 @@ module.exports = function installQuests(ctx) {
     if (q.authorId && c.authorId === q.authorId) throw httpError(400, '不能采纳委托人自己的发言。');
     if ((c.page || 1) !== maxCommentPage(q.id)) throw httpError(409, '仅可采纳最新页的玩家留言。');
     const floor = pageFloors(q).floors.get(c.id);
-    q.ankaResult = { commentId: c.id, floor, page: c.page || 1, text: c.text, markdown: c.markdown === true, at: Date.now() };
+    const pick = { commentId: c.id, floor, page: c.page || 1, text: c.text, markdown: c.markdown === true, at: Date.now() };
+    /* 每轮采纳都留档；同一楼层重新采纳只更新时间，不重复堆记录。
+     * 老数据首次采纳时先把当前采纳补进历史，再追加新的一条。 */
+    if (!Array.isArray(q.ankaPicks) || !q.ankaPicks.length) {
+      q.ankaPicks = q.ankaResult && q.ankaResult.commentId ? [{ ...q.ankaResult }] : [];
+    }
+    q.ankaPicks = q.ankaPicks.filter(p => p && p.commentId !== c.id);
+    q.ankaPicks.push(pick);
+    if (q.ankaPicks.length > 200) q.ankaPicks = q.ankaPicks.slice(-200);
+    q.ankaResult = pick;
     q.updatedAt = Date.now();
     await save();
     broadcast('quest', { questId: q.id, action: 'anka-pick' });

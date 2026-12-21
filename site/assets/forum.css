@@ -1191,9 +1191,18 @@ html.crt-mode::after { content: ""; position: fixed; inset: 0; z-index: 250; poi
 .anko-round-no { font: 12px var(--mono); color: #ffd166; letter-spacing: .05em; }
 .anko-round-title { font-size: 13px; color: #c8c3b8; }
 .anka-text { margin: 6px 0; color: #dedede; word-break: break-word; }
+/* 安价多轮采纳：历史逐轮列出，当前执行的一条高亮 */
+.anka-pick-list { display: flex; flex-direction: column; gap: 10px; }
+.anka-pick { padding: 8px 10px; border: 1px dashed #3c4249; background: #0e1217; }
+.anka-pick.latest { border-color: #ffd166; background: #241d0b; }
+.anka-pick-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.anka-pick-no { color: #7de3ff; font: 12px var(--mono); }
+.anka-pick.latest .anka-pick-no { color: #ffd166; }
+.anka-pick-tag { margin-left: auto; color: #ffd166; font: 11px var(--mono); }
 .cm-floor { color: #7de3ff; font: 12px var(--mono); margin-right: 8px; }
 .cm-pick { margin-left: 8px; }
 .cm-item.picked { border-color: #7de3ff; background: #07181c; }
+.cm-picked-tag { color: #7de3ff; font: 11px var(--mono); margin-right: 8px; }
 
 /* 右侧说明 / 教程 */
 .quest-intro p { margin: 0 0 11px; }
