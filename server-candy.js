@@ -14,7 +14,7 @@
 
 module.exports = function installCandy(deps) {
 
-  const { DB, route, sessionUser, httpError, sendJSON, readJSON, DATA, path, fs, fsp, broadcast } = deps;
+  const { DB, route, sessionUser, httpError, sendJSON, readJSON, DATA, path, fs, fsp, broadcast, unlockAchievement } = deps;
 
 
 
@@ -434,6 +434,24 @@ module.exports = function installCandy(deps) {
 
     await save();
 
+    /* 成就「糖豆人」（新增）：通关内置前 20 关（编号 1-20，必须有通关星数） */
+    let first20Cleared = true;
+
+    for (let n = 1; n <= 20; n++) {
+
+      const rec = s.levels[String(n)];
+
+      if (!rec || !(rec.stars > 0) || !(rec.best > 0)) { first20Cleared = false; break; }
+
+    }
+
+    if (first20Cleared) {
+
+      const owner = DB.users.find(x => x.id === u.id);
+
+      if (owner) unlockAchievement(owner, 'candy20');
+
+    }
 
 
     const list = board(level);

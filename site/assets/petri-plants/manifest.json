@@ -1,0 +1,213 @@
+{
+  "source": "无标题.png",
+  "size": [
+    1344,
+    756
+  ],
+  "cellSize": [
+    220,
+    190
+  ],
+  "sprites": [
+    {
+      "plant": "sunflower",
+      "stage": "seed",
+      "sourceBounds": [
+        155,
+        65,
+        340,
+        236
+      ]
+    },
+    {
+      "plant": "sunflower",
+      "stage": "sprout",
+      "sourceBounds": [
+        345,
+        65,
+        565,
+        236
+      ]
+    },
+    {
+      "plant": "sunflower",
+      "stage": "growing",
+      "sourceBounds": [
+        580,
+        65,
+        800,
+        236
+      ]
+    },
+    {
+      "plant": "sunflower",
+      "stage": "mature",
+      "sourceBounds": [
+        815,
+        65,
+        1035,
+        236
+      ]
+    },
+    {
+      "plant": "sunflower",
+      "stage": "mutation",
+      "sourceBounds": [
+        1055,
+        65,
+        1275,
+        236
+      ]
+    },
+    {
+      "plant": "potato",
+      "stage": "seed",
+      "sourceBounds": [
+        155,
+        244,
+        340,
+        397
+      ]
+    },
+    {
+      "plant": "potato",
+      "stage": "sprout",
+      "sourceBounds": [
+        345,
+        244,
+        565,
+        397
+      ]
+    },
+    {
+      "plant": "potato",
+      "stage": "growing",
+      "sourceBounds": [
+        580,
+        244,
+        800,
+        397
+      ]
+    },
+    {
+      "plant": "potato",
+      "stage": "mature",
+      "sourceBounds": [
+        815,
+        244,
+        1035,
+        397
+      ]
+    },
+    {
+      "plant": "potato",
+      "stage": "mutation",
+      "sourceBounds": [
+        1055,
+        244,
+        1275,
+        397
+      ]
+    },
+    {
+      "plant": "corn",
+      "stage": "seed",
+      "sourceBounds": [
+        155,
+        398,
+        340,
+        574
+      ]
+    },
+    {
+      "plant": "corn",
+      "stage": "sprout",
+      "sourceBounds": [
+        345,
+        398,
+        565,
+        574
+      ]
+    },
+    {
+      "plant": "corn",
+      "stage": "growing",
+      "sourceBounds": [
+        580,
+        398,
+        800,
+        574
+      ]
+    },
+    {
+      "plant": "corn",
+      "stage": "mature",
+      "sourceBounds": [
+        815,
+        398,
+        1035,
+        574
+      ]
+    },
+    {
+      "plant": "corn",
+      "stage": "mutation",
+      "sourceBounds": [
+        1055,
+        398,
+        1275,
+        574
+      ]
+    },
+    {
+      "plant": "sugarcane",
+      "stage": "seed",
+      "sourceBounds": [
+        155,
+        575,
+        340,
+        749
+      ]
+    },
+    {
+      "plant": "sugarcane",
+      "stage": "sprout",
+      "sourceBounds": [
+        345,
+        575,
+        565,
+        749
+      ]
+    },
+    {
+      "plant": "sugarcane",
+      "stage": "growing",
+      "sourceBounds": [
+        580,
+        575,
+        800,
+        749
+      ]
+    },
+    {
+      "plant": "sugarcane",
+      "stage": "mature",
+      "sourceBounds": [
+        815,
+        575,
+        1035,
+        749
+      ]
+    },
+    {
+      "plant": "sugarcane",
+      "stage": "mutation",
+      "sourceBounds": [
+        1055,
+        575,
+        1275,
+        749
+      ]
+    }
+  ]
+}

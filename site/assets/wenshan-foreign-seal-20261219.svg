@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <path id="arcTop" d="M 26 100 A 74 74 0 0 1 174 100"/>
+    <path id="arcBtm" d="M 26 100 A 74 74 0 0 0 174 100"/>
+  </defs>
+  <circle cx="100" cy="100" r="97" fill="#a9000b" stroke="#e5b568" stroke-width="2.5"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#e5b568" stroke-width="1.1"/>
+  <circle cx="100" cy="100" r="57" fill="none" stroke="#e5b568" stroke-width="1.1"/>
+  <text fill="#e5b568" font-family="'Songti SC','SimSun',serif" font-size="15" letter-spacing="3.2" text-anchor="middle">
+    <textPath xlink:href="#arcTop" href="#arcTop" startOffset="50%">闻山市外国语大学</textPath>
+  </text>
+  <text fill="#e5b568" font-family="Arial,Helvetica,sans-serif" font-size="8.6" letter-spacing="1.1" text-anchor="middle">
+    <textPath xlink:href="#arcBtm" href="#arcBtm" startOffset="50%">WENSHAN FOREIGN STUDIES UNIVERSITY</textPath>
+  </text>
+  <circle cx="22" cy="100" r="2.1" fill="#e5b568"/>
+  <circle cx="178" cy="100" r="2.1" fill="#e5b568"/>
+  <g stroke="#e5b568" fill="none" stroke-width="1.7" stroke-linecap="round">
+    <circle cx="100" cy="86" r="25"/>
+    <ellipse cx="100" cy="86" rx="10.5" ry="25"/>
+    <ellipse cx="100" cy="86" rx="18" ry="25"/>
+    <line x1="75" y1="86" x2="125" y2="86"/>
+    <path d="M 77 75 Q 100 81 123 75"/>
+    <path d="M 77 97 Q 100 91 123 97"/>
+  </g>
+  <g stroke="#e5b568" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <path d="M 100 122 L 66 116 L 66 133 L 100 139 Z"/>
+    <path d="M 100 122 L 134 116 L 134 133 L 100 139 Z"/>
+    <line x1="100" y1="122" x2="100" y2="139"/>
+  </g>
+  <text x="100" y="152" fill="#e5b568" font-family="Arial,sans-serif" font-size="8.5" text-anchor="middle" letter-spacing="1.6">1964</text>
+</svg>

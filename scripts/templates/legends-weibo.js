@@ -1,0 +1,8 @@
+ 'use strict';
+let toastTimer;const toast=text=>{const el=document.getElementById('toast');el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,2400)};
+const storageKey=id=>'guidu-weibo-saved:'+id;
+function saved(id){try{return localStorage.getItem(storageKey(id))==='1'}catch{return false}}
+document.querySelectorAll('[data-save]').forEach(b=>{const homepage=b.dataset.save.startsWith('homepage-');if(saved(b.dataset.save))b.textContent=homepage?'★ 已收藏主页':'已收藏';b.onclick=()=>{const yes=!saved(b.dataset.save);try{if(yes)localStorage.setItem(storageKey(b.dataset.save),'1');else localStorage.removeItem(storageKey(b.dataset.save));b.textContent=homepage?(yes?'★ 已收藏主页':'☆ 收藏主页'):(yes?'已收藏':'收藏');toast(yes?'已保存到本机收藏':'已取消收藏')}catch{toast('浏览器暂时无法保存收藏')}}});
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=e=>{e.preventDefault();const type=b.dataset.filter;document.querySelectorAll('.post').forEach(p=>p.hidden=type!=='all'&&p.dataset.type!==type);document.querySelectorAll('.tabs button').forEach(t=>{t.classList.toggle('active',t.dataset.filter===type);t.setAttribute('aria-selected',String(t.dataset.filter===type))});document.getElementById('timeline').scrollIntoView({behavior:'smooth',block:'start'})});
+document.querySelectorAll('[data-comment]').forEach(b=>b.onclick=()=>{const box=document.getElementById(b.dataset.comment);box.hidden=!box.hidden;b.setAttribute('aria-expanded',String(!box.hidden))});
+document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{const link=new URL(location.href);link.hash=b.dataset.share;try{await navigator.clipboard.writeText(link.href);toast('微博链接已复制')}catch{toast('可从地址栏复制本条微博链接');location.hash=b.dataset.share}});

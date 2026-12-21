@@ -1,0 +1,38 @@
+[
+  {
+    "id": "station",
+    "src": "/assets/guidu-legends/station.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Saginomiya-Station.JPG",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/57/Saginomiya-Station.JPG",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "credit": "Jubi mochi",
+    "licenseName": "CC BY-SA 4.0"
+  },
+  {
+    "id": "telephone",
+    "src": "/assets/guidu-legends/telephone.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:At%26tPhone.JPG",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/65/At%26tPhone.JPG",
+    "license": "https://commons.wikimedia.org/wiki/File:At%26tPhone.JPG#Licensing",
+    "credit": "Brownings",
+    "licenseName": "Public domain"
+  },
+  {
+    "id": "arcade",
+    "src": "/assets/guidu-legends/arcade.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Fliperama.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/d/da/Fliperama.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "credit": "Andrevruas",
+    "licenseName": "CC BY-SA 3.0"
+  },
+  {
+    "id": "mirror",
+    "src": "/assets/guidu-legends/mirror.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Mirror.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/52/Mirror.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "credit": "Cgs",
+    "licenseName": "CC BY-SA 3.0"
+  }
+]

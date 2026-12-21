@@ -14,7 +14,7 @@
 'use strict';
 
 module.exports = function installBar(deps) {
-  const { DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo, milkySendGroup } = deps;
+  const { DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo, milkySendGroup, unlockAchievement } = deps;
 
   const BAR_MAX_SEATS = 2;
   const BAR_MAX_LEVEL = 10;
@@ -259,6 +259,12 @@ module.exports = function installBar(deps) {
     B.phase = 'over';
     B.roundItems = []; B.nextBan = {}; B.banActive = {}; B.mods = {}; B.candyUntil = 0; B.snakeFlip = {}; B.grabSeat = null; B.nextGrabSeat = null; B.grabBy = {};
     awardGameXp(winSeat);
+    /* 成就「酒诡」（新增）：上桌打完一局即解锁（离席不战而胜的那一方也算在座者，正常结算方必解锁） */
+    for (const seat of B.seats) {
+      if (!seat || !seat.id) continue;
+      const owner = DB.users.find(function (x) { return x.id === seat.id; });
+      if (owner) unlockAchievement(owner, 'barplayer');
+    }
     log(B.seats[winSeat].name + ' 获胜：' + reason);
     const xa = B.winner.xpAwards || [];
     for (const x of xa) log(x.name + ' 结算经验 +' + x.xp + (x.levelUp > 0 ? '，升到 Lv.' + x.level + '！' : ''));

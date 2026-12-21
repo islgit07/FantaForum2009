@@ -18,6 +18,7 @@ const installRoot = require('./server-root');
 const installMap = require('./server-map');
 const installMusic = require('./server-music');
 const installBar = require('./server-bar');
+const installCandy = require('./server-candy');
 
 const ROOT = __dirname;
 const SITE = path.join(ROOT, 'site');
@@ -264,7 +265,12 @@ const ACHIEVEMENTS = [
   { id: 'eye_question',    icon: '眼',  name: '眼睛？',       desc: '连戳左上角五次，它睁开眼了' },
   { id: 'map_mobile',      icon: '图',  name: '为什么每次都不一样？', desc: '在手机上打开缺德地图' },
   { id: 'tool_zero',       icon: '0',  name: '0号工具',         desc: '叉掉了小工具，也叉掉了整个论坛' },
-  { id: 'dice_max',        icon: '骰',  name: '天选之人',       desc: '安科掷骰掷出最大面' }
+  { id: 'dice_max',        icon: '骰',  name: '天选之人',       desc: '安科掷骰掷出最大面' },
+  /* 探索 / 游玩类成就（新增）：由服务端在对应页面访问或游戏结算时判定 */
+  { id: 'scholar',         icon: '学',  name: '学者',           desc: '访问过所有的大学网站' },
+  { id: 'uploader',        icon: 'UP',  name: 'UP主',           desc: '在 mikufans 投稿' },
+  { id: 'candy20',         icon: '糖',  name: '糖豆人',         desc: '通关猫薄荷糖店前 20 关' },
+  { id: 'barplayer',       icon: '酒',  name: '酒诡',           desc: '上桌打完一局酒吧游戏' }
 ];
 /* 只有纯彩蛋类允许前端直接解锁；内容类（发帖/举报/关注等）一律由服务端判定 */
 const ACH_FRONT_UNLOCK = ['dont_confirm', 'is_this', 'eaten', 'night_fail', 'night_watch',
@@ -368,6 +374,24 @@ function unlockAchievement(u, id) {
   /* 解锁瞬间推给本人：前端据此发系统通知 / 页内横幅 */
   broadcastTo(u.id, 'achievement', { id, name: def.name, icon: def.icon, ts: u.achievements[id] });
   return true;
+}
+/* 访问类成就（新增）：登录用户访问指定页面时记录足迹，集齐即解锁。
+ * 学者 = 4 所大学官网全部访问。
+ * 足迹存 u.visitedSites（key → 时间戳），不对外暴露，仅用于成就判定。 */
+const ACH_UNIV_PAGES = {
+  '/cuw.html': 'cuw',
+  '/wsu.html': 'wsu',
+  '/wisu.html': 'wisu',
+  '/wenshan-foreign.html': 'foreign'
+};
+function trackPageAchievement(req, pathname) {
+  const u = sessionUser(req);
+  if (!u) return;
+  const key = ACH_UNIV_PAGES[pathname];
+  if (!key) return;
+  u.visitedSites = u.visitedSites || {};
+  if (!u.visitedSites[key]) { u.visitedSites[key] = Date.now(); save(); }
+  if (['cuw', 'wsu', 'wisu', 'foreign'].every(k => !!u.visitedSites[k])) unlockAchievement(u, 'scholar');
 }
 function recordLoginDay(u) {
   if (!u) return false;
@@ -3914,6 +3938,9 @@ const forum = installForum({
   FILES, path, fs, fsp, getVisits: todayVisits, unlockAchievement
 });
 
+require('./server-wenda')({ DB, save, route, sessionUser, isAdmin, httpError, sendJSON, readJSON, requireText, uid });
+require('./server-petri')({ DB, save, route, sessionUser, httpError, sendJSON, readJSON, userGrowth, isNoProfileUser });
+
 /* ---------- 调查委托（重要委托 / 普通委托 + 异轨投票） ---------- */
 const quests = installQuests({
   DB, save, route, broadcast, sessionUser, isAdmin,
@@ -3948,9 +3975,16 @@ const musicStore = installMusic({
 /* ---------- 酒吧「酒诡」双人 PVP（页面 /bar.html，见 server-bar.js） ---------- */
 const barGame = installBar({
   DB, save, DATA, route, sessionUser, httpError, sendJSON, readJSON, broadcastTo,
-  milkySendGroup,
+  milkySendGroup, unlockAchievement,
 });
 void barGame;
+
+/* ---------- 猫薄荷糖店（消消乐，页面 /candy.html，见 server-candy.js） ---------- */
+const candyGame = installCandy({
+  DB, route, sessionUser, httpError, sendJSON, readJSON, DATA, path, fs, fsp, broadcast,
+  unlockAchievement
+});
+void candyGame;
 
 /* ---------- 大体积单文件应用（/apps/） ----------
  * 这些是自包含的单页应用（几十 MB，字体图片全内嵌），与普通站点资源不同：
@@ -4237,19 +4271,231 @@ route('POST', /^\/api\/photos$/, async (req, res) => {
 });
 
 /* ---------- 请求分发 ---------- */
+/* ---------- mikufans 视频评论区（论坛账号 + B 站样式）----------
+ * 评论按 BV 号存 DB.mikuComments，持久化到 db.json。
+ * 身份取论坛 sessionUser（须 approved），昵称/头像/等级实时从 DB.users 取（改名/换头像立即生效）。
+ * 时间存真实时间戳，展示由前端 FF.fmtTime 按 2009 纪元偏移显示。 */
+function mikuCommentView(c, meId, admin) {
+  const u = c.authorId && (DB.users || []).find(x => x.id === c.authorId);
+  const growth = u ? userGrowth(u) : null;
+  return {
+    id: c.id,
+    authorId: c.authorId || null,
+    author: u ? u.nickname : (c.author || '匿名考古者'),
+    avatar: (u && u.avatar) || null,
+    level: growth ? growth.lv : 1,
+    faction: u ? effectiveFaction(u, growth) : null,
+    noProfile: !!u && isNoProfileUser(u),
+    text: c.text,
+    createdAt: c.createdAt,
+    replyTo: c.replyTo || null,
+    replyToName: c.replyToName || null,
+    likes: Array.isArray(c.likes) ? c.likes.length : 0,
+    liked: !!(meId && Array.isArray(c.likes) && c.likes.indexOf(meId) >= 0),
+    canDelete: !!meId && ((meId === c.authorId) || !!admin)
+  };
+}
+route('GET', /^\/api\/mikufans\/comments$/, async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const bv = url.searchParams.get('bv') || '';
+  if (!/^BV[0-9A-Za-z]{10}$/.test(bv)) return sendJSON(res, 400, { error: '视频编号不正确' });
+  const me = sessionUser(req);
+  const meId = me && me.status === 'approved' ? me.id : null;
+  const admin = isAdmin(req);
+  const list = (DB.mikuComments || [])
+    .filter(c => c.bv === bv && !c.deleted)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(c => mikuCommentView(c, meId, admin));
+  sendJSON(res, 200, { comments: list, total: list.length });
+});
+route('POST', /^\/api\/mikufans\/comments$/, async (req, res) => {
+  const me = sessionUser(req);
+  if (!me) return sendJSON(res, 401, { error: '请先登录论坛账号' });
+  if (me.status !== 'approved') return sendJSON(res, 403, { error: '账号审核通过后才能发表评论' });
+  const b = await readJSON(req);
+  const bv = String(b.bv || '');
+  if (!/^BV[0-9A-Za-z]{10}$/.test(bv)) throw httpError(400, '视频编号不正确');
+  const txt = text(b.text, 1000, '评论');
+  if (!txt) throw httpError(400, '请填写评论内容');
+  if (!DB.mikuComments) DB.mikuComments = [];
+  if (!DB.mikuCommentSeq) DB.mikuCommentSeq = 0;
+  const id = (++DB.mikuCommentSeq).toString(36) + Date.now().toString(36);
+  let replyTo = null, replyToName = null;
+  if (b.replyTo) {
+    replyTo = String(b.replyTo).slice(0, 60);
+    const parent = (DB.mikuComments || []).find(x => x.id === replyTo && !x.deleted);
+    if (parent) replyToName = parent.author || null;
+  }
+  const c = {
+    id, bv, authorId: me.id, author: me.nickname || '', avatar: me.avatar || null,
+    text: txt, createdAt: Date.now(),
+    replyTo, replyToName,
+    likes: [], deleted: false
+  };
+  DB.mikuComments.push(c);
+  await save();
+  sendJSON(res, 200, { comment: mikuCommentView(c, me.id, isAdmin(req)) });
+});
+route('POST', /^\/api\/mikufans\/comments\/like$/, async (req, res) => {
+  const me = sessionUser(req);
+  if (!me) return sendJSON(res, 401, { error: '请先登录论坛账号' });
+  if (me.status !== 'approved') return sendJSON(res, 403, { error: '账号审核通过后才能点赞' });
+  const b = await readJSON(req);
+  const c = (DB.mikuComments || []).find(x => x.id === String(b.id || ''));
+  if (!c || c.deleted) throw httpError(404, '评论不存在');
+  if (!Array.isArray(c.likes)) c.likes = [];
+  const i = c.likes.indexOf(me.id);
+  if (i >= 0) c.likes.splice(i, 1); else c.likes.push(me.id);
+  await save();
+  sendJSON(res, 200, { likes: c.likes.length, liked: i < 0 });
+});
+route('POST', /^\/api\/mikufans\/comments\/([a-z0-9]+)\/delete$/, async (req, res) => {
+  const me = sessionUser(req);
+  if (!me) return sendJSON(res, 401, { error: '请先登录论坛账号' });
+  const b = await readJSON(req);
+  const c = (DB.mikuComments || []).find(x => x.id === String(b.id || ''));
+  if (!c || c.deleted) throw httpError(404, '评论不存在');
+  if (c.authorId !== me.id && !isAdmin(req)) throw httpError(403, '只能删除自己的评论');
+  c.deleted = true;
+  await save();
+  sendJSON(res, 200, { ok: true });
+});
+
+/* ---------- mikufans 视频投稿建议：留言给管理员 ----------
+ * 用户填 B 站链接/编号 + 想加的说明，存 DB.mikuRequests 并通过 forum.notify
+ * 给所有管理员角色卡与后台虚拟 admin 推一条 mikuRequest 站内通知。 */
+const mikuReqCooldown = new Map();   // userId -> 上次提交时间戳（内存，防刷）
+route('POST', /^\/api\/mikufans\/request$/, async (req, res) => {
+  const me = sessionUser(req);
+  if (!me) return sendJSON(res, 401, { error: '请先登录论坛账号' });
+  if (me.status !== 'approved') return sendJSON(res, 403, { error: '账号审核通过后才能投稿' });
+  const uid = String(me.id || '');
+  const now = Date.now();
+  const last = mikuReqCooldown.get(uid) || 0;
+  if (now - last < 10000) throw httpError(429, '提交太频繁，10 秒后再试。');
+  const b = await readJSON(req);
+  const rawUrl = text(b.url, 300, '视频链接');
+  const note = text(b.note, 300, '留言');
+  if (!rawUrl) throw httpError(400, '请填写视频链接或 BV 号');
+  /* 从 B 站链接里抠出 BV/av 号；纯编号也接受 */
+  let code = '';
+  const bvm = /BV[0-9A-Za-z]{10}/.exec(rawUrl);
+  if (bvm) code = bvm[0];
+  else {
+    const avm = /\/?av(\d+)/i.exec(rawUrl);
+    if (avm) code = 'av' + avm[1];
+  }
+  if (!code) throw httpError(400, '请填写 B 站视频链接（含 BV 号或 av 号）');
+  mikuReqCooldown.set(uid, now);
+  if (!DB.mikuRequests) DB.mikuRequests = [];
+  if (!DB.mikuRequestSeq) DB.mikuRequestSeq = 0;
+  const id = (++DB.mikuRequestSeq).toString(36) + Date.now().toString(36);
+  const req1 = {
+    id, code, url: rawUrl, note,
+    authorId: me.id, author: me.nickname || '', avatar: me.avatar || null,
+    ts: now, status: 'pending'
+  };
+  DB.mikuRequests.push(req1);
+  await save();
+  /* 通知所有管理员：角色卡 id + 后台虚拟 admin */
+  const actor = { id: me.id, name: me.nickname || '某位用户', role: 'user', avatar: me.avatar };
+  const targets = Array.from(new Set(ADMIN_ROLE_IDS.concat(['admin'])));
+  for (const tid of targets) {
+    forum.notify(tid, 'mikuRequest', actor, {
+      requestId: id, code, url: rawUrl,
+      excerpt: note ? note.slice(0, 120) : '',
+      profileId: me.id
+    });
+  }
+  await save();
+  /* 成就「UP主」（新增）：在 mikufans 成功投稿即解锁 */
+  unlockAchievement(me, 'uploader');
+  sendJSON(res, 200, { ok: true, id });
+});
+
 route('GET', /^\/api\/annual-summary$/, async (req, res) => {
   const me = sessionUser(req);
   if (!me) return sendJSON(res, 401, { error: '请先登录' });
-  const yearOf = x => { const t = Number(x.createdAt || x.ts || x.time || 0); return t ? new Date(t).getFullYear() : null; };
-  const mine = x => x.authorId === me.id || x.userId === me.id || x.submitterId === me.id;
-  const posts = (DB.posts || []).filter(x => mine(x) && yearOf(x) === 2009);
-  const messages = (DB.messages || []).filter(x => mine(x) && yearOf(x) === 2009);
-  const threads = (DB.threads || []).filter(x => mine(x) && yearOf(x) === 2009);
-  const all = [...posts, ...messages, ...threads];
+  /* 站点纪元：显示年份 = 真实年份 + YEAR_OFFSET（与 forum.js 的 -17 一致），
+   * 库里存的是真实时间戳，所以「2009 年」= 真实 2026 年，不能直接拿真实年份比 2009。
+   * 口径（2026-12-19 修正）：全部按「论坛主题帖 + 楼中回复」统计——
+   *   发帖=我发的主题帖；回复=我在主题帖下写的回帖；参与主题=发过或回过的主题去重。
+   *   不再用 DB.posts（怪物投稿/身份卡表）和 DB.messages（聊天室消息）。 */
+  const YEAR_OFFSET = -17;
+  const yearOf = x => { const t = Number(x.createdAt || x.ts || x.time || 0); return t ? new Date(t).getFullYear() + YEAR_OFFSET : null; };
+  const isMine = x => x && x.authorId === me.id;
+  const myPosts = [];        // 我发的主题帖
+  const myReplies = [];      // 我在主题帖下写的回帖
+  const participated = new Set();  // 我发过或回过的主题 id
+  for (const t of (DB.threads || [])) {
+    if (t.deleted) continue;
+    if (isMine(t) && yearOf(t) === 2009) { myPosts.push(t); participated.add(t.id); }
+    for (const r of (t.replies || [])) {
+      if (r.deleted) continue;
+      if (isMine(r) && yearOf(r) === 2009) { myReplies.push(r); participated.add(t.id); }
+    }
+  }
+  const all = [...myPosts, ...myReplies];
+  /* 使用 @（2026-12-19 修正）：读 posts/products 里明确的 mentions 字段，而非正文正则。
+   * 权威来源是 messages.mentions（聊天室 @）和 threads.mentions（主题帖发布 @），
+   * 正文本身是 @昵称 文本但正则不可靠（昵称含特殊字符/标点），mentions 数组才是系统记录的。 */
   const mentions = {};
-  for (const x of all) { const text = String(x.content || x.body || x.text || ''); for (const m of text.matchAll(/@([\w\u4e00-\u9fff-]{2,24})/g)) mentions[m[1]] = (mentions[m[1]] || 0) + 1; }
+  const collectMentions = x => {
+    for (const m of (x.mentions || [])) {
+      const name = m && (m.name || m.nickname);
+      if (name) mentions[name] = (mentions[name] || 0) + 1;
+    }
+  };
+  for (const m of (DB.messages || [])) if (yearOf(m) === 2009 && m.userId === me.id) collectMentions(m);
+  for (const t of (DB.threads || [])) if (!t.deleted && yearOf(t) === 2009 && t.authorId === me.id) collectMentions(t);
+  /* 最亲密的账号（2026-12-19 定稿）：综合四类 2009 年互动，按加权分取最高。
+   * 帖子定向回复(我回复TA/TA回复我) 3 分、个人主页留言(互留) 3 分、同帖共现 1 分、
+   * 聊天室接话(前后紧邻) 0.3*ln(1+n) 分（log 压缩，避免刷屏淹没定向互动）。
+   * 排除系统消息、系统自动评论、已删内容、自己、未知账号；只算 2009（含纪元偏移）。 */
+  const closeScore = {};
+  const bump = (uid, pts) => { if (!uid || uid === me.id) return; closeScore[uid] = (closeScore[uid] || 0) + pts; };
+  const liveThreads = (DB.threads || []).filter(t => !t.deleted && yearOf(t) === 2009);
+  /* 1) 帖子定向回复：replyTo.authorId <-> 回复者 authorId */
+  for (const t of liveThreads) {
+    for (const r of (t.replies || [])) {
+      if (r.deleted || yearOf(r) !== 2009) continue;
+      const to = r.replyTo && r.replyTo.authorId;
+      if (r.authorId === me.id && to) bump(to, 3);
+      if (to === me.id && r.authorId) bump(r.authorId, 3);
+    }
+  }
+  /* 2) 个人主页留言：ownerId <-> authorId（排除系统自动评论 auto） */
+  for (const g of (DB.guestbook || [])) {
+    if (g.deleted || g.auto || yearOf(g) !== 2009) continue;
+    if (g.authorId === me.id) bump(g.ownerId, 3);
+    if (g.ownerId === me.id) bump(g.authorId, 3);
+  }
+  /* 3) 同帖共现：我参与的主题帖里，其他参与者各 +1 */
+  for (const t of liveThreads) {
+    const parts = new Set();
+    if (t.authorId) parts.add(t.authorId);
+    for (const r of (t.replies || [])) if (!r.deleted && r.authorId && yearOf(r) === 2009) parts.add(r.authorId);
+    if (parts.has(me.id)) for (const uid of parts) bump(uid, 1);
+  }
+  /* 4) 聊天室接话：紧挨着我前后发言者，次数取 log 压缩 */
+  const chatMsgs = (DB.messages || [])
+    .filter(m => m.kind === 'chat' && m.userId && yearOf(m) === 2009)
+    .sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
+  const chatCnt = {};
+  for (let i = 0; i < chatMsgs.length; i++) {
+    if (chatMsgs[i].userId !== me.id) continue;
+    for (const j of [i - 1, i + 1]) {
+      if (j < 0 || j >= chatMsgs.length) continue;
+      const uid = chatMsgs[j].userId;
+      if (uid === me.id) continue;
+      chatCnt[uid] = (chatCnt[uid] || 0) + 1;
+    }
+  }
+  for (const [uid, n] of Object.entries(chatCnt)) bump(uid, Math.round(0.3 * Math.log(1 + n) * 10) / 10);
+  const closestEntry = Object.entries(closeScore).sort((a, b) => b[1] - a[1])[0];
+  const closest = closestEntry ? { nickname: ((DB.users || []).find(u => u.id === closestEntry[0]) || {}).nickname || '匿名', count: Math.round(closestEntry[1] * 10) / 10 } : null;
   const paths = Object.values((DB.visits && DB.visits.days) || {}).flatMap(d => Object.entries(d.paths || {}));
-  sendJSON(res, 200, { user: { id: me.id, nickname: me.nickname }, totals: { posts:posts.length, replies:messages.length, threads:threads.length, mentions:Object.values(mentions).reduce((a,b)=>a+b,0), days:new Set(all.map(x => new Date(Number(x.createdAt || x.ts || x.time || 0)).toISOString().slice(0,10))).size }, topMentions:Object.entries(mentions).sort((a,b)=>b[1]-a[1]).slice(0,8), features:paths.sort((a,b)=>b[1]-a[1]).slice(0,8) });
+  sendJSON(res, 200, { user: { id: me.id, nickname: me.nickname }, totals: { posts:myPosts.length, replies:myReplies.length, threads:participated.size, mentions:Object.values(mentions).reduce((a,b)=>a+b,0), days:new Set(all.map(x => new Date(Number(x.createdAt || x.ts || x.time || 0)).toISOString().slice(0,10))).size }, closest, topMentions:Object.entries(mentions).sort((a,b)=>b[1]-a[1]).slice(0,8), features:paths.sort((a,b)=>b[1]-a[1]).slice(0,8) });
 });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
@@ -4310,6 +4556,8 @@ const server = http.createServer(async (req, res) => {
     const rel = pathname === '/' ? 'home.html' : pathname.slice(1);
     const filePath = safeJoin(SITE, rel);
     if (!filePath) return notFound(res);
+    /* 访问类成就埋点（新增）：仅 GET 实页、且文件确实存在时记足迹 */
+    if (req.method === 'GET') trackPageAchievement(req, pathname);
     return await serveFile(req, res, filePath, { countVisit: req.method === 'GET' });
   } catch (err) {
     if (res.headersSent) { res.end(); return; }

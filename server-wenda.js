@@ -1,0 +1,13 @@
+ 'use strict';
+module.exports=function({DB,save,route,sessionUser,isAdmin,httpError,sendJSON,readJSON,requireText,uid}){
+const list=()=>Array.isArray(DB.qaQuestions)?DB.qaQuestions:(DB.qaQuestions=[]);
+const categories=['校园生活','怪谈求助','城市见闻','游戏影音','日常知识','其他'];
+function user(req){const u=sessionUser(req);if(!u)throw httpError(401,'请先登录论坛账号。');if(u.status!=='approved'||u.banned)throw httpError(403,'账号暂时无法发言。');if(u.mutedUntil>Date.now())throw httpError(403,'账号处于禁言状态。');return u}
+const name=id=>(DB.users||[]).find(u=>u.id===id)?.nickname||'已离开的用户';
+const pub=q=>({...q,author:name(q.authorId),answers:q.answers.map(a=>({...a,author:name(a.authorId)}))});
+route('GET',/^\/api\/wenda$/,async(req,res,m,url)=>{const q=(url.searchParams.get('q')||'').trim().slice(0,80).toLowerCase();sendJSON(res,200,{questions:list().filter(x=>!x.deleted&&(!q||(x.title+' '+x.body+' '+x.category+' '+x.answers.filter(a=>!a.deleted).map(a=>a.body).join(' ')).toLowerCase().includes(q))).sort((a,b)=>b.createdAt-a.createdAt).map(x=>{const p=pub(x);return {...p,answers:p.answers.filter(a=>!a.deleted)}}),categories})});
+route('POST',/^\/api\/wenda$/,async(req,res)=>{const u=user(req),b=await readJSON(req);if(!categories.includes(b.category))throw httpError(400,'请选择问题分类。');const q={id:uid(),title:requireText(b.title,100,'问题标题'),body:requireText(b.body,6000,'问题描述'),category:b.category,authorId:u.id,createdAt:Date.now(),answers:[],acceptedId:null};list().push(q);save();sendJSON(res,201,{question:pub(q)})});
+route('POST',/^\/api\/wenda\/([a-z0-9]+)\/answers$/,async(req,res,m)=>{const u=user(req),b=await readJSON(req),q=list().find(x=>x.id===m[1]&&!x.deleted);if(!q)throw httpError(404,'问题不存在。');const a={id:uid(),authorId:u.id,body:requireText(b.body,6000,'回答'),createdAt:Date.now()};q.answers.push(a);save();sendJSON(res,201,{answer:{...a,author:name(a.authorId)}})});
+route('POST',/^\/api\/wenda\/([a-z0-9]+)\/accept$/,async(req,res,m)=>{const u=user(req),b=await readJSON(req),q=list().find(x=>x.id===m[1]&&!x.deleted);if(!q)throw httpError(404,'问题不存在。');if(q.authorId!==u.id)throw httpError(403,'只有提问者可以采纳。');const a=q.answers.find(a=>a.id===b.answerId&&!a.deleted);if(!a||a.authorId===u.id)throw httpError(400,'请选择其他用户的回答。');q.acceptedId=a.id;save();sendJSON(res,200,{ok:true})});
+route('POST',/^\/api\/wenda\/([a-z0-9]+)\/delete$/,async(req,res,m)=>{const u=user(req),b=await readJSON(req),q=list().find(x=>x.id===m[1]&&!x.deleted);if(!q)throw httpError(404,'问题不存在。');const item=b.answerId?q.answers.find(a=>a.id===b.answerId):q;if(!item)throw httpError(404,'回答不存在。');if(item.authorId!==u.id&&!isAdmin(req))throw httpError(403,'无权删除。');item.deleted=true;if(q.acceptedId===item.id)q.acceptedId=null;save();sendJSON(res,200,{ok:true})});
+};

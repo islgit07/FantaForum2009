@@ -32,17 +32,23 @@ const LABEL = {
   guestbook: '在你的个人空间留言', guestbookDelete: '删除了你在个人空间的留言',
   guestbookReply: '回复了你在个人空间的留言',
   followPost: '发布了新帖子（你关注的人）',
-  followUser: '关注了你', reportUser: '举报了你'
+  followUser: '关注了你', reportUser: '举报了你',
+  mikuRequest: '投稿了一个视频建议（mikufans）'
 };
 function text(n) {
   const prefix = (n.follow ? '你关注的人 ' : '') + '<b>' + FF.esc(n.actorName || '某人') + '</b> ' + (LABEL[n.type] || '操作了你的内容');
   let detail = FF.esc(n.threadTitle || '');
+  if (n.type === 'mikuRequest') {
+    detail = '<div class="hint">编号：<b>' + FF.esc(n.code || '') + '</b></div>';
+    if (n.url) detail += '<div class="hint">链接：<a href="' + FF.esc(n.url) + '" target="_blank" rel="noopener">' + FF.esc(n.url) + '</a></div>';
+    if (n.excerpt) detail += '<div class="hint">留言：「' + FF.esc(n.excerpt) + '」</div>';
+  }
   if (n.reason) detail += '<div class="hint">理由：' + FF.esc(n.reason) + '</div>';
   const floorBits = [];
   if (n.floor) floorBits.push(n.floor + '楼');
   if (n.mentionOf) floorBits.push('回复 @' + n.mentionOf.author + '(' + n.mentionOf.floor + '楼)');
   if (floorBits.length) detail += '<div class="hint">' + FF.esc(floorBits.join(' · ')) + '</div>';
-  if (n.excerpt) detail += '<div class="hint">「' + FF.esc(n.excerpt) + '」</div>';
+  if (n.excerpt && n.type !== 'mikuRequest') detail += '<div class="hint">「' + FF.esc(n.excerpt) + '」</div>';
   const link = n.threadId
     ? '<a class="btn" style="margin-left:8px" href="thread.html?id=' + FF.esc(n.threadId) + '">查看</a>'
     : (n.chat ? '<a class="btn" style="margin-left:8px" href="index.html">查看聊天室</a>'

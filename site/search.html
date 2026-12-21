@@ -128,6 +128,8 @@ $('search-form').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim();
   if (!q) return;
+  /* 彩蛋入口：搜「年度总结」直接打开我的 2009 年度总结 */
+  if (q.indexOf('年度总结') !== -1) { location.href = '/annual-2009.html'; return; }
   $('status').textContent = '搜索中…';
   try { render(await FF.api('/api/search?q=' + encodeURIComponent(q))); $('status').textContent = ''; }
   catch (err) { $('status').textContent = err.message; }

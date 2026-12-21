@@ -81,7 +81,7 @@ header{position:absolute!important;top:0;left:0;width:100%;z-index:20;background
 nav.wrap,nav.wrap.open{position:absolute!important;top:104px!important;left:0!important;width:100%!important;height:58px!important;padding:0 4%!important;background:transparent!important;color:#fff!important;border-top:1px solid #ffffff45;border-bottom:1px solid #ffffff55;grid-template-columns:repeat(9,1fr)!important;z-index:30!important;pointer-events:auto!important}
 nav.wrap :is(button,a),nav.wrap a:first-child{color:#fff!important;border-bottom:3px solid transparent!important;line-height:57px!important;text-shadow:0 1px 4px #00152c}
 nav.wrap :is(button,a):hover,nav.wrap a:first-child{color:#fff!important;border-bottom-color:#fff!important}
-@media(max-width:700px){header{background:linear-gradient(180deg,#061a35e8 0%,#061a3588 70%,transparent 100%)!important}.utility-inner{height:28px}.row{height:66px!important}.brand .ink{width:clamp(149px,47vw,230px)}nav.wrap,nav.wrap.open{top:94px!important;height:auto!important;min-height:0;background:#061a35ed!important;border-top:1px solid #ffffff45;border-bottom:0;padding:10px 4%!important;grid-template-columns:repeat(3,1fr)!important}nav.wrap:not(.open){display:none!important}nav.wrap :is(button,a),nav.wrap a:first-child{line-height:40px!important}}
+@media(max-width:700px){header{background:linear-gradient(180deg,#061a35e8 0%,#061a3588 70%,transparent 100%)!important}.utility-inner{height:28px}.row{height:auto!important}header .row{height:66px!important}.brand .ink{width:clamp(149px,47vw,230px)}nav.wrap,nav.wrap.open{top:94px!important;height:auto!important;min-height:0;background:#061a35ed!important;border-top:1px solid #ffffff45;border-bottom:0;padding:10px 4%!important;grid-template-columns:repeat(3,1fr)!important}nav.wrap:not(.open){display:none!important}nav.wrap :is(button,a),nav.wrap a:first-child{line-height:40px!important}}
 
 /* 字标与导航最终对齐修正 */
 .brand b,.brand .ink{transform:none!important;}
@@ -103,7 +103,7 @@ nav.wrap :is(button,a):hover,nav.wrap a:first-child{color:#fff!important;border-
  <div class="wrap path"><button id="close">首页</button><span> / </span><button id="sectionLink"></button><span id="leaf"> / 正文</span><button id="back">‹ 返回上页</button></div>
  <div class="wrap inside"><aside><h2>栏目导航</h2><div id="side"></div></aside>
  <article aria-labelledby="title"><small id="label" hidden></small><h2 id="title" tabindex="-1"></h2><div id="meta"></div><div id="body"></div></article></div>
-</div><footer><div class="wrap"><div class="row"><div id="mark"></div><p>校址：闻山市何阳区大学路 58号<br/>主办：闻山市传媒大学宣传部　技术支持：网络信息中心</p><button onclick="window.scrollTo(0,0)">返回顶部 ↑</button></div><div class="friends">常用链接　<button data-group="7">招生咨询</button><button data-group="8">来校交通</button><button data-group="9">校史馆藏</button><button data-id="82">行政机构</button><a href="guard.html" rel="noopener" target="_blank">保安室</a></div><div class="row fine"><span>© 2009 闻山市传媒大学</span></div></div></footer>
+</div><footer><div class="wrap"><div class="row"><div id="mark"></div><p>校址：闻山市何阳区大学路 58号<br/>主办：闻山市传媒大学宣传部　技术支持：网络信息中心</p><button onclick="window.scrollTo(0,0)">返回顶部 ↑</button></div><div class="friends">常用链接　<button data-group="7">招生咨询</button><button data-group="8">来校交通</button><button data-group="9">校史馆藏</button><button data-id="82">行政机构</button></div><div class="row fine"><span>© 2009 闻山市传媒大学</span></div></div></footer>
 
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
@@ -772,14 +772,4 @@ let tabs=all('.langs button');tabs[0].classList.add('sel');tabs.forEach((b,i)=>b
 let paused=false;$('.hero').onmouseenter=()=>paused=true;$('.hero').onmouseleave=()=>paused=false;setInterval(()=>{if(!paused&&modal.hidden&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)slide(n+1)},8000);
 </script>
 
-<!--
-  怪啖论坛 / FANTA FORUM
-  ————————————————————————
-  你不该在这里找到我。
-  但这扇门一直没锁——它从来就没打算锁。
-  你翻过的每一页，都记得你翻页时停了多久。
-  别数在线人数，数一数你认识几个。
-  如果你读到了这行字：恭喜，你终于开始读我了。
-  ————————————————————————
--->
 </body></html>

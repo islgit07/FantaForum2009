@@ -1,4 +1,182 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mikufans 播放页</title><style>body{margin:0;background:#f5f6f7;color:#18191c;font-family:Arial,"Microsoft Yahei",sans-serif}.top{height:62px;background:#fff;border-bottom:1px solid #eee;display:flex;align-items:center;padding:0 5%;gap:30px}.logo{font-size:30px;color:#00aeec;font-weight:bold}.top a{color:#333}.search{margin:auto;width:38%;height:34px;border:1px solid #ddd;border-radius:6px;padding:0 14px}.wrap{max-width:1240px;margin:22px auto}.meta h1{font-size:22px;font-weight:400}.meta small{color:#999}.layout{display:grid;grid-template-columns:1fr 310px;gap:24px}.video{background:#000;aspect-ratio:16/9}.video iframe{width:100%;height:100%;border:0}.under{background:#fff;padding:16px;border-bottom:1px solid #eee;display:flex;gap:32px;color:#777}.under b{color:#00aeec}.side{background:#fff;padding:18px}.side h3{font-size:16px;font-weight:400;margin-top:0}.next{display:flex;gap:10px;border-top:1px solid #eee;padding:12px 0;font-size:13px}.thumb{width:120px;height:68px;background:url('https://i0.hdslb.com/bfs/archive/0a260a3f02d75e0ac420aff08c732bccf44fd694.jpg') center/cover;border-radius:4px}.comments{background:#fff;margin-top:20px;padding:20px}.comments h2{font-size:18px;font-weight:400;border-bottom:1px solid #eee;padding-bottom:12px}@media(max-width:800px){.layout{grid-template-columns:1fr}.search{display:none}.wrap{margin:12px}.top{padding:0 15px}}
-</style></head><body><header class="top"><div class="logo">mikufans</div><a>首页</a><a>番剧</a><a>直播</a><a>游戏中心</a><input class="search" placeholder="搜索视频、UP主或番剧"><a>投稿</a></header><main class="wrap"><div class="meta"><h1>我成功打开了 B 站第一个视频！AV1—AV25 站史整理</h1><small>远古投稿　·　2009 年考古目录　·　视频由原站提供</small></div><div class="layout"><section><div class="video"><iframe src="https://player.bilibili.com/player.html?bvid=BV16MYaeYEaY&page=1&danmaku=0" allowfullscreen></iframe></div><div class="under"><b>点赞</b><span>收藏</span><span>投币</span><span>分享</span><span>评论</span></div><div class="comments"><h2>评论区</h2><p style="color:#999">来到 2009 年的 mikufans，留下你的考古记录。</p></div></section><aside class="side"><h3>接下来播放</h3><div class="next"><div class="thumb"></div><span>AV1—1000 远古视频合集<br><small>考古放映室</small></span></div><div class="next"><div class="thumb"></div><span>巨大少女 · 初音未来早期投稿<br><small>VOCALOID</small></span></div><div class="next"><div class="thumb"></div><span>2009 年失效作品合集<br><small>历史存档</small></span></div></aside></div></main></body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mikufans 播放页</title><link rel="icon" type="image/png" href="/assets/mikufans/favicon-tv-eye.png"><link rel="icon" type="image/x-icon" href="/assets/mikufans/favicon-tv-eye.ico"><link rel="apple-touch-icon" href="/assets/mikufans/favicon-tv-eye.png"><style>body{margin:0;background:#f5f6f7;color:#18191c;font-family:Arial,"Microsoft Yahei",sans-serif}.top{height:62px;background:#fff;border-bottom:1px solid #eee;display:flex;align-items:center;padding:0 5%;gap:30px}.top .logo{font-size:30px;color:#00aeec;font-weight:bold;text-decoration:none}.top a{color:#333}.search{margin:auto;width:38%;height:34px;border:1px solid #ddd;border-radius:6px;padding:0 14px}.wrap{max-width:1240px;margin:22px auto}.meta h1{font-size:22px;font-weight:400}.meta small{color:#999}.layout{display:grid;grid-template-columns:1fr 310px;gap:24px}.video{background:#000;aspect-ratio:16/9}.video iframe{width:100%;height:100%;border:0}.under{background:#fff;padding:16px;border-bottom:1px solid #eee;display:flex;gap:32px;color:#777}.under b{color:#00aeec}.side{background:#fff;padding:18px}.side h3{font-size:16px;font-weight:400;margin-top:0}.next{display:flex;gap:10px;border-top:1px solid #eee;padding:12px 0;font-size:13px}.thumb{width:120px;height:68px;background:url('/assets/mikufans/thumb2.webp') center/cover;border-radius:4px}.comments{background:#fff;margin-top:20px;padding:20px}.comments h2{font-size:18px;font-weight:400;border-bottom:1px solid #eee;padding-bottom:12px}
+/* ---- B站风格评论区（论坛账号）---- */
+.cmts{background:#fff;margin-top:20px;padding:22px 0}
+.cmts>h2{font-size:20px;font-weight:500;margin:0 24px 18px;border-bottom:1px solid #e3e5e7;padding-bottom:12px;display:flex;align-items:center;gap:10px}
+.cmts>h2 .cnt{color:#9499a0;font-size:13px;font-weight:400}
+.cmts>h2 .sorts{margin-left:auto;display:flex;gap:16px;font-size:13px;font-weight:400}
+.cmts>h2 .sorts span{color:#9499a0;cursor:pointer;padding-bottom:4px}
+.cmts>h2 .sorts span.on{color:#00aeec;border-bottom:2px solid #00aeec}
+.cmt-op{display:flex;gap:12px;margin:0 24px 22px}
+.cmt-op .ava,.cmt .ava{width:48px;height:48px;flex:none;border-radius:50%;overflow:hidden;background:#d9dde1}
+.cmt-op .ava img,.cmt .ava img{width:100%;height:100%;object-fit:cover;display:block}
+.cmt-op .ava .ph,.cmt .ava .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;background:#00aeec}
+.cmt-box{flex:1;min-width:0}
+.cmt-box textarea{width:100%;box-sizing:border-box;border:1px solid #e3e5e7;border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.5;resize:vertical;min-height:74px;font-family:inherit;outline:none;background:#f8f9fa;transition:border-color .15s}
+.cmt-box textarea:focus{border-color:#00aeec;background:#fff}
+.cmt-bar{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.cmt-tip{color:#f25d8e;font-size:12px}
+.cmt-send{background:#00aeec;color:#fff;border:0;border-radius:6px;padding:8px 22px;font-size:14px;cursor:pointer}
+.cmt-send:disabled{opacity:.5;cursor:default}
+.cmt-login{background:#f8f9fa;border:1px solid #e3e5e7;border-radius:6px;padding:24px;color:#00aeec;text-align:center;cursor:pointer;font-size:14px}
+.cmt-list{margin:0 24px}
+.cmt{display:flex;gap:12px;padding:18px 0;border-top:1px solid #f0f1f2}
+.cmt .ava{width:44px;height:44px}
+.cmt-main{flex:1;min-width:0}
+.cmt-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cmt-name{color:#61666d;font-size:13px;cursor:pointer}
+.cmt-name:hover{color:#00aeec}
+.cmt-lv{font-size:10px;line-height:1;padding:2px 4px;border:1px solid currentColor;border-radius:3px;font-weight:700}
+.cmt-time{color:#9499a0;font-size:12px}
+.cmt-replyline{color:#9499a0;font-size:13px;margin-top:4px}
+.cmt-text{color:#18191c;font-size:15px;line-height:1.6;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.cmt-actions{display:flex;gap:20px;color:#9499a0;font-size:13px;margin-top:8px}
+.cmt-actions span{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.cmt-actions span:hover{color:#00aeec}
+.cmt-actions .liked{color:#f25d8e}
+.cmt-actions .del:hover{color:#f25d8e}
+.cmt-empty{color:#9499a0;text-align:center;padding:30px;font-size:14px}
+@media(max-width:800px){.cmts>h2{margin:0 14px 14px}.cmt-op{margin:0 14px 18px}.cmt-list{margin:0 14px}.cmts>h2 .sorts{gap:10px}}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.search{display:none}.wrap{margin:12px}.top{padding:0 15px}}
+
+/* ===== 视觉增强 ===== */
+:root{--blue:#00aeec;--pink:#fb7299;--line:#eceef0;--shadow:0 4px 18px rgba(0,0,0,.06)}
+a{text-decoration:none}
+body{-webkit-font-smoothing:antialiased}
+.top{height:64px;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);gap:22px;border-bottom:1px solid #eee;box-shadow:0 1px 4px rgba(0,0,0,.03)}
+.top .logo{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:800}
+.top .logo img{width:28px;height:28px;display:block}
+.top a{color:#61666d;transition:color .15s}
+.top a:hover{color:var(--blue)}
+.search{height:38px;border:1px solid #e3e5e7;border-radius:20px;padding:0 18px;outline:none;transition:all .2s}
+.search:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,174,236,.12)}
+.wrap{max-width:1240px;margin:24px auto;padding:0 3%}
+.meta h1{font-size:23px;font-weight:600;margin:0 0 16px;line-height:1.4}
+.video{border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.under{background:#fff;border-radius:0 0 12px 12px;padding:14px 20px;border-bottom:0;gap:28px;box-shadow:0 4px 16px rgba(0,0,0,.05);margin-bottom:20px}
+.under b,.under span{cursor:pointer;transition:color .15s}
+.under span:hover{color:var(--blue)}
+.side{background:#fff;padding:18px;border-radius:12px;box-shadow:var(--shadow);align-self:start}
+.side h3{font-size:16px;font-weight:600}
+.next{border-top:1px solid var(--line);border-radius:8px;transition:background .15s}
+.next:hover{background:#f8f9fa}
+.cmts{border-radius:12px;box-shadow:var(--shadow)}
+@media(max-width:800px){.wrap{margin:12px;padding:0 2%}.top{padding:0 15px}.meta h1{font-size:19px}.under{gap:16px}}
+</style></head><body><header class="top"><a href="/mikufans.html" class="logo"><img src="/assets/mikufans/favicon-tv-eye.png" alt="">mikufans</a><a href="/mikufans.html">首页</a><a>番剧</a><a>直播</a><a>游戏中心</a><input class="search" placeholder="搜索视频、UP主或番剧"><a id="mk-submit-btn" style="cursor:pointer">投稿</a></header><main class="wrap"><div class="meta"><h1 id="vtitle">【初音ミク】メルト【PV】字幕内嵌</h1></div><div class="layout"><section><div class="video"><iframe id="player" src="https://player.bilibili.com/player.html?bvid=BV1xx411c7U3&page=1&danmaku=0" allowfullscreen referrerpolicy="no-referrer"></iframe></div><div class="under"><b>点赞</b><span>收藏</span><span>投币</span><span>分享</span><span>评论</span></div><div class="comments cmts" id="cmts"><h2>评论 <span class="cnt" id="cmt-total">0</span><span class="sorts"><span data-sort="hot" class="on">最热</span><span data-sort="new">最新</span></span></h2><div class="cmt-op" id="cmt-op"></div><div class="cmt-list" id="cmt-list"></div></div></section><aside class="side"><h3>接下来播放</h3><div id="next-list"></div></aside></div></main><script src="/assets/forum-miku.js?v=1"></script>
+<script src="/assets/mikufans/videos.js"></script>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var bv=q.get('bvid')||'BV1xx411c7U3';
+  var title=q.get('title');
+  if(!/^BV[0-9A-Za-z]{10}$/.test(bv))bv='BV1xx411c7U3';
+  if(title)document.getElementById('vtitle').textContent=title;
+  document.getElementById('player').src='https://player.bilibili.com/player.html?bvid='+bv+'&page=1&danmaku=0';
+})();
+
+/* 接下来播放：用真实视频数据，排除当前，按播放量取前 5 */
+(function(){
+  var list=document.getElementById('next-list');
+  if(!list||!window.MIKU_VIDEOS)return;
+  var cur=new URLSearchParams(location.search).get('bvid')||'BV1xx411c7U3';
+  var others=window.MIKU_VIDEOS.filter(function(v){return v.bv!==cur})
+    .sort(function(a,b){return (b.v||0)-(a.v||0)}).slice(0,5);
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  list.innerHTML=others.map(function(v){
+    return '<div class="next" data-bv="'+v.bv+'" data-title="'+esc(v.t)+'">'+
+      '<div class="thumb" style="background-image:url('+v.c+')"></div>'+
+      '<span>'+esc(v.t)+'<br><small>'+esc(v.u)+'</small></span></div>';
+  }).join('');
+  document.addEventListener('click',function(e){
+    var el=e.target.closest('[data-bv]');
+    if(!el)return;
+    location.href='/mikufans-player.html?bvid='+el.getAttribute('data-bv')+'&title='+encodeURIComponent(el.getAttribute('data-title'));
+  });
+})();
+
+/* ---- 评论区：论坛账号 + B站样式 ---- */
+(function(){
+  var bv=new URLSearchParams(location.search).get('bvid')||'BV1xx411c7U3';
+  var listEl=document.getElementById('cmt-list'),opEl=document.getElementById('cmt-op'),totalEl=document.getElementById('cmt-total');
+  var me=null,comments=[],sortMode='hot',replyTo=null,replyName='';
+  var DEF_AV="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23d9dde1'/%3E%3Ccircle cx='24' cy='19' r='9' fill='%23fff'/%3E%3Ccircle cx='24' cy='49' r='17' fill='%23fff'/%3E%3C/svg%3E";
+  function esc(x){return FF.esc(x==null?'':x)}
+  function lvColor(n){n=Math.max(1,Math.min(10,+n||1));return n<=2?'#b9b9b9':n<=4?'#6fc95f':n<=6?'#5c9fd6':n<=8?'#f2a53d':'#f25d8e'}
+  function avaHtml(c){var uid=c.authorId||'';if(c.avatar&&c.avatar!=='undefined'&&c.avatar!=='null')return '<img src="'+esc(c.avatar)+'"'+(uid?' data-shade-user="'+esc(uid)+'"':'')+' alt="">';return '<span class="ph">'+esc((c.author||'?').slice(0,1))+'</span>'}
+  function renderOp(){
+    if(!me){opEl.innerHTML='<div class="ava"><img src="'+DEF_AV+'" alt=""></div><div class="cmt-box"><div class="cmt-login" id="cmt-login">请先登录论坛账号后发表评论</div></div>';document.getElementById('cmt-login').onclick=function(){FF.openLogin()};return}
+    var av=me.avatar&&me.avatar!=='undefined'&&me.avatar!=='null'?esc(me.avatar):DEF_AV;
+    opEl.innerHTML='<div class="ava"><img src="'+av+'"'+(me.id?' data-shade-user="'+esc(me.id)+'"':'')+' alt=""></div><div class="cmt-box"><textarea id="cmt-text" rows="3" placeholder="发一条友善的评论"></textarea><div class="cmt-bar"><span class="cmt-tip" id="cmt-tip"></span><button class="cmt-send" id="cmt-send">发布</button></div></div>';
+    document.getElementById('cmt-send').onclick=submit;
+  }
+  function tip(t){var e=document.getElementById('cmt-tip');if(e)e.textContent=t||''}
+  function renderList(){
+    var arr=comments.slice();
+    if(sortMode==='hot')arr.sort(function(a,b){return (b.likes-a.likes)||(b.createdAt-a.createdAt)});
+    else arr.sort(function(a,b){return b.createdAt-a.createdAt});
+    if(!arr.length){listEl.innerHTML='<div class="cmt-empty">还没有评论，来留下第一条考古记录吧。</div>';return}
+    listEl.innerHTML=arr.map(function(c){
+      var reply=c.replyToName?'<div class="cmt-replyline">回复 <span style="color:#00aeec">@'+esc(c.replyToName)+'</span></div>':'';
+      var acts='<span class="cmt-like'+(c.liked?' liked':'')+'" data-like="'+esc(c.id)+'">'+(c.liked?'♥':'♡')+' '+c.likes+'</span>'+
+        '<span data-reply="'+esc(c.id)+'" data-name="'+esc(c.author)+'">回复</span>'+
+        (c.canDelete?'<span class="del" data-del="'+esc(c.id)+'">删除</span>':'');
+      return '<div class="cmt"><div class="ava">'+avaHtml(c)+'</div><div class="cmt-main">'+
+        '<div class="cmt-meta"><span class="cmt-name" data-user="'+esc(c.authorId||'')+'">'+esc(c.author)+'</span>'+
+        '<span class="cmt-lv" style="color:'+lvColor(c.level)+'">LV'+c.level+'</span>'+
+        '<span class="cmt-time">'+FF.fmtTime(c.createdAt)+'</span></div>'+reply+
+        '<div class="cmt-text">'+esc(c.text)+'</div><div class="cmt-actions">'+acts+'</div></div></div>';
+    }).join('');
+    if(FF.shadeAvatars)FF.shadeAvatars(listEl);
+  }
+  async function submit(){
+    if(!me){FF.openLogin();return}
+    var ta=document.getElementById('cmt-text');if(!ta)return;
+    var txt=ta.value.trim();if(!txt){tip('说点什么吧');return}
+    var btn=document.getElementById('cmt-send');btn.disabled=true;tip('');
+    try{
+      var body={bv:bv,text:txt};if(replyTo){body.replyTo=replyTo;body.replyToName=replyName}
+      var r=await FF.api('/api/mikufans/comments',{body:body});
+      comments.push(r.comment);ta.value='';replyTo=null;replyName='';totalEl.textContent=comments.length;
+      renderList();
+    }catch(e){tip(e.message||'发表失败')}finally{btn.disabled=false}
+  }
+  document.getElementById('cmts').addEventListener('click',function(e){
+    var t=e.target.closest('[data-sort],[data-like],[data-reply],[data-del],[data-user]');if(!t)return;
+    if(t.hasAttribute('data-sort')){
+      sortMode=t.getAttribute('data-sort');
+      this.querySelectorAll('.sorts span').forEach(function(x){x.classList.toggle('on',x===t)});
+      renderList();return;
+    }
+    if(t.hasAttribute('data-user')){if(t.getAttribute('data-user')&&FF.showProfile)FF.showProfile(t.getAttribute('data-user'));return}
+    if(!me){FF.openLogin();return}
+    if(t.hasAttribute('data-like')){
+      FF.api('/api/mikufans/comments/like',{body:{id:t.getAttribute('data-like')}}).then(function(r){
+        var c=comments.find(function(x){return x.id===t.getAttribute('data-like')});if(c){c.likes=r.likes;c.liked=r.liked;renderList()}
+      }).catch(function(err){tip(err.message||'操作失败')});return;
+    }
+    if(t.hasAttribute('data-reply')){
+      replyTo=t.getAttribute('data-reply');replyName=t.getAttribute('data-name')||'';
+      var ta=document.getElementById('cmt-text');if(ta){ta.value='回复 @'+replyName+'：';ta.focus()}return;
+    }
+    if(t.hasAttribute('data-del')){
+      if(!confirm('删除这条评论？'))return;
+      var id=t.getAttribute('data-del');
+      FF.api('/api/mikufans/comments/'+id+'/delete',{body:{}}).then(function(){
+        comments=comments.filter(function(x){return x.id!==id});totalEl.textContent=comments.length;renderList();
+      }).catch(function(err){tip(err.message||'删除失败')});return;
+    }
+  });
+  (async function init(){
+    try{
+      var s=await FF.session();
+      me=s.user&&s.user.status==='approved'?s.user:null;
+      var d=await FF.api('/api/mikufans/comments?bv='+encodeURIComponent(bv));
+      comments=d.comments||[];totalEl.textContent=d.total||comments.length;
+      renderOp();renderList();
+    }catch(e){listEl.innerHTML='<div class="cmt-empty">评论暂时无法加载</div>'}
+  })();
+})();
+/* 投稿按钮 → 投稿建议弹窗 */
+document.getElementById('mk-submit-btn').addEventListener('click',function(e){e.preventDefault();window.FF.openSubmit()});
+</script></body></html>
 
 

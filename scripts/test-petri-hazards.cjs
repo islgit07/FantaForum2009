@@ -1,0 +1,19 @@
+const assert=require('node:assert/strict'),install=require('../server-petri');
+const owner={id:'owner',nickname:'主人',status:'approved'},visitor={id:'visitor',nickname:'访客',status:'approved',following:['owner']},natural={id:'natural',nickname:'自然测试',status:'approved'};
+const DB={users:[owner,visitor,natural]},routes=[];let time=1000000,snapshot;const oldNow=Date.now,oldRandom=Math.random;Date.now=()=>time;Math.random=()=>.8;
+install({DB,save:async()=>snapshot=JSON.parse(JSON.stringify(DB)),route:(method,re,fn)=>routes.push({method,re,fn}),sessionUser:req=>req.user,httpError:(code,message)=>Object.assign(Error(message),{code}),sendJSON:(res,code,data)=>res.data=data,readJSON:async req=>req.body});
+async function call(method,path,user,body){const r=routes.find(r=>r.method===method&&r.re.test(path));assert.ok(r,path);const res={};await r.fn({user,body},res,path.match(r.re));return res.data}
+const count=p=>p.hazards.reduce((n,h)=>n+Number(h.bug)+Number(h.weed),0);
+(async()=>{
+ let state=await call('GET','/api/petri',owner);assert.equal(state.hazards.length,15);assert.equal(count(state),0);assert.ok(DB.petri.owner.nextNatureAt>time+600000);
+ await assert.rejects(()=>call('POST','/api/petri/farm/owner/place-bug',null,{plot:0}),{code:401});await assert.rejects(()=>call('POST','/api/petri/farm/owner/place-bug',{...visitor,following:[]},{plot:0}),{code:403});await assert.rejects(()=>call('POST','/api/petri/farm/owner/place-bug',visitor,{plot:4}),{code:403});
+ state=await call('POST','/api/petri/farm/owner/place-bug',visitor,{plot:0});assert.equal(state.hazards[0].bug,true);assert.equal(state.plots[0],null);await assert.rejects(()=>call('POST','/api/petri/farm/owner/place-bug',visitor,{plot:0}),{code:409});
+ state=await call('POST','/api/petri/farm/owner/place-weed',visitor,{plot:0});assert.equal(state.hazards[0].weed,true);assert.equal(snapshot.petri.owner.hazards[0].weed,true);
+ await call('POST','/api/petri/farm/owner/clear-bug',visitor,{plot:0});state=await call('POST','/api/petri/clear-weed',owner,{plot:0});assert.deepEqual(state.hazards[0],{bug:false,weed:false});await assert.rejects(()=>call('POST','/api/petri/clear-weed',owner,{plot:0}),{code:409});
+ for(let i=0;i<4;i++)await call('POST','/api/petri/farm/owner/'+(i%2?'place-weed':'place-bug'),visitor,{plot:i});await assert.rejects(()=>call('POST','/api/petri/farm/owner/place-weed',visitor,{plot:0}),{code:409});assert.equal(count(DB.petri.owner),4);assert.equal(DB.petri.owner.spores,90);assert.equal(DB.petri.visitor.spores,90);
+ await call('POST','/api/petri/clear-bug',owner,{plot:0});await call('POST','/api/petri/farm/owner/place-weed',visitor,{plot:0});assert.equal(count(DB.petri.owner),4);
+ Math.random=()=>0;state=await call('GET','/api/petri',natural);const due=DB.petri.natural.nextNatureAt;assert.equal(due,time+600000);time=due;state=await call('GET','/api/petri',natural);assert.equal(count(state),1);assert.equal(state.hazards[0].bug,true);for(let i=0;i<30;i++)await call('GET','/api/petri',natural);assert.equal(count(DB.petri.natural),1);
+ time=DB.petri.natural.nextNatureAt;state=await call('GET','/api/petri',natural);assert.equal(count(state),2);time+=100000000;state=await call('GET','/api/petri',natural);assert.equal(count(state),2);
+ DB.petri.natural.hazards=Array.from({length:15},()=>({bug:false,weed:false}));DB.petri.natural.nextNatureAt=1;state=await call('GET','/api/petri',natural);assert.equal(count(state),1);assert.ok(DB.petri.natural.nextNatureAt>time);assert.ok(state.hazards.slice(4).every(h=>!h.bug&&!h.weed));
+ console.log('PASS bug/weed placement, owner and friend cleanup, empty cultivated plots, follow authorization, locked plots, duplicate/cap checks, persistence, low-frequency natural generation, refresh resistance, no offline bursts');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{Date.now=oldNow;Math.random=oldRandom});
