@@ -335,7 +335,6 @@ function renderComments(q) {
   /* 安价历史：每一轮的采纳都算数，切换回旧页也能看到标记 */
   const pickList = (q.ankaPicks && q.ankaPicks.length) ? q.ankaPicks
     : (q.ankaResult ? [q.ankaResult] : []);
-  const pickedPages = new Set(pickList.map(p => p.page || 1));
   if (!cmPageInit) { cmPage = maxPage; cmPageInit = true; }
   $('q-comment-total').textContent = '（' + (q.commentTotal || 0) + '）';
   /* 页签：页码即轮次，只有多页时才显示；默认停留在最新页 */
@@ -345,7 +344,7 @@ function renderComments(q) {
     pages.hidden = false;
     pages.innerHTML = Array.from({ length: maxPage }, (_, i) => i + 1).map(p =>
       '<button class="cm-page' + (p === cmPage ? ' active' : '') + '" type="button" data-cm-page="' + p + '">' +
-      '第 ' + p + ' 页' + (pickedPages.has(p) ? ' · 采纳' : '') + '</button>').join('');
+      '第 ' + p + ' 页</button>').join('');
   } else {
     pages.hidden = true;
     pages.innerHTML = '';
