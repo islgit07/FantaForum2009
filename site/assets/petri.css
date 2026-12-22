@@ -37,7 +37,7 @@
 .plot.unavailable .soil-hit{pointer-events:none}
 .plot.unavailable:hover .soil{filter:none}
 .plot.unavailable .plus{display:none}
-.expand-sign{position:absolute;left:23%;bottom:22%;width:56%;height:83%;object-fit:contain;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 1px #3c472855);transition:transform .15s}
+.expand-sign{position:absolute;left:29%;bottom:22%;width:42%;height:62.25%;object-fit:contain;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 1px #3c472855);transition:transform .15s}
 .plot:hover .expand-sign{transform:translateY(-3px)}
 .pond-lock{position:absolute;left:41.5%;top:61%;width:16%;height:29%;z-index:8;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;filter:drop-shadow(0 3px 2px #354c3755)}
 .pond-lock img{width:100%;height:100%;object-fit:contain}
@@ -150,3 +150,33 @@
 #bag .bag-shop-link{font-size:.95cqw;padding:.45cqw 1.1cqw}
 
 .supplied-tools{left:18%;right:16%;gap:.6cqw}
+
+/* Harvested goods are traded from a centered wooden warehouse. */
+#warehouse{width:min(850px,94vw);padding:24px;color:#674b28}#warehouse h2{color:#785026}#warehouse h2 small{font-size:14px;color:#a0844c}
+.warehouse-summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #cfb579;border-bottom:1px solid #cfb579;color:#735329}
+#warehouse button:not(.close){border:1px solid #8e672f;border-radius:5px;background:linear-gradient(#f5d68c,#d6a453);color:#68431e;font-weight:bold;padding:7px 12px;white-space:nowrap;box-shadow:inset 0 1px #ffeab6}
+#warehouse button:disabled{opacity:.45;cursor:default}.warehouse-item{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px dashed #cdb17a}.warehouse-item>.plant-sprite,.warehouse-item>svg{width:92px;height:90px;object-fit:contain;flex-shrink:0}.warehouse-info{flex:1;min-width:0}.warehouse-info strong,.warehouse-info span,.warehouse-info small{display:block}.warehouse-info strong{font-size:16px;color:#73502a}.warehouse-info span{font-size:13px;color:#92703c}.warehouse-info small{font-size:11px;color:#a38750}.warehouse-item label{margin:0;width:65px}.warehouse-item input{margin:0;padding:7px 4px;background:#fffae7;text-align:center}.warehouse-empty{padding:45px 10px;text-align:center;color:#a0844c}
+@media(max-width:600px){.warehouse-item{flex-wrap:wrap;gap:8px}.warehouse-item>.plant-sprite,.warehouse-item>svg{width:65px;height:70px}.warehouse-info{min-width:150px}.warehouse-item label{margin-left:auto}.warehouse-info strong{font-size:14px}#warehouse{padding:18px}}
+
+/* Use the artist's own raised gold captions instead of approximating the lettering. */
+.supplied-tools .mischief-button .mischief-art{width:6.6cqw;height:6.864cqw;margin-bottom:1.5cqw}
+.supplied-tools .mischief-button .unified-tool-word{left:50%;right:auto;bottom:-.1cqw;transform:translateX(-50%);width:6.462cqw;height:2.4cqw;font-size:0;line-height:0;color:transparent;-webkit-text-stroke:0;text-shadow:none;background-image:url('/assets/petri-ui/mischief-actions.png');background-repeat:no-repeat;background-size:402.2857% 541.5385%;background-position:17.0132% 95.8188%;filter:drop-shadow(0 1px 1px #60340e33)}
+.supplied-tools .mischief-button .mischief-caption-weed{background-position:83.1758% 95.8188%}
+
+/* Align the visible bottoms of the original baked captions with neighboring tool labels. */
+.supplied-tools .mischief-button .unified-tool-word{bottom:.25cqw;filter:drop-shadow(0 .08cqw 0 #60340e)}
+
+
+/* Complete, user-revised PSD artwork: icon and lettering are kept together. */
+.supplied-tools .revised-tool-art{display:block;height:7.7cqw;width:auto;max-width:100%;object-fit:contain;margin-bottom:.3cqw;pointer-events:none;user-select:none;filter:drop-shadow(0 2px 1px #4a392333)}
+
+/* Thicker light outline around the complete revised artwork. */
+.supplied-tools .revised-tool-art{filter:drop-shadow(1.6px 0 0 #fff9e6) drop-shadow(-1.6px 0 0 #fff9e6) drop-shadow(0 1.6px 0 #fff9e6) drop-shadow(0 -1.6px 0 #fff9e6) drop-shadow(0 2px 1px #4a392333)}
+.supplied-tools .friend-home-button .revised-tool-art{height:6.5cqw;max-width:88%;margin-bottom:.3cqw}
+
+/* Keep the revised icons compact while giving the original PSD lettering a shared baseline. */
+.supplied-tools .revised-tool-art{clip-path:inset(0 0 24% 0)}
+.supplied-tools .revised-tool-label{position:absolute;left:50%;bottom:.55cqw;transform:translateX(-50%);height:2.35cqw;width:auto;max-width:90%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(1px 0 0 #fff9e6) drop-shadow(-1px 0 0 #fff9e6) drop-shadow(0 1px 0 #fff9e6) drop-shadow(0 -1px 0 #fff9e6)}
+.supplied-tools [data-tool="harvest"] .supplied-tool{transform:translateY(.35cqw)}
+
+#cultivation-confirm{width:min(420px,90vw);color:#674b28;padding:25px}#cultivation-confirm h2{margin-top:0}#cultivation-confirm p{line-height:1.9}.cultivation-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:22px}.cultivation-actions button{padding:7px 22px;border:1px solid #a47d43;border-radius:5px;background:#f5e2b7;color:#674b28}.cultivation-actions .primary{background:linear-gradient(#aed357,#7ca12e);color:#fff9dc;border-color:#6a882b}

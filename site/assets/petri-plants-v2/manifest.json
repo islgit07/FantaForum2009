@@ -1,0 +1,62 @@
+[
+  {
+    "plant": "wolfgrass",
+    "stage": "seed",
+    "layer": "狼草种子"
+  },
+  {
+    "plant": "wolfgrass",
+    "stage": "sprout",
+    "layer": "狼草幼苗"
+  },
+  {
+    "plant": "wolfgrass",
+    "stage": "growing",
+    "layer": "狼草长大"
+  },
+  {
+    "plant": "wolfgrass",
+    "stage": "mature",
+    "layer": "狼草成熟"
+  },
+  {
+    "plant": "corn",
+    "stage": "seed",
+    "layer": "玉米种子"
+  },
+  {
+    "plant": "corn",
+    "stage": "sprout",
+    "layer": "玉米幼苗"
+  },
+  {
+    "plant": "corn",
+    "stage": "growing",
+    "layer": "玉米长大"
+  },
+  {
+    "plant": "corn",
+    "stage": "mature",
+    "layer": "玉米成熟"
+  },
+  {
+    "plant": "hempgrass",
+    "stage": "seed",
+    "layer": "麻草种子"
+  },
+  {
+    "plant": "hempgrass",
+    "stage": "sprout",
+    "layer": "麻草幼苗"
+  },
+  {
+    "plant": "hempgrass",
+    "stage": "growing",
+    "layer": "麻草长大"
+  },
+  {
+    "plant": "hempgrass",
+    "stage": "mature",
+    "layer": "麻草成熟"
+  }
+]

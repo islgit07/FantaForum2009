@@ -22,9 +22,9 @@ window.CandyCommon = (function () {
 
     { name: '绿草莓糖', body: '#2ad689', dark: '#0d7347' },
 
-    { name: '蓝星星糖', body: '#2b95ff', dark: '#1145a8' },
+    { name: '方糖', body: '#68d8f5', dark: '#2178b8' },
 
-    { name: '橙条纹糖', body: '#ff962e', dark: '#a64b08' },
+    { name: '苹果糖', body: '#f23b3b', dark: '#a01420' },
 
     { name: '紫草莓糖', body: '#9b52f2', dark: '#4c1c96' }
 
@@ -42,7 +42,7 @@ window.CandyCommon = (function () {
 
   const ASSET = '/assets/candy/';
 
-  const ASSET_VER = '?v=2';
+  const ASSET_VER = '?v=3';
 
   const images = {};
 

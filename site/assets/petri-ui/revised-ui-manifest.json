@@ -1,0 +1,65 @@
+{
+  "source": "修UI.psd",
+  "layers": [
+    {
+      "asset": "revised-place-bug",
+      "group": "组 1",
+      "sourceBounds": [
+        46,
+        85,
+        467,
+        599
+      ],
+      "crop": [
+        2,
+        3,
+        421,
+        514
+      ],
+      "size": [
+        419,
+        511
+      ]
+    },
+    {
+      "asset": "revised-place-weed",
+      "group": "组 2",
+      "sourceBounds": [
+        46,
+        85,
+        467,
+        599
+      ],
+      "crop": [
+        2,
+        3,
+        421,
+        514
+      ],
+      "size": [
+        419,
+        511
+      ]
+    },
+    {
+      "asset": "revised-home",
+      "group": "组 3",
+      "sourceBounds": [
+        0,
+        64,
+        505,
+        721
+      ],
+      "crop": [
+        4,
+        45,
+        497,
+        521
+      ],
+      "size": [
+        493,
+        476
+      ]
+    }
+  ]
+}

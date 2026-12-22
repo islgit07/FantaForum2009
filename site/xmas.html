@@ -320,7 +320,7 @@
       '<textarea id="xm-text" maxlength="300" placeholder="圣诞快乐……"></textarea></label>' +
       '<p class="count"><span id="xm-n">0</span> / 300</p>' +
       '<label class="lab">贴一张图（最多一张，可以不贴）' +
-      '<input type="file" id="xm-file" accept="image/png,image/jpeg,image/webp"></label>' +
+      '<input type="file" id="xm-file" accept="image/gif,image/png,image/jpeg,image/webp"></label>' +
       '<div class="prev-box" id="xm-prev"></div>' +
       '<p style="margin:14px 0 0"><button class="btn" id="xm-send" type="button">把贺卡寄出去</button></p>' +
       '<p class="status" id="xm-st"></p>' +
@@ -373,6 +373,15 @@
   function shrink(file) {
     return new Promise((resolve, reject) => {
       if (!/^image\//.test(file.type || '')) return reject(new Error('只能贴图片哦。'));
+      /* GIF 动图原样保留，不经过 canvas 压缩，否则会丢掉动画帧 */
+      if (file.type === 'image/gif' || /\.gif$/i.test(file.name || '')) {
+        if (file.size > 8 * 1024 * 1024) return reject(new Error('GIF 太大了（最多 8 MB），换一张小一点的。'));
+        const gr = new FileReader();
+        gr.onerror = () => reject(new Error('读不出这张图。'));
+        gr.onload = () => resolve(gr.result);
+        gr.readAsDataURL(file);
+        return;
+      }
       if (file.size > 12 * 1024 * 1024) return reject(new Error('图片太大了（最多 12 MB），换一张小一点的。'));
       const r = new FileReader();
       r.onerror = () => reject(new Error('读不出这张图。'));

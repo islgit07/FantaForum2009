@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),install=require('../server-petri');
 const alice={id:'alice',nickname:'甲',status:'approved',following:['bob']},bob={id:'bob',nickname:'乙',status:'approved'},charlie={id:'charlie',nickname:'丙',status:'approved'},DB={users:[alice,bob,charlie]},routes=[];let saved;
-install({DB,save:async()=>saved=JSON.parse(JSON.stringify(DB)),route:(method,re,fn)=>routes.push({method,re,fn}),sessionUser:req=>req.user,httpError:(code,message)=>Object.assign(Error(message),{code}),sendJSON:(res,code,data)=>res.data=data,readJSON:async req=>req.body});
+install({enabledSeedIds:['sunflower','potato','corn','sugarcane'],DB,save:async()=>saved=JSON.parse(JSON.stringify(DB)),route:(method,re,fn)=>routes.push({method,re,fn}),sessionUser:req=>req.user,httpError:(code,message)=>Object.assign(Error(message),{code}),sendJSON:(res,code,data)=>res.data=data,readJSON:async req=>req.body});
 async function call(method,url,user,body){const r=routes.find(r=>r.method===method&&r.re.test(url)),res={};await r.fn({user,body},res,url.match(r.re));return res.data}
 (async()=>{
  let state=await call('GET','/api/petri',alice);assert.deepEqual(state.inventory,{});await assert.rejects(()=>call('POST','/api/petri/plant',alice,{plot:0,seed:'sunflower'}),{code:400});assert.equal(DB.petri.alice.spores,90);

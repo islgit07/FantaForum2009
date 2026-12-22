@@ -325,7 +325,8 @@ function userGrowth(u) {
     }
   }
   /* 发帖 ×10 + 获赞 ×3 + 档案 ×20 + 发言 ×XP_PER_MSG */
-  const score = threads * 10 + likes * 3 + archives * 20 + chat * XP_PER_MSG;
+  const farmXp = Number.isSafeInteger(DB.petri?.[uid]?.forumXp) && DB.petri[uid].forumXp > 0 ? DB.petri[uid].forumXp : 0;
+  const score = threads * 10 + likes * 3 + archives * 20 + chat * XP_PER_MSG + farmXp;
   let idx = 0;
   for (let i = 0; i < LEVEL_TITLES.length; i++) if (score >= LEVEL_TITLES[i].min) idx = i;
   /* 设定等级覆盖：取「经验算出的等级」与「设计等级」中较高者，只升不降 */
@@ -338,7 +339,7 @@ function userGrowth(u) {
     lv: idx + 1, title: cur.title, score: shownScore,
     nextScore: next ? next.min : null,
     percent: next ? Math.min(100, Math.round((shownScore - cur.min) / (next.min - cur.min) * 100)) : 100,
-    stats: { threads, likes, archives, chat }
+    stats: { threads, likes, archives, chat, farmXp }
   };
 }
 /* 全站玩家等级映射（头像渐暗机制用）：按 save() 失效缓存，一次遍历内按用户去重计算。 */
@@ -2176,6 +2177,18 @@ async function decodeUpload(dataUrl) {
   if (webp && webp.length < raw.length) return { buf: webp, ext: 'webp' };
   if (webp) console.warn('[img] WebP(' + webp.length + 'B) 不小于原图(' + raw.length + 'B)，保留原格式以免反而占更多空间');
   return { buf: raw, ext: m[1] === 'jpeg' ? 'jpg' : m[1] };  // 降级：转码无收益或 cwebp 不可用
+}
+
+/* 圣诞贺卡专用：GIF 原样保存（保留动画），其余沿用通用图片解码 */
+async function decodeXmasImage(dataUrl) {
+  const m = /^data:image\/(gif|png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || '').trim());
+  if (!m) throw httpError(400, '图片仅支持 GIF / PNG / JPG / WebP 的 base64。');
+  if (m[1] !== 'gif') return decodeUpload(dataUrl);
+  const raw = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
+  if (!raw.length) throw httpError(400, '图片为空。');
+  if (raw.slice(0, 6).toString('ascii') !== 'GIF87a' && raw.slice(0, 6).toString('ascii') !== 'GIF89a')
+    throw httpError(400, '这不是有效的 GIF 动图。');
+  return { buf: raw, ext: 'gif' };
 }
 
 async function saveImageBuffer(buf, ext, kind, id) {
@@ -4138,7 +4151,7 @@ route('POST', /^\/api\/xmas\/send$/, async (req, res) => {
     text: body, img: null, ts: Date.now(), openedAt: null
   };
   if (hasImg) {
-    const { buf, ext } = await decodeUpload(b.image);
+    const { buf, ext } = await decodeXmasImage(b.image);
     if (buf.length > XMAS_IMG_MAX) throw httpError(400, '图片太大（最多 8 MB）。');
     await fsp.mkdir(XMAS_IMG_DIR, { recursive: true });
     card.img = ext;
