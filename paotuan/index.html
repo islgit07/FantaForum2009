@@ -1629,6 +1629,8 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 .heal-row{margin-top:6px}.heal-row button{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid #6b8f6b;background:#1b2b1b;color:#a9d4a9;cursor:pointer}.heal-row button:hover{background:#294029}
 </style>
 <link rel="stylesheet" href="duel.style.css?v=3" />
+<link rel="stylesheet" href="shared-photo.css?v=1" />
+<script src="shared-photo.client.js?v=1"></script>
 </head>
 <body>
 <input type="checkbox" id="navtoggle" class="navtoggle"><div id="app"><label for="navtoggle" class="navscrim"></label>
@@ -1755,6 +1757,7 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
     <div class="d-tabs" id="combat-tabs">
       <button type="button" data-ctab="turn" class="on">回合战斗</button>
       <button type="button" data-ctab="instant">即时战斗</button>
+      <button type="button" data-ctab="photo">发图</button>
       <button type="button" data-ctab="signup">报名</button>
       <button type="button" data-ctab="bag">背包</button>
       <button type="button" data-ctab="value">数值控制</button>
@@ -2587,6 +2590,7 @@ function renderCharList() {
 }
 
 function renderTopbar() {
+  window.SharedPhoto.render();
   const fc = focusedChannel();
   const ch = state.room.channels.find((c) => c.id === fc);
   const chHtml = `${esc(ch ? ch.name : '主频道')}<span>${state.messages.filter((m) => channelOf(m) === fc).length} 条</span>`;
@@ -7192,7 +7196,7 @@ function renderCombat(force) {
   const cb = state.room.combat;
 
   /* 内容没变就完全不碰 DOM：别人一发言就把主持人面板刷掉的问题在这里终结 */
-  const sig = combatPanelSig(cb);
+  const sig = combatPanelSig(cb) + '#' + JSON.stringify(state.room.channels.find(c => c.id === focusedChannel())?.sharedPhoto || null);
   if (!force && body.childElementCount && body.dataset.csig === sig) {
     if (combatTab === 'turn') syncRoundUI();
     return;
@@ -7200,6 +7204,12 @@ function renderCombat(force) {
   /* 主持人正在面板里填表（给予物品 / 骰子邀请等）时，后台轮询带来的重绘会冲掉焦点与勾选项 */
   if (!force && body.contains(document.activeElement) && document.activeElement.matches?.('input,textarea,select')) return;
   const keep = combatKeepUi(body);
+
+  if (combatTab === 'photo') {
+    body.innerHTML = window.SharedPhoto.panelHtml();
+    body.dataset.csig = sig;
+    return;
+  }
 
   /* 三个页签：报名 / 即时战斗从战斗面板里分出来，任何阶段都能用 */
   if (combatTab === 'signup') {
@@ -8581,6 +8591,10 @@ function renderPicker() {
   updatePickerGo();
 }
 
+window.SharedPhoto.setup({
+  getRoom: () => state.room, getChannel: focusedChannel, getMe: () => state.me,
+  isDm, reload: reloadAll, toast, refreshPanel: () => { if (combatTab === 'photo') renderCombat(true); },
+});
 boot();
 </script>
 <script>
@@ -8597,6 +8611,6 @@ boot();
   window.addEventListener("focus", function(){ setEye(true); });
 })();
 </script>
-<script src="duel.client.js?v=3"></script>
+<script src="duel.client.js?v=4"></script>
 </body>
 </html>

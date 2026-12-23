@@ -16,6 +16,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { createSharedPhoto, normalizePhoto } = require('./shared-photo.server');
 
 const PORT = Number(process.env.PORT || 8081);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -548,7 +549,7 @@ function normalizeRoom(input) {
       const chDm = (c.dm && c.dm.clientId)
         ? { clientId: String(c.dm.clientId), name: String(c.dm.name || '') }
         : null;
-      list.push({ id, name: String(c.name || '频道').slice(0, 24), dm: chDm });
+      list.push({ id, name: String(c.name || '频道').slice(0, 24), dm: chDm, sharedPhoto: normalizePhoto(c.sharedPhoto) });
     }
     if (list.length) out.channels = list;
   }
@@ -1139,6 +1140,7 @@ class PgStore {
 const store = USE_DB ? new PgStore() : new FileStore(STORE_FILE);
 const { createDuel } = require('./duel.server');
 const duel = createDuel(store);
+const sharedPhoto = createSharedPhoto({ store, directory: path.join(STORE_DIR, 'shared-photos') });
 
 /* ---------------- 账号名归一：⭕️maru⭕️ → maru ----------------
  * 这个玩家名带两个圆圈 emoji，手打极易输错。统一成纯字母 maru。
@@ -5839,6 +5841,7 @@ async function handleApi(req, res, url) {
   const q = url.searchParams;
   const method = req.method || 'GET';
   const forumPlayer = decodeForumHeader(req.headers['x-forum-player']);
+  if (p === '/api/shared-photo') return sharedPhoto.handle(req, res, url, forumPlayer);
   if (p === '/api/duel/stream' || p === '/api/duel/action') return duel.handle(req, res, url, forumPlayer);
 
   /* ---------- GET /api/emojis ---------- */
@@ -6550,6 +6553,14 @@ const server = http.createServer((req, res) => {  let url;
       } else {
         try { res.end(); } catch { /* ignore */ }
       }
+    });
+    return;
+  }
+
+  if (url.pathname.startsWith('/shared-photos/')) {
+    sharedPhoto.handle(req, res, url, '').catch(() => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
     });
     return;
   }

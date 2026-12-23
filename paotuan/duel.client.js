@@ -17,18 +17,35 @@
   let ch = '', card = '', es = null, g = null, info = {}, names = {}, online = false;
   let dots = {}, joy = [0, 0], mouseJoy = [0, 0], key = new Set(), last = '', folded = false;
   let finishAt = 0, lastFrameAt = 0, frame = 0, setupEditing = false, lastSent = 0;
+  let movingRequest = false, pendingMove = null;
 
   const active = () => !app.hidden;
   const mine = () => g?.ps.find(p => p[0] === info.id);
-  const send = (act, extra) => {
-    if (!online || !ch) return;
-    fetch('/api/duel/action?ch=' + encodeURIComponent(ch), {
+  const request = (act, extra, channel = ch) => {
+    return fetch('/api/duel/action?ch=' + encodeURIComponent(channel), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ ch, act }, extra || {})),
+      body: JSON.stringify(Object.assign({ ch: channel, act }, extra || {})),
+      signal: AbortSignal.timeout(2000),
     }).catch(() => {});
   };
+  function flushMove() {
+    if (movingRequest || !pendingMove) return;
+    const move = pendingMove;
+    pendingMove = null; movingRequest = true;
+    request('move', move.input, move.channel).finally(() => {
+      movingRequest = false;
+      flushMove();
+    });
+  }
+  const send = (act, extra) => {
+    if (!online || !ch) return;
+    if (act !== 'move') return request(act, extra);
+    /* 慢网络只保留最新方向（包括松手），不让过时的移动 POST 排队。 */
+    pendingMove = { channel: ch, input: extra };
+    flushMove();
+  };
   const stopInput = () => {
-    key.clear(); joy = [0, 0]; mouseJoy = [0, 0]; last = ''; lastSent = 0;
+    key.clear(); joy = [0, 0]; mouseJoy = [0, 0]; last = '0,0'; lastSent = Date.now();
     $('knob').style.transform = '';
     $('pad').classList.remove('dir-u', 'dir-d', 'dir-l', 'dir-r');
     send('move', { dx: 0, dy: 0 });
@@ -115,25 +132,22 @@
     rect(0, 0, w, h, '#dce2e7');
     const b = g.fight, p = mine(), kp = info.kp;
     const dt = Math.min(80, t - (arenaPaint.prev || t - 40)); arenaPaint.prev = t;
-    function lerp(id, x, y) {
-      const a = dots[id] ??= [x, y], k = 1 - Math.exp(-dt / 18);
-      a[0] += (x - a[0]) * k; a[1] += (y - a[1]) * k; return a;
-    }
     const [pvx, pvy] = inputVec();
-    let [x, y] = lerp(0, b.x, b.y);
-    /* 本地预测：按键立刻体现方向，不再等服务器往返；玩家控角色，KP 控黑球 */
-    if (kp && (pvx || pvy)) {
-      const len = Math.max(1, Math.hypot(pvx, pvy));
-      x += pvx / len * 40; y += pvy / len * 40;
-    }
-    const points = g.ps.map(v => {
-      const [lx, ly] = lerp(v[0], v[1], v[2]);
-      if (v === p && (pvx || pvy)) {
-        const len = Math.max(1, Math.hypot(pvx, pvy));
-        return [v, lx + pvx / len * 40, ly + pvy / len * 40];
+    const freshInput = g.phase === 'play' && t - lastFrameAt < 250;
+    function lerp(id, x, y, controlled = false, speed = 0, radius = 24) {
+      const a = dots[id] ??= [x, y], k = 1 - Math.exp(-dt / 48);
+      /* 按速度和帧间隔前进，再平滑校正至服务端位置；换向/松手不会增减固定偏移。 */
+      if (controlled && freshInput) {
+        const step = speed * dt / 1000 / Math.max(1, Math.hypot(pvx, pvy));
+        a[0] += pvx * step; a[1] += pvy * step;
       }
-      return [v, lx, ly];
-    });
+      a[0] += (x - a[0]) * k; a[1] += (y - a[1]) * k;
+      a[0] = Math.max(radius, Math.min(760 - radius, a[0]));
+      a[1] = Math.max(radius, Math.min(560 - radius, a[1]));
+      return a;
+    }
+    const [x, y] = lerp(0, b.x, b.y, kp && !b.auto && !b.wind, 151, 46);
+    const points = g.ps.map(v => [v, ...lerp(v[0], v[1], v[2], !kp && v === p && v[7] && !v[9], 145)]);
     const target = points.find(([v]) => v === p && !p[9]);
     const fx = target ? target[1] : x, fy = target ? target[2] : y;
     const top = h < 300 ? 30 : 42, ah = h - top;
@@ -308,8 +322,6 @@
 
   function paint(t) {
     frame = t; requestAnimationFrame(paint);
-    if (t - (paint.last || 0) < 20) return;
-    paint.last = t;
     if (!active() || !g || !online || folded || document.hidden) return;
     if (g.phase !== 'play' && t >= finishAt && t - (paint.idle || 0) < 160) return;
     paint.idle = t;
@@ -354,6 +366,7 @@
     joy = [x / z, y / z];
     $('knob').style.transform = 'translate(' + joy[0] * r.width * .3 + 'px,' + joy[1] * r.width * .3 + 'px)';
     showDirs(...inputVec());
+    sendInput();
   }
   $('pad').onpointerdown = e => { blurInput(); $('pad').setPointerCapture(e.pointerId); stick(e); };
   $('pad').onpointermove = e => { if ($('pad').hasPointerCapture(e.pointerId)) stick(e); };
@@ -364,39 +377,44 @@
     const len = Math.hypot(x, y);
     mouseJoy = len < 16 ? [0, 0] : [x / len * Math.min(1, len / 90), y / len * Math.min(1, len / 90)];
     showDirs(...inputVec());
+    sendInput();
   }
   c.onpointerdown = e => {
     if (e.pointerType !== 'mouse' || g?.phase !== 'play') return;
     blurInput(); c.setPointerCapture(e.pointerId); mouseStick(e);
   };
   c.onpointermove = e => { if (c.hasPointerCapture(e.pointerId)) mouseStick(e); };
-  c.onlostpointercapture = () => { mouseJoy = [0, 0]; showDirs(...inputVec()); };
+  c.onlostpointercapture = () => { mouseJoy = [0, 0]; showDirs(...inputVec()); sendInput(); };
   window.addEventListener('keydown', e => {
     if (!active() || folded || formFocused() || $('manual').open || g?.phase !== 'play') return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) attack(); return; }
     if (['KeyA', 'KeyW', 'KeyD', 'KeyS', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
-      e.preventDefault(); key.add(e.code); showDirs(...inputVec());
+      e.preventDefault(); key.add(e.code); showDirs(...inputVec()); sendInput();
     }
   });
-  window.addEventListener('keyup', e => { key.delete(e.code); showDirs(...inputVec()); });
+  window.addEventListener('keyup', e => { key.delete(e.code); showDirs(...inputVec()); sendInput(); });
   window.addEventListener('blur', stopInput);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
-  setInterval(() => {
+  function sendInput() {
     const now = Date.now();
     if (!active() || folded || !online || g?.phase !== 'play' || (!info.kp && !info.id)) return;
     const [dx, dy] = inputVec();
     const sig = (Math.round(dx * 100) / 100) + ',' + (Math.round(dy * 100) / 100);
     const changed = sig !== last;
-    if (changed || dx || dy || now - lastSent >= 180) { send('move', { dx, dy }); lastSent = now; }
-    last = sig;
-  }, 30);
+    if ((changed && ((!dx && !dy) || last === '0,0' || now - lastSent >= 30))
+        || ((dx || dy) && now - lastSent >= 120)) {
+      send('move', { dx, dy }); lastSent = now; last = sig;
+    }
+  }
+  setInterval(sendInput, 30);
 
   /* ---------- 连接与对外接口 ---------- */
   function close() {
+    stopInput();
     if (es) { es.close(); es = null; }
-    online = false; g = null; stopInput();
+    online = false; g = null;
     app.hidden = true;
-    dots = {}; finishAt = 0;
+    dots = {}; finishAt = 0; arenaPaint.prev = 0;
   }
   function open(opts) {
     const chId = String(opts.channel || ''), cardId = String(opts.cardId || ''), meta = opts.meta || {};
