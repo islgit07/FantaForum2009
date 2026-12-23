@@ -10,6 +10,7 @@ for group in psd:
  children=list(group);names=' '.join(child.name for child in children)
  asset='revised-place-bug' if '虫' in names else 'revised-place-weed' if '草' in names else 'revised-home' if '回家' in names else None
  if not asset:continue
+ if asset!='revised-home':children[0].topil().convert('RGBA').save(out/(asset+'-cursor.webp'),lossless=True)
  bounds=(min(l.left for l in children),min(l.top for l in children),max(l.right for l in children),max(l.bottom for l in children))
  image=group.composite(viewport=bounds,force=True,layer_filter=lambda layer:True)
  label=children[-1];label_bounds=(label.left-10,label.top-10,label.right+10,label.bottom+10)

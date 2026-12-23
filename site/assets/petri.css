@@ -167,16 +167,45 @@
 .supplied-tools .mischief-button .unified-tool-word{bottom:.25cqw;filter:drop-shadow(0 .08cqw 0 #60340e)}
 
 
-/* Complete, user-revised PSD artwork: icon and lettering are kept together. */
-.supplied-tools .revised-tool-art{display:block;height:7.7cqw;width:auto;max-width:100%;object-fit:contain;margin-bottom:.3cqw;pointer-events:none;user-select:none;filter:drop-shadow(0 2px 1px #4a392333)}
-
-/* Thicker light outline around the complete revised artwork. */
-.supplied-tools .revised-tool-art{filter:drop-shadow(1.6px 0 0 #fff9e6) drop-shadow(-1.6px 0 0 #fff9e6) drop-shadow(0 1.6px 0 #fff9e6) drop-shadow(0 -1.6px 0 #fff9e6) drop-shadow(0 2px 1px #4a392333)}
-.supplied-tools .friend-home-button .revised-tool-art{height:6.5cqw;max-width:88%;margin-bottom:.3cqw}
-
-/* Keep the revised icons compact while giving the original PSD lettering a shared baseline. */
-.supplied-tools .revised-tool-art{clip-path:inset(0 0 24% 0)}
-.supplied-tools .revised-tool-label{position:absolute;left:50%;bottom:.55cqw;transform:translateX(-50%);height:2.35cqw;width:auto;max-width:90%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(1px 0 0 #fff9e6) drop-shadow(-1px 0 0 #fff9e6) drop-shadow(0 1px 0 #fff9e6) drop-shadow(0 -1px 0 #fff9e6)}
+/* Use each complete PSD button without clipped edges or detached captions. */
+.supplied-tools .revised-tool-art{display:block;height:8cqw;width:auto;max-width:100%;object-fit:contain;object-position:center bottom;margin-bottom:.15cqw;pointer-events:none;user-select:none;filter:drop-shadow(1.3px 0 0 #fff9e6) drop-shadow(-1.3px 0 0 #fff9e6) drop-shadow(0 1.3px 0 #fff9e6) drop-shadow(0 -1.3px 0 #fff9e6) drop-shadow(0 2px 1px #4a392333)}
+.supplied-tools .friend-home-button .revised-tool-art{height:7cqw;max-width:90%}
 .supplied-tools [data-tool="harvest"] .supplied-tool{transform:translateY(.35cqw)}
+/* Every ground tile stays below crops and hazards, even on the next row. */
+.plot{z-index:auto}
+.plot .soil{z-index:0}
+.plot .soil-hit{z-index:1}
+.plot .crop{z-index:calc(20 + var(--depth,0))}
+.plot .ground-hazard{z-index:calc(40 + var(--depth,0))}
+.plot .timer,.plot .water-mark{z-index:60}
+.plot .expand-sign{z-index:65}
 
 #cultivation-confirm{width:min(420px,90vw);color:#674b28;padding:25px}#cultivation-confirm h2{margin-top:0}#cultivation-confirm p{line-height:1.9}.cultivation-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:22px}.cultivation-actions button{padding:7px 22px;border:1px solid #a47d43;border-radius:5px;background:#f5e2b7;color:#674b28}.cultivation-actions .primary{background:linear-gradient(#aed357,#7ca12e);color:#fff9dc;border-color:#6a882b}
+
+/* Touch layout: fit the complete scene, keep tools finger-sized and panels readable. */
+.mobile-view-controls{display:none}
+@media(max-width:850px){
+ body{padding-bottom:calc(92px + env(safe-area-inset-bottom));overflow-x:hidden}
+ header,main{width:100%;max-width:none}header{padding:8px 10px;min-height:49px}.wordmark{font-size:20px}header button{min-height:36px;font-size:12px;padding:5px 10px}
+ .mobile-view-controls{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#f6e8bd;color:#806135;font-size:12px}.mobile-view-controls button{border:1px solid #a78b4e;border-radius:5px;background:#fff4d1;color:#725323;min-height:36px;padding:5px 14px}
+ .farm-viewport{overflow:auto;touch-action:pan-x pan-y;overscroll-behavior-x:contain}.farm-viewport:after{display:none}
+ .scene{min-width:0;width:var(--mobile-scene-width,100%);max-width:none;container-type:normal}
+ .player-board{width:43%;aspect-ratio:242/108}.player-details strong{font-size:2.8vw}.exp{height:3vw}.exp small{font-size:1.8vw;line-height:2.3vw}.resources{font-size:2.5vw}.resources b{font-size:3.5vw}.resources small{font-size:2.1vw}.farmer-avatar{font-size:6vw}
+ .supplied-top-menu{top:2%;right:2%;gap:8px}.supplied-top-menu .top-shop{width:57px;height:52px;min-width:0}.supplied-top-menu .top-activities{width:48px;height:52px;min-width:0}
+ .supplied-tools,.scene.visiting .supplied-tools{position:fixed;z-index:95;left:0;right:0;bottom:0;top:auto;width:100%;height:calc(88px + env(safe-area-inset-bottom));padding:6px 9px calc(6px + env(safe-area-inset-bottom));gap:9px;justify-content:flex-start;align-items:flex-end;overflow-x:auto;overflow-y:hidden;background:linear-gradient(#fff1cdeb,#e9cb8df5);border-top:2px solid #b99a5e;box-shadow:0 -3px 12px #4b51222b;scrollbar-width:thin;touch-action:pan-x}
+ .supplied-tools button{flex:0 0 65px;width:65px;min-width:65px;height:72px;padding:0;border-radius:8px;touch-action:manipulation}.supplied-tools button .supplied-tool{height:66px;width:auto;max-width:100%}.supplied-tools .revised-tool-art{height:68px;max-width:65px;margin-bottom:0}.supplied-tools .friend-home-button .revised-tool-art{height:59px;max-width:64px}
+ .scene .friends-widget{position:fixed;z-index:85;left:auto;right:10px;top:auto;bottom:calc(104px + env(safe-area-inset-bottom));width:46px;height:106px}.scene .friends-widget .friend-toggle,.scene .friends-widget.collapsed .friend-toggle{width:30px;height:106px;aspect-ratio:167/590;right:0;left:auto}.scene .friends-widget.collapsed{width:36px}.friends-panel{position:absolute;left:auto;right:38px;top:auto;bottom:0;width:min(280px,calc(100vw - 65px));height:min(390px,65dvh);padding:12px}.friends-panel h2{font-size:17px}.friends-panel h2 small,.friends-caption,.friends-empty,.friend-visit-note{font-size:12px}.friends-search input{font-size:16px;min-height:40px}.friend-row{min-height:58px;padding:8px}.friend-row strong{font-size:14px}.friend-row small{font-size:12px}.friend-row img,.friend-avatar{width:36px;height:36px}.friends-login{font-size:14px;min-height:40px}
+ .scene .farm-window,#bag{position:fixed;z-index:100;left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 130px);overflow:auto;padding:0 12px 14px}.farm-window .window-title,#bag .window-title{font-size:21px;padding:12px 3px}.window-title button{width:36px;height:36px;font-size:24px}.shop-seed{gap:8px;padding:8px;margin-top:8px}.shop-seed>.plant-sprite{width:46px;height:62px}.shop-seed-info strong{font-size:15px}.shop-seed-info small{font-size:11px;line-height:1.6}.shop-quantity{width:42px}.shop-quantity input{min-height:40px;font-size:16px;padding:4px}.buy-seed,.bag-shop-link{font-size:13px;padding:8px;min-height:40px}.farm-window>p,#bag>p{font-size:12px;line-height:1.8}#bag .empty-seeds{font-size:14px;padding:25px 8px}#bag .seed{padding:8px;gap:12px}#bag .seed>.plant-sprite{width:60px;height:65px}#bag .seed strong{font-size:16px}#bag .seed small{font-size:13px}#bag .bag-shop-link{font-size:14px;padding:8px 18px}
+ .hint{font-size:12px;line-height:1.7;padding:10px 12px;min-height:46px}footer{font-size:12px;padding:14px}.toast{position:fixed;top:64px;left:50%;width:max-content;max-width:calc(100vw - 30px);font-size:14px;padding:10px 16px;z-index:120}dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 30px);overflow:auto}dialog input{font-size:16px}dialog button{min-height:40px}.plot .timer{font-size:clamp(7px,1.8vw,12px)}
+}
+@media(max-width:850px) and (orientation:landscape){
+ header{min-height:40px;padding:3px 10px}.mobile-view-controls{padding:3px 10px}.mobile-view-controls button{min-height:30px}.supplied-tools,.scene.visiting .supplied-tools{height:74px}.supplied-tools button{height:62px;flex-basis:61px;min-width:61px}.supplied-tools button .supplied-tool{height:58px}.supplied-tools .revised-tool-art{height:58px}.supplied-tools .friend-home-button .revised-tool-art{height:52px}.scene .friends-widget{bottom:84px}.scene .farm-window,#bag{max-height:calc(100dvh - 30px)}.player-board{width:29%}.player-details strong{font-size:1.8vw}.exp{height:1.9vw}.exp small{font-size:1.2vw;line-height:1.5vw}.resources b{font-size:2.3vw}.resources small{font-size:1.4vw}
+}
+
+@media(max-width:600px) and (orientation:portrait){
+ body{padding-bottom:calc(160px + env(safe-area-inset-bottom));min-height:100dvh}
+ .supplied-tools,.scene.visiting .supplied-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:66px;justify-items:center;height:calc(150px + env(safe-area-inset-bottom));gap:3px 6px;overflow:visible;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+ .supplied-tools button{width:65px;min-width:0;height:66px}.supplied-tools button .supplied-tool{height:62px}.supplied-tools .revised-tool-art{height:63px}.supplied-tools .friend-home-button .revised-tool-art{height:56px}
+ .scene .friends-widget{bottom:calc(164px + env(safe-area-inset-bottom))}
+ .buy-seed,.friends-login{min-height:44px}
+}

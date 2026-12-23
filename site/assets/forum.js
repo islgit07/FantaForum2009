@@ -395,17 +395,20 @@ const FF = (() => {
   setEye(!document.hidden);
   document.addEventListener('visibilitychange', () => setEye(!document.hidden));
 
-  /* 彩蛋：盯得太久的人，会被注意到（每个客户端只弹一次） */
+  /* 彩蛋：按北京时间，同一浏览器每天出现一次。 */
   const EE_IDLE_MS = 60000;
   let eeTimer = null;
   let eeDone = false;
+  let eeDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  function eeIsChristmas(){const d=new Date(Date.now()+8*3600000);return new URLSearchParams(location.search).get('christmas')==='preview'||(d.getUTCMonth()===11&&d.getUTCDate()>=23&&d.getUTCDate()<=25)}
+  function eeSeenCookie(){return 'ff_confirm_egg_'+new Date(Date.now()+8*3600000).toISOString().slice(0,10)}
   function eeMarkSeen() {
     try {
       const attr = location.hostname.endsWith('xn--szrw0ciynt60c.cn') ? '; Domain=xn--szrw0ciynt60c.cn' : '';
-      document.cookie = 'ff_dont_confirm=1; Max-Age=31536000; Path=/' + attr + '; SameSite=Lax';
+      document.cookie = eeSeenCookie()+'=1; Max-Age=172800; Path=/' + attr + '; SameSite=Lax';
     } catch (err) { /* cookie 不可用时仅本次会话生效 */ }
   }
-  function eeAlreadySeen() { return document.cookie.indexOf('ff_dont_confirm=1') >= 0; }
+  function eeAlreadySeen() { return document.cookie.split(';').some(c=>c.trim()===eeSeenCookie()+'=1'); }
   function eeModal(innerHtml) {
     const back = document.createElement('div');
     back.className = 'modal-backdrop ee-modal';
@@ -417,9 +420,11 @@ const FF = (() => {
     if (eeDone || eeAlreadySeen()) return;
     eeDone = true;
     eeMarkSeen();
+    const festive=eeIsChristmas();
     const first = eeModal(
-      '<p class="ee-red">请勿确认</p>' +
-      '<div class="ee-actions"><button type="button" class="btn" id="ee-confirm">确认</button></div>'
+      '<p class="ee-red">'+(festive?'圣诞快乐':'请勿确认')+'</p>' +
+      (festive?'<p class="ee-ask">窗外的雪，替论坛捎来了一句祝福。</p>':'')+
+      '<div class="ee-actions"><button type="button" class="btn" id="ee-confirm">'+(festive?'圣诞快乐':'确认')+'</button></div>'
     );
     first.querySelector('#ee-confirm').onclick = () => {
       /* 成就：似乎被盯上了 = 在「请勿确认」里选了确认（需登入，失败静默） */
@@ -428,10 +433,10 @@ const FF = (() => {
         .catch(() => {});
       first.remove();
       const second = eeModal(
-        '<p class="ee-ask">你在盯着我看吗？</p>' +
+        '<p class="ee-ask">'+(festive?'也祝你圣诞快乐。<br>愿今夜的灯，一直为你亮着。':'你在盯着我看吗？')+'</p>' +
         '<div class="ee-actions">' +
-        '<button type="button" class="btn" id="ee-yes">是</button>' +
-        '<button type="button" class="btn" id="ee-confirm2">确认</button>' +
+        '<button type="button" class="btn" id="ee-yes">'+(festive?'圣诞快乐':'是')+'</button>' +
+        '<button type="button" class="btn" id="ee-confirm2">'+(festive?'也祝你圣诞快乐':'确认')+'</button>' +
         '</div>'
       );
       const close = () => second.remove();
@@ -440,6 +445,7 @@ const FF = (() => {
     };
   }
   function eeReset() {
+    const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);if(today!==eeDay){eeDay=today;eeDone=false}
     if (eeDone || ffGhostScrolling) return;
     clearTimeout(eeTimer);
     eeTimer = setTimeout(eeFire, EE_IDLE_MS);
@@ -1337,3 +1343,6 @@ const FF = (() => {
     loadEmojis, applyEmojiData, renderText, renderTitleMentions, fillText, refreshEmojiText, openEmojiPicker, closeEmojiPicker: closePicker,
     parseEraTime, eraInput, shadeAvatars, avatarShade };
 })();
+
+/* Shared date-driven holiday decoration for forum pages only. */
+if(document.querySelector('link[href*="/assets/forum.css"]')){const seasonalScript=document.createElement('script');seasonalScript.src='/assets/forum-christmas.js?v=4';document.head.append(seasonalScript);}
