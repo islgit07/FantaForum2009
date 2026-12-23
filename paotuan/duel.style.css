@@ -1,0 +1,83 @@
+/* 即时战斗（内置面板）样式 —— 全部限定在 #duel-app 内，不污染跑团桌 */
+#duel-app{--cyan:#119b85;--gold:#946324;--line:#e6e8eb;background:#fff;color:#26303b;font:14px/1.55 system-ui,"Microsoft Yahei",sans-serif;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;user-select:none;overscroll-behavior:none}
+#duel-app *{box-sizing:border-box}
+#duel-app [hidden]{display:none!important}
+#duel-app button,#duel-app a{background:#fff;color:#42566a;border:1px solid #d7dfe6;border-radius:8px;text-decoration:none;padding:9px 14px;font:inherit;cursor:pointer;text-align:center;touch-action:manipulation}
+#duel-app button:active{background:#e6f0f4}#duel-app button:disabled{opacity:.5;cursor:default}
+#duel-app header,#duel-app #status,#duel-app #bar,#duel-app #kp,#duel-app #actions{display:flex;gap:12px;align-items:center}
+#duel-app header{position:absolute;top:3px;right:5px;left:auto;z-index:2;padding:0}
+#duel-app header>*:not(#rules){display:none}
+#duel-app #rules{padding:4px 9px;font-size:12px}
+#duel-app #status{padding:7px 64px 7px 10px;background:#fff;font-size:13px;justify-content:space-between}
+#duel-app #heart{color:#c64d51}#duel-app #light{color:#198576}#duel-app #clock{color:#36485a;font-size:16px}
+#duel-app main{flex:1;min-height:0;display:flex;flex-direction:column}
+#duel-app #field{position:relative;flex:1;min-height:0;border-width:0;background:#dce2e7;overflow:hidden}
+#duel-app canvas,#duel-app #shade{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#duel-app #shade{background:#1829344d;display:grid;overflow:auto;place-items:center;padding:10px;overscroll-behavior:contain}
+#duel-app article,#duel-app dialog{width:min(100%,438px);border-radius:12px;color:#273845;background:#fff;border:1px solid #d7dfe6;box-shadow:0 8px 32px #13253155;padding:clamp(14px,4vw,28px)}
+#duel-app article{border-top:3px solid var(--cyan)}
+#duel-app h1{color:#263747;font:bold 25px/1.3 system-ui;letter-spacing:.05em;margin:7px 0}
+#duel-app h1:not([hidden]){display:block}
+#duel-app #seats{font-size:13px;color:#287f72;overflow-wrap:anywhere;max-height:96px;overflow:auto}
+#duel-app #actions{margin-top:10px;flex-wrap:wrap;gap:8px}#duel-app #actions>*{flex:auto}
+#duel-app .primary{background:#0a9fd8;border-color:#0a9fd8;color:#fff}
+#duel-app dialog{width:min(92vw,440px);max-height:85dvh}#duel-app dialog::backdrop{background:#000a}
+#duel-app #bar{background:#f6f8fa;padding-inline:8px;min-height:84px;justify-content:center}
+#duel-app #pad{width:104px;height:104px;border-radius:50%;border:2px solid #b6cddc;background:radial-gradient(circle at 50% 35%,#f4f9fc,#dce9f1);touch-action:none;display:grid;place-items:center;flex-shrink:0;position:relative}
+#duel-app #kp{gap:6px}#duel-app #kp button{font-size:13px;padding:10px}
+#duel-app #stop{color:#c64d51}
+#duel-app #note{position:absolute;top:9px;left:50%;transform:translateX(-50%);background:#0b1419e8;max-width:95%;width:max-content;text-align:center;color:#f8d9a7;padding:5px 10px;font-size:13px;pointer-events:none}
+#duel-app #note:empty{display:none}
+@media(max-width:600px){#duel-app #bar{gap:6px}#duel-app #kp button{padding:8px 7px}#duel-app header strong,#duel-app #net{font-size:11px}}
+
+/* 赛前设置 */
+#duel-app #enemyset:not([hidden]){display:block;width:min(100%,400px);margin:8px auto;text-align:left;font-size:13px}
+#duel-app #setup-brief{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#duel-app #setup-edit{font-size:12px;padding:4px 10px}
+#duel-app .dice-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:6px 0}
+#duel-app #enemyset .dice-fields label{font-size:12px;color:#42566a}
+#duel-app #enemyset .dice-fields input{display:block;box-sizing:border-box;width:100%;padding:6px;border-radius:6px;border:1px solid #94afc5;background:#fff;color:#173650;font-size:15px}
+#duel-app #enemyset summary{cursor:pointer;padding:4px 0}
+#duel-app #setup-summary{font-size:12px;color:#5d7485;line-height:1.6;letter-spacing:0}
+
+/* 竞技场战斗 HUD */
+#duel-app.arena #field{background:#dce2e7}
+#duel-app.arena #duel{position:absolute;inset:5px 0 auto;margin:auto;width:min(64%,330px);background:#ffffffed;border-radius:7px;padding:4px 11px 6px;box-shadow:0 2px 10px #52687a20;pointer-events:none;color:#243447;font:bold 13px/18px system-ui}
+#duel-app #duel .hphead{display:flex;justify-content:space-between;gap:8px}
+#duel-app #boss{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#duel-app #bhp{white-space:nowrap}
+#duel-app #duel .meter{height:5px;background:#d7e0e5;border-radius:3px;overflow:hidden;margin-top:3px}
+#duel-app #blood{background:#e55d54;height:100%;transition:width .14s}
+#duel-app #bar.sticks{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:0;padding:8px clamp(14px,5vw,64px);background:#f7f9fb;border-top:1px solid #cedae3}
+#duel-app #bar.sticks #pad,#duel-app #bar.sticks #attack{position:relative;inset:auto;border-radius:50%;flex:none;touch-action:none}
+#duel-app #bar.sticks #pad{width:clamp(104px,16vh,132px);height:clamp(104px,16vh,132px);background:radial-gradient(circle at 50% 32%,#f6fafc,#dbe8f0);border:2px solid #b7cede;box-shadow:inset 0 2px 8px #8fa8bb38,0 2px 6px #2c4b6220}
+#duel-app #bar.sticks #pad .dp{position:absolute;color:#5a7d97;font:700 13px/1 system-ui;pointer-events:none;text-shadow:0 1px 0 #fff;transition:color .08s,transform .08s}
+#duel-app #bar.sticks #pad .d-u{top:7px;left:50%;transform:translateX(-50%)}
+#duel-app #bar.sticks #pad .d-d{bottom:7px;left:50%;transform:translateX(-50%) rotate(180deg)}
+#duel-app #bar.sticks #pad .d-l{left:9px;top:50%;transform:translateY(-50%) rotate(-90deg)}
+#duel-app #bar.sticks #pad .d-r{right:9px;top:50%;transform:translateY(-50%) rotate(90deg)}
+#duel-app #bar.sticks #pad.dir-u .d-u,#duel-app #bar.sticks #pad.dir-d .d-d,#duel-app #bar.sticks #pad.dir-l .d-l,#duel-app #bar.sticks #pad.dir-r .d-r{color:#008cc6;transform-origin:center}
+#duel-app #bar.sticks #pad.dir-u .d-u{transform:translateX(-50%) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-d .d-d{transform:translateX(-50%) rotate(180deg) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-l .d-l{transform:translateY(-50%) rotate(-90deg) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-r .d-r{transform:translateY(-50%) rotate(90deg) scale(1.35)}
+#duel-app #bar.sticks #knob{width:42%;height:42%;z-index:1;border-radius:50%;background:linear-gradient(145deg,#ffffff,#c6d9e6);box-shadow:0 3px 7px #4d647866;border:1px solid #8ea9bd;position:relative}
+#duel-app #bar.sticks #pad.idle{opacity:.42;pointer-events:none}
+#duel-app #bar.sticks #attack{width:clamp(100px,18vh,140px);height:clamp(100px,18vh,140px);border:5px solid #fff;box-shadow:0 4px 12px #28496645,0 0 0 1px #a9c2d3;background:conic-gradient(#008cc6 var(--ready),#c5d4df 0);color:#fff;font:800 22px/1.2 system-ui;display:grid;place-items:center;isolation:isolate;padding:0;letter-spacing:.06em}
+#duel-app #bar.sticks #attack:disabled{opacity:1}
+#duel-app #bar.sticks #attack:before{content:'';position:absolute;inset:6px;border-radius:50%;background:linear-gradient(145deg,#1ba8e2,#0077b5);z-index:-1}
+#duel-app #bar.sticks #attack:disabled:before{background:linear-gradient(145deg,#9aadbc,#7c92a4)}
+#duel-app #bar.sticks #attack:active:not(:disabled){transform:scale(.94)}
+#duel-app.arena #readout{flex:1;text-align:center;color:#40566a;font:13px/1.7 system-ui}
+#duel-app #readout>*{display:block}#duel-app #cue.danger{color:#d43831}
+#duel-app #bar.sticks #kp{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap}
+#duel-app #bar.sticks #kp button{background:#ffffffed;color:#374655;border:1px solid #d1dbe3;min-height:30px;font-size:12px;padding:4px 9px}
+@media(max-height:470px){
+ #duel-app #bar.sticks{padding:3px 12px}
+ #duel-app #bar.sticks #pad{width:78px;height:78px}
+ #duel-app #bar.sticks #attack{width:92px;height:92px;font-size:17px}
+ #duel-app.arena #duel{top:1px;padding:2px 8px;font-size:12px;width:50%}
+ #duel-app #bar.sticks #kp{position:static;transform:none;order:0}
+ #duel-app #bar.sticks #attack{order:2}
+ #duel-app.arena #readout{font-size:12px}
+}
+@media(max-height:410px){#duel-app article{padding:8px 14px}#duel-app h1{font-size:18px;margin:0}#duel-app #actions{margin-top:6px}#duel-app #actions>*{padding:5px 10px}#duel-app #bar{min-height:32px}#duel-app #status{padding-block:5px}#duel-app #rules{padding-block:2px}#duel-app #seats{max-height:53px}}

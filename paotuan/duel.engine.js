@@ -1,0 +1,160 @@
+/* 即时战斗（快速战斗）纯逻辑引擎 —— 只保留 duel 玩法，无场景/地图/存档依赖 */
+'use strict';
+const crypto = require('crypto');
+const clamp = (x, l, h) => Math.min(h, Math.max(l, x));
+const rollD6 = () => crypto.randomInt(1, 7);
+const num = (v, min, max, def) => Number.isInteger(v) && v >= min && v <= max ? v : def;
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const reach = 190 / 4, orbRadius = 46;
+
+function fresh() {
+  return {
+    phase: 'wait', aborted: false, left: 90, duration: 90, started: 0,
+    enemy: '未知怪谈', players: [], fight: null, maxPlayers: 10,
+  };
+}
+function resetPlayer(p) {
+  Object.assign(p, { x: 380, y: 480, hp: 8, max: 8, dx: 0, dy: 0, cd: 0, input: 0, score: 0, ghost: false });
+}
+function prepare(p, c) {
+  p.portrait = c?.id || ''; p.avatar = c?.avatar || '';
+  p.name = Array.from(c?.name || p.user || p.name).slice(0, 16).join('');
+  p.buff = ['combat', 'balanced', 'investigate', 'gambler'].includes(c?.buff) ? c.buff : '';
+  p.max = num(c?.maxHp, 1, 9999, 8);
+  p.hp = num(c?.hp, 0, p.max, p.max);
+  p.ghost = p.hp === 0;
+  p.dc = p.buff === 'combat' ? 3 : p.buff === 'balanced' ? 4 : 5;
+  p.reverse = p.buff === 'gambler' && !c?.reverseUsed;
+  p.last = ''; p.roll = 0; p.cd = 0;
+}
+function start(g, options = {}, cards = []) {
+  const players = g.players.filter(p => p.online);
+  if (!players.length) return;
+  Object.assign(g, fresh(), {
+    phase: 'play', players, started: Date.now(), enemy: g.enemy, maxPlayers: g.maxPlayers,
+  });
+  players.forEach(resetPlayer);
+  for (const p of players) prepare(p, cards.find(c => c.id === p.card) || cards.find(c => c.ownerClientId === p.user));
+  const max = num(options.hp, 1, 9999, 6 * players.length);
+  const limit = num(options.time, 0, 3600, 0);
+  g.left = limit > 0 ? limit : 1e9;
+  g.duration = g.left;
+  g.fight = {
+    max, hp: max, bossCD: num(options.bossCD, 1, 60, 5),
+    playerCD: num(options.playerCD, 1, 60, 5), timer: 0,
+    damage: num(options.damage, 1, 99, 1), dc: num(options.dc, 1, 6, 4),
+    auto: !!options.auto, roll: 0, last: '', timed: limit > 0,
+  };
+  setupArena(g);
+}
+function walkArena(o, dt, speed, r) {
+  const k = speed * dt / Math.max(1, Math.hypot(o.dx || 0, o.dy || 0));
+  o.x = clamp(o.x + (o.dx || 0) * k, r, 760 - r);
+  o.y = clamp(o.y + (o.dy || 0) * k, r, 560 - r);
+}
+function spawnArena(p, i, n) {
+  const theta = Math.PI / 2 + Math.PI * 2 * i / n;
+  p.x = 380 + Math.cos(theta) * 180; p.y = 280 + Math.sin(theta) * 180;
+  p.dx = p.dy = 0;
+}
+function setupArena(g) {
+  Object.assign(g.fight, { arena: 1, x: 380, y: 280, dx: 0, dy: 0, wind: 0, fx: [], radius: 164 });
+  g.players.forEach((p, i) => spawnArena(p, i, g.players.length));
+}
+function strike(b) { if (b.timer > 0 || b.wind > 0) return; b.wind = .75; b.timer = b.bossCD; }
+function burst(g) {
+  const b = g.fight, r = b.roll = rollD6(), d = r >= b.dc ? b.damage + (r === 6 ? 1 : 0) : 0;
+  let count = 0;
+  b.fx.push([0, b.x | 0, b.y | 0, r, d, g.left]);
+  for (const p of g.players) {
+    if (!p.online || p.ghost || gap(b, p) > b.radius) continue;
+    count++; p.hp = Math.max(0, p.hp - d); p.ghost = !p.hp;
+    b.fx.push([-p.id, p.x | 0, p.y | 0, r, d, g.left]);
+  }
+  b.last = !count ? '落空' : !d ? '未命中' : '命中 ' + count + ' 人';
+  if (!g.players.some(p => p.online && !p.ghost)) g.phase = 'lost';
+}
+function inRange(p, b) { return gap(p, b) <= reach + orbRadius; }
+function duelAction(g, p, a, kp) {
+  const b = g.fight; if (!b || g.phase !== 'play') return;
+  const o = kp ? b : p;
+  if (!o || (!kp && (!p.online || p.ghost))) return;
+  if (kp && a.move === 'auto') { b.auto = !b.auto; b.dx = b.dy = 0; return; }
+  if (kp && b.auto) return;
+  if (Number.isFinite(a.dx) && Number.isFinite(a.dy)) {
+    o.dx = clamp(a.dx, -1, 1); o.dy = clamp(a.dy, -1, 1); o.input = Date.now();
+  }
+  if (a.move !== 'attack') return;
+  if (kp) { strike(b); return; }
+  if (p.cd > 0 || !inRange(p, b)) return;
+  const r = rollD6();
+  let dmg = r === 6 ? 2 : r >= p.dc ? 1 : 0;
+  const reversed = !dmg && p.reverse;
+  if (reversed) { p.reverse = false; dmg = 1; }
+  p.cd = b.playerCD; p.roll = r;
+  p.last = (reversed ? '逆转 ' : '') + (dmg ? '命中 −' + dmg : '未命中');
+  p.score += Math.min(b.hp, dmg); b.hp = Math.max(0, b.hp - dmg);
+  b.fx.push([p.id, p.x | 0, p.y | 0, r, dmg, g.left, b.x | 0, b.y | 0, !!reversed]);
+  if (!b.hp) g.phase = 'won';
+}
+function duelTick(g, dt, live) {
+  const b = g.fight, now = Date.now();
+  b.fx = b.fx.filter(e => e[5] - g.left < 1.35);
+  for (const p of live) {
+    p.cd = Math.max(0, p.cd - dt);
+    if (now - p.input > 480) p.dx = p.dy = 0;
+    walkArena(p, dt, 145, 24);
+  }
+  b.timer = Math.max(0, b.timer - dt);
+  if (b.wind > 0) {
+    b.wind = Math.max(0, b.wind - dt);
+    if (!b.wind) burst(g);
+  } else {
+    if (b.auto) {
+      const near = live.reduce((m, p) => gap(b, p) < gap(b, m) ? p : m);
+      const length = gap(b, near);
+      b.dx = length > 72 ? (near.x - b.x) / length : 0;
+      b.dy = length > 72 ? (near.y - b.y) / length : 0;
+      if (length < 108) strike(b);
+    } else if (now - b.input > 360) b.dx = b.dy = 0;
+    if (!b.wind) walkArena(b, dt, b.auto ? 150 : 151, orbRadius);
+  }
+  for (let i = 0; i < live.length; i++) {
+    const p = live[i];
+    for (let j = -1; j < i; j++) {
+      const q = j < 0 ? b : live[j], len = gap(p, q), min = j < 0 ? 67 : 44;
+      if (len >= min) continue;
+      const a = Math.atan2(p.y - q.y, p.x - q.x), k = (min - len) * (j < 0 ? 1 : .5);
+      p.x += Math.cos(a) * k; p.y += Math.sin(a) * k;
+      if (j >= 0) { q.x -= Math.cos(a) * k; q.y -= Math.sin(a) * k; walkArena(q, 0, 0, 24); }
+    }
+    walkArena(p, 0, 0, 24);
+  }
+}
+function tick(g, dt) {
+  if (g.phase !== 'play') return;
+  const live = g.players.filter(p => p.online && !p.ghost);
+  if (!live.length) { g.phase = 'lost'; return; }
+  g.left = Math.max(0, g.left - dt);
+  if (!g.left && !(g.fight && !g.fight.timed)) { g.phase = 'lost'; return; }
+  duelTick(g, dt, live);
+}
+function duelView(g, me, kp) {
+  const b = g.fight; if (!b) return null;
+  return {
+    x: Math.round(b.x), y: Math.round(b.y), wind: b.wind, fx: b.fx, reach, radius: b.radius,
+    near: me && inRange(me, b), hp: b.hp, max: b.max, auto: b.auto,
+    dc: kp ? b.dc : me?.dc, roll: kp ? b.roll : me?.roll, last: kp ? b.last : me?.last,
+    buff: me?.buff, reverse: me?.reverse, maxHp: me?.max,
+    cd: Math.ceil((kp ? b.timer : me?.cd || 0) * 10), duration: kp ? b.bossCD : b.playerCD,
+  };
+}
+function view(g, me, kp) {
+  return {
+    phase: g.phase, aborted: !!g.aborted, left: Math.ceil(g.left), timed: !!g.fight?.timed,
+    elapsed: Math.floor((g.duration || 90) - g.left), enemy: g.enemy, fight: duelView(g, me, kp),
+    ps: g.players.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.hp, 0, Math.ceil(p.cd), 0,
+      p.online, p.score, p.ghost, '', p.max]),
+  };
+}
+module.exports = { fresh, resetPlayer, prepare, start, tick, duelAction, view, setupArena };
