@@ -233,6 +233,8 @@ function bindReportBtn(u) {
       };
     });
   };
+  /* 从贺卡「举报这张贺卡」跳转过来时，直接打开举报理由弹窗 */
+  if (new URLSearchParams(location.search).get('report') === '1') btn.click();
 }
 
 function renderSheet(u) {

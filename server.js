@@ -4175,7 +4175,8 @@ route('POST', /^\/api\/xmas\/open$/, async (req, res) => {
   sendJSON(res, 200, {
     id: card.id, text: card.text, hasImg: !!card.img,
     imgUrl: card.img ? '/api/xmas/img/' + card.id : null,
-    fromName: card.fromName, fromAvatar: xmasAvatar(from), ts: card.ts
+    fromName: card.fromName, fromAvatar: xmasAvatar(from), ts: card.ts,
+    reportTo: card.reportTo || null
   });
 });
 

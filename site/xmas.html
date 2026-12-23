@@ -361,6 +361,7 @@
         '<div>来自 <b>' + esc(c.fromName) + '</b><br><small>' + fmtTs(c.ts) + '</small></div></div>' +
         (c.text ? '<div class="msg">' + esc(c.text) + '</div>' : '') +
         (c.hasImg ? '<div class="msg"><img src="' + esc(c.imgUrl) + '" alt="贺卡里的图"></div>' : '') +
+        (c.reportTo ? '<p style="text-align:center;margin:14px 0 0"><a class="btn ghost" href="/profile.html?id=' + encodeURIComponent(c.reportTo) + '&report=1">⚑ 举报这张贺卡</a></p>' : '') +
         '<p style="text-align:center;margin:16px 0 0"><button class="btn" type="button" data-close>收好</button></p>' +
         '</div>';
       document.body.appendChild(m);
