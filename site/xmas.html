@@ -124,6 +124,22 @@
     box-shadow: 0 0 0 2px var(--red), 0 6px 12px #0007; }
   .prev-box { display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
 
+  /* 群发：收件人勾选 */
+  .bulk-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 4px; }
+  .bulk-bar .btn { width:auto; font-size:13px; padding:6px 12px; }
+  .bulk-bar .hint { margin:0; }
+  .pick-grid { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  .pick { display:flex; align-items:center; gap:7px; padding:7px 10px; cursor:pointer;
+    background:#fffef9; border:2px solid #d8b98a; border-radius:10px; box-shadow:0 2px 0 #e5d4bd; }
+  .pick.on { border-color:var(--green); background:#eefaf0; box-shadow:0 2px 0 #a7c9ae; }
+  .pick input { accent-color:var(--green); width:17px; height:17px; margin:0; flex:none; }
+  .pick img, .pick .noname { width:30px; height:30px; flex:none; border-radius:5px; object-fit:cover;
+    border:2px solid #fff; box-shadow:0 0 0 1px #d8b98a; background:#f3e7cf; }
+  .pick .noname { display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:bold; color:#c9b08a; }
+  .pick .nm { font-size:14px; font-weight:bold; max-width:150px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; }
+  .pick .got { font-size:12px; color:var(--dim); }
+
   /* 立体按钮 */
   .btn { display:inline-block; font-family:inherit; font-size:16px; font-weight:bold; color:#fff; cursor:pointer;
     text-decoration:none; text-align:center; padding:9px 18px; border:2px solid var(--red3); border-radius:10px;
@@ -166,6 +182,8 @@
     .bignum { font-size:42px; }
     .cd div { min-width:56px; }
     .btn { width:100%; padding:12px 14px; }
+    .bulk-bar .btn { flex:1; width:auto; }
+    .pick .nm { max-width:105px; }
     .paper { padding:15px 12px; }
     .paper .msg { font-size:15px; }
   }
@@ -280,7 +298,8 @@
     if (!ov.following.length) {
       h += '<p class="empty">你还没有关注任何人。<a href="/">去论坛逛逛</a>，关注几个人再来写贺卡吧。</p>';
     } else {
-      h += '<div class="grid">' + ov.following.map(giftHTML).join('') + '</div>';
+      h += '<div class="grid">' + ov.following.map(giftHTML).join('') + '</div>' +
+        '<p style="text-align:center;margin:14px 0 0"><a class="btn green" href="?bulk=1">✉ 群发贺卡给关注的人</a></p>';
     }
     h += '</div>' +
       '<div class="panel"><h2>我的信箱</h2>' +
@@ -314,18 +333,19 @@
         '<span class="wax">' + (c.opened ? '已拆' : '拆') + '</span></button>').join('') +
       '</div>';
   }
-  function writeHTML(p) {
-    return '<div class="panel"><h2>写一张贺卡给 ' + esc(p.nickname) + '</h2>' +
+  function composeHTML(title, btnLabel) {
+    return '<div class="panel"><h2>' + esc(title) + '</h2>' +
       '<label class="lab">想说的话（最多 300 字）' +
       '<textarea id="xm-text" maxlength="300" placeholder="圣诞快乐……"></textarea></label>' +
       '<p class="count"><span id="xm-n">0</span> / 300</p>' +
       '<label class="lab">贴一张图（最多一张，可以不贴）' +
       '<input type="file" id="xm-file" accept="image/gif,image/png,image/jpeg,image/webp"></label>' +
       '<div class="prev-box" id="xm-prev"></div>' +
-      '<p style="margin:14px 0 0"><button class="btn" id="xm-send" type="button">把贺卡寄出去</button></p>' +
+      '<p style="margin:14px 0 0"><button class="btn" id="xm-send" type="button">' + esc(btnLabel) + '</button></p>' +
       '<p class="status" id="xm-st"></p>' +
       '</div>';
   }
+  function writeHTML(p) { return composeHTML('写一张贺卡给 ' + p.nickname, '把贺卡寄出去'); }
   async function renderPerson(id) {
     let d;
     try { d = await api('/api/xmas/person?to=' + encodeURIComponent(id)); }
@@ -407,7 +427,7 @@
       r.readAsDataURL(file);
     });
   }
-  function bindWriter(p) {
+  function bindCompose(onSend) {
     const ta = $('#xm-text'); if (!ta) return;
     pendingImg = null;
     ta.addEventListener('input', () => { $('#xm-n').textContent = String(ta.value.length); });
@@ -435,14 +455,60 @@
       st.className = 'status';
       if (!ta.value.trim() && !pendingImg) { st.className = 'status err'; st.textContent = '写点话，或者贴一张图吧。'; return; }
       btn.disabled = true; st.textContent = '正在寄出…';
-      try {
-        await api('/api/xmas/send', { to: p.id, text: ta.value, image: pendingImg });
-        st.textContent = '贺卡寄出去啦！TA 要等到圣诞节才能拆开。';
-        setTimeout(() => renderPerson(p.id), 900);
-      } catch (err) {
+      try { await onSend(ta.value, pendingImg, st, btn); }
+      catch (err) {
         st.className = 'status err'; st.textContent = err.message;
         btn.disabled = false;
       }
+    });
+  }
+  function bindWriter(p) {
+    bindCompose(async (text, image, st) => {
+      await api('/api/xmas/send', { to: p.id, text, image });
+      st.textContent = '贺卡寄出去啦！TA 要等到圣诞节才能拆开。';
+      setTimeout(() => renderPerson(p.id), 900);
+    });
+  }
+
+  /* ---------- 群发贺卡 ---------- */
+  function renderBulk(ov) {
+    const people = ov.following;
+    let h = '<div class="panel">' +
+      '<p class="crumb"><a href="/xmas.html">← 回到关注列表</a></p>' +
+      '<h2>群发贺卡 <small>（只寄给你关注的人）</small></h2>' +
+      '<p class="hint">勾好收件人，写一份内容，一次寄给所有人；每人收到的都是独立的一张贺卡，要到 12 月 25 日才能拆开。</p>';
+    if (!people.length) {
+      view.innerHTML = h + '<p class="empty">你还没有关注任何人，没法群发哦。</p></div>';
+      return;
+    }
+    h += '<div class="bulk-bar">' +
+      '<button class="btn ghost" type="button" id="bk-all">全选</button>' +
+      '<button class="btn ghost" type="button" id="bk-none">全不选</button>' +
+      '<span class="hint" id="bk-count"></span></div>' +
+      '<div class="pick-grid" id="bk-picks">' +
+      people.map(p => '<label class="pick on"><input type="checkbox" value="' + esc(p.id) + '" checked>' +
+        avatarHTML(p) + '<span class="nm">' + esc(p.nickname) + '</span>' +
+        '<span class="got">已收 ' + p.count + '</span></label>').join('') +
+      '</div></div>';
+    h += composeHTML('写一份群发贺卡', '群发给已选的人');
+    view.innerHTML = h;
+    const boxes = [...view.querySelectorAll('#bk-picks input')];
+    const cnt = $('#bk-count');
+    const sync = () => {
+      boxes.forEach(b => b.closest('.pick').classList.toggle('on', b.checked));
+      cnt.textContent = '已选 ' + boxes.filter(b => b.checked).length + ' / ' + boxes.length + ' 人';
+    };
+    boxes.forEach(b => b.addEventListener('change', sync));
+    $('#bk-all').addEventListener('click', () => { boxes.forEach(b => b.checked = true); sync(); });
+    $('#bk-none').addEventListener('click', () => { boxes.forEach(b => b.checked = false); sync(); });
+    sync();
+    bindCompose(async (text, image, st) => {
+      const to = boxes.filter(b => b.checked).map(b => b.value);
+      if (!to.length) throw new Error('至少勾选一位收件人。');
+      st.textContent = '正在寄给 ' + to.length + ' 人…';
+      const r = await api('/api/xmas/bulk', { to, text, image });
+      st.textContent = '已群发给 ' + r.sent + ' 人！他们要等到圣诞节才能拆开。';
+      setTimeout(() => renderList(ov), 1800);
     });
   }
 
@@ -457,8 +523,9 @@
       return;
     }
     ME = ov.me; CLOCK = ov.clock;
-    const to = new URLSearchParams(location.search).get('to');
-    if (to) await renderPerson(to);
+    const q = new URLSearchParams(location.search);
+    if (q.get('bulk') === '1') renderBulk(ov);
+    else if (q.get('to')) await renderPerson(q.get('to'));
     else { renderList(ov); startCountdown(); }
   }
 

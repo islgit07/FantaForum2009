@@ -4162,6 +4162,48 @@ route('POST', /^\/api\/xmas\/send$/, async (req, res) => {
   sendJSON(res, 200, { ok: true, id: card.id, count: xmasCount(t.id) });
 });
 
+/* 群发贺卡：一份内容寄给多个「我关注的人」，每人生成一张独立贺卡 */
+route('POST', /^\/api\/xmas\/bulk$/, async (req, res) => {
+  const me = xmasUser(req);
+  await loadXmas();
+  const b = await readJSON(req, 24 * 1024 * 1024);
+  const body = text(b.text, XMAS_TEXT_MAX, '贺卡内容');
+  const hasImg = !!b.image;
+  if (!body && !hasImg) throw httpError(400, '写点话，或者贴一张图吧。');
+  const ids = Array.isArray(b.to) ? [...new Set(b.to.map(x => String(x || '')))] : [];
+  if (!ids.length) throw httpError(400, '先选几个要寄的人吧。');
+  if (ids.length > 300) throw httpError(400, '一次最多群发给 300 人。');
+  const following = new Set(me.following || []);
+  const targets = [];
+  for (const id of ids) {
+    const t = DB.users.find(x => x.id === id && x.status === 'approved' && !x.banned);
+    if (!t) throw httpError(404, '所选的人里有不存在的账号。');
+    if (t.id === me.id) throw httpError(400, '不能给自己寄贺卡。');
+    if (!following.has(t.id)) throw httpError(403, '只能给你关注的人寄贺卡。');
+    targets.push(t);
+  }
+  let img = null, imgBuf = null;
+  if (hasImg) {
+    const dec = await decodeXmasImage(b.image);
+    if (dec.buf.length > XMAS_IMG_MAX) throw httpError(400, '图片太大（最多 8 MB）。');
+    img = dec.ext; imgBuf = dec.buf;
+    await fsp.mkdir(XMAS_IMG_DIR, { recursive: true });
+  }
+  const now = Date.now();
+  const cards = [];
+  for (let i = 0; i < targets.length; i++) {
+    const card = {
+      id: uid() + i.toString(36), to: targets[i].id, from: me.id, fromName: me.nickname,
+      text: body, img, ts: now + i, openedAt: null
+    };
+    if (imgBuf) await fsp.writeFile(xmasCardImagePath(card), imgBuf);
+    cards.push(card);
+  }
+  XMAS.cards.push(...cards);
+  await saveXmas();
+  sendJSON(res, 200, { ok: true, sent: cards.length });
+});
+
 /* 拆开一张：必须是收件人本人 + 必须是圣诞节当天 */
 route('POST', /^\/api\/xmas\/open$/, async (req, res) => {
   const me = xmasUser(req);
