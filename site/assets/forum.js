@@ -1345,4 +1345,4 @@ const FF = (() => {
 })();
 
 /* Shared date-driven holiday decoration for forum pages only. */
-if(document.querySelector('link[href*="/assets/forum.css"]')){const seasonalScript=document.createElement('script');seasonalScript.src='/assets/forum-christmas.js?v=4';document.head.append(seasonalScript);}
+if(document.querySelector('link[href*="/assets/forum.css"]')){const seasonalScript=document.createElement('script');seasonalScript.src='/assets/forum-christmas.js?v=5';document.head.append(seasonalScript);}
