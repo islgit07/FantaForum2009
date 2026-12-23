@@ -5574,7 +5574,6 @@ async function combatPatch(body) {
 
 async function channelCreate(body) {
   const room = await store.loadState();
-  if (room.channels.length >= 12) throw httpError(400, '频道数量已达上限（12）');
   const name = String(body.name || '').trim().slice(0, 20) || '新频道';
   const ch = { id: uid('ch-'), name };
   room.channels.push(ch);
@@ -5876,6 +5875,8 @@ async function handleApi(req, res, url) {
   if (p === '/api/state' && method === 'GET') {
     const me = q.get('bootstrap') === '1' && forumPlayer ? forumPlayer : canonAccount(String(q.get('me') || ''));
     const since = Number(q.get('since') || 0);
+    const requestedChannel = String(q.get('channel') || '').trim();
+    const forceChannel = q.get('force') === '1';
 
     const room = await store.loadState();
     const dmId = room.dm ? room.dm.clientId : null;
@@ -5902,6 +5903,13 @@ async function handleApi(req, res, url) {
       if (firstRev > clientMRev + 1) forceFull = true;
     }
 
+    /* 全量快照只发「点开的那个频道」；增量（since>0）跨所有频道发，多窗格才不会漏消息。
+       首次进入前端还没有真实频道 ID，传来的 channel 匹配不到时退回第一个频道，绝不退化成全量。 */
+    const validChannel = room.channels.some((c) => c.id === requestedChannel);
+    const channelFilter = (since <= 0 || forceFull || forceChannel)
+      ? (validChannel ? requestedChannel : (q.has('channel') ? (room.channels[0]?.id || '') : ''))
+      : '';
+
     /* 指纹与增量不再克隆全量消息：角色卡 / 房间状态用 store 的序列化缓存，
        maxSeq 用计数器。这条路径每 2.5 秒被每个客户端走一次，必须便宜。 */
     const roomJsonDm = await store.getRoomJson(true);
@@ -5923,12 +5931,12 @@ async function handleApi(req, res, url) {
     const crevFromClient = String(q.get('crev') || '');
 
     /* 全对上了：几十字节的 nochange，消息 / 房间 / 角色卡一个字节都不发 */
-    if (revFromClient && revFromClient === rev && hasCrev && crevFromClient === charsRev) {
+    if (!forceChannel && revFromClient && revFromClient === rev && hasCrev && crevFromClient === charsRev) {
       return json(res, 200, { nochange: true, rev, charsRev, maxSeq, msgRev: serverMRev, pageVer: indexEtag() });
     }
 
     /* 房间和消息没变、只有角色卡变了：只补发角色卡，不碰消息和房间 */
-    if (revFromClient && revFromClient === rev && hasCrev) {
+    if (!forceChannel && revFromClient && revFromClient === rev && hasCrev) {
       return json(res, 200, {
         characters: JSON.parse(charsJson),
         charsRev, rev, msgRev: serverMRev, maxSeq,
@@ -5939,7 +5947,8 @@ async function handleApi(req, res, url) {
     }
 
     /* 老消息被改动：被折叠/编辑/删除的那几条附进增量（不在 since 范围内才补） */
-    const base = await store.listMessages(since > 0 && !forceFull ? since : 0);
+    const allBase = await store.listMessages(since > 0 && !forceFull ? since : 0);
+    const base = channelFilter ? allBase.filter((m) => messageChannel(m) === channelFilter) : allBase;
     const baseSeqs = new Set(base.map((m) => Number(m.seq)));
     const patched = [];
     for (const seq of touchedSeqs) {
@@ -5958,6 +5967,7 @@ async function handleApi(req, res, url) {
 
     const payload = {
       messages: isAnyDm ? visibleForYou : visibleForYou.map(maskDarkRoll),
+      loadedChannel: channelFilter || null,
       maxSeq,
       state: JSON.parse(roomJson),
       /* 论坛登录态带过来的玩家名；为空表示直接访问（没走论坛网关） */

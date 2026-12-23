@@ -2139,6 +2139,7 @@ const isDmOf = (ch) => { const d = chDm(ch); return Boolean(d && d.clientId === 
 const isDm = () => isDmOf(focusedChannel());
 const myChars = () => state.characters.filter((c) => c.ownerClientId === state.me);
 const MAX_PANES = 4;
+const loadedChannels = new Set();
 const maxWindows = () => MAX_PANES;
 window.gamePortrait = id => state.characters.find(c=>c.id===id)?.avatar || '';
 const focusedWin = () => state.windows.find((w) => w.id === state.focused) || state.windows[0] || null;
@@ -2152,12 +2153,40 @@ const channelOf = (m) => (m && m.channel ? m.channel : 'main');
 /* =========================================================================
  * 3. 数据同步
  * ========================================================================= */
-function applySnapshot(data) {
+function applySnapshot(data, opts) {
   if (!data || data.error) return;
+  const replaceAll = Boolean(opts && opts.replaceAll);
   /* 带了 crev 的增量响应可能不含 characters：没带就保留本地，不能清空 */
   if (Array.isArray(data.characters)) state.characters = data.characters;
-  state.messages = Array.isArray(data.messages) ? data.messages : [];
+  if (Array.isArray(data.messages)) {
+    /* 单频道全量快照只替换该频道，保留其它已加载窗格的消息；
+       跨频道增量响应不带 loadedChannel，按整份处理。 */
+    const ch = data.loadedChannel && !replaceAll ? String(data.loadedChannel) : '';
+    state.messages = ch
+      ? state.messages.filter((m) => channelOf(m) !== ch).concat(data.messages)
+      : data.messages.slice();
+    if (data.loadedChannel) {
+      const chId = String(data.loadedChannel);
+      loadedChannels.add(chId);
+      /* 新频道消息刚到位时重置渲染窗口，避免把上千条一次性铺进 DOM */
+      if (typeof winMap !== 'undefined') {
+        for (const [, win] of winMap) {
+          if (win.cfg && win.cfg.channel === chId) { win._winCh = ''; win._winFrom = 0; }
+        }
+      }
+    }
+  }
   if (data.state) state.room = data.state;
+  if (state.room.channels?.length) {
+    const fallbackChannel = state.room.channels[0].id;
+    for (const win of state.windows) {
+      if (!state.room.channels.some((c) => c.id === win.channel)) win.channel = fallbackChannel;
+    }
+    if (!state.windows.length) {
+      state.windows = [{ id: uuid(), channel: fallbackChannel, identity: '', kind: 'auto', vis: 'all', audience: [], search: '' }];
+      state.focused = state.windows[0].id;
+    }
+  }
   /* 静态规则表只在首次进入（不带 crev）时下发：没带就保留本地，不能清空 */
   if (data.abilities) {
     state.ref = {
@@ -2183,7 +2212,7 @@ function applySnapshot(data) {
 }
 
 async function reloadAll() {
-  const data = await api(`/api/state?since=0&me=${encodeURIComponent(state.me)}`);
+  const data = await api(`/api/state?since=0&channel=${encodeURIComponent(focusedChannel())}&me=${encodeURIComponent(state.me)}`);
   applySnapshot(data);
   renderAll();
 }
@@ -2199,7 +2228,7 @@ async function poll() {
   if (document.hidden) return;
   pollBusy = true;
   try {
-    const data = await api(`/api/state?since=${state.lastSeq}&me=${encodeURIComponent(state.me)}${state.rev ? `&rev=${state.rev}` : ''}&mrev=${state.msgRev || 0}${state.charRev ? `&crev=${encodeURIComponent(state.charRev)}` : ''}`);
+    const data = await api(`/api/state?since=${state.lastSeq}&channel=${encodeURIComponent(focusedChannel())}&me=${encodeURIComponent(state.me)}${state.rev ? `&rev=${state.rev}` : ''}&mrev=${state.msgRev || 0}${state.charRev ? `&crev=${encodeURIComponent(state.charRev)}` : ''}`);
     if (!data || data.error) return;
     /* 服务端页面已更新（部署了新版本）：本次会话自动重载一次，不用挨个通知强刷 */
     if (data.pageVer && state.pageVer && data.pageVer !== state.pageVer
@@ -2221,8 +2250,11 @@ async function poll() {
     }
     if (data.resync) {
       /* 老消息被改动，增量里带不过来：整份重下并重画一次（低频事件） */
+      loadedChannels.clear();
+      state.messages = [];
       applySnapshot(data);
       renderAll(true);
+      for (const w of state.windows) loadChannelMessages(w.channel);
       return;
     }
     let changed = false;
@@ -6040,6 +6072,29 @@ function focusPane(id) {
   renderSidebar();
   renderTopbar();
   saveSession();
+  loadChannelMessages(focusedChannel());
+}
+
+let channelLoadBusy = false;
+async function loadChannelMessages(channel) {
+  if (!channel || channelLoadBusy || loadedChannels.has(String(channel))) return;
+  channelLoadBusy = true;
+  state.messages = state.messages.filter((m) => channelOf(m) !== channel);
+  renderAll(true);
+  try {
+    const data = await api(`/api/state?since=0&channel=${encodeURIComponent(channel)}&force=1&me=${encodeURIComponent(state.me)}`);
+    applySnapshot(data);
+    renderAll(true);
+  } finally {
+    channelLoadBusy = false;
+    /* 已打开但未加载的窗格逐个补，避免多个窗格并发抢带宽 */
+    for (const w of state.windows) {
+      if (w.channel && !loadedChannels.has(String(w.channel))) {
+        loadChannelMessages(w.channel);
+        break;
+      }
+    }
+  }
 }
 
 function newPane(channelId) {
@@ -6056,6 +6111,7 @@ function newPane(channelId) {
   state.windows.push(w);
   state.focused = w.id;
   syncWindows();
+  loadChannelMessages(w.channel);
   return w;
 }
 
@@ -7725,6 +7781,8 @@ function bindGlobal() {
       if (data.error) { toast(data.error); return; }
       const fb = data.fallback || state.room.channels[0].id;
       for (const w of state.windows) if (w.channel === ch.id) w.channel = fb;
+      loadedChannels.delete(ch.id);
+      state.messages = state.messages.filter((m) => channelOf(m) !== ch.id);
       await reloadAll();
       toast(`频道〔${ch.name}〕已删除${data.deleted ? `，清除 ${data.deleted} 条记录` : ''}`);
       return;
@@ -7740,6 +7798,7 @@ function bindGlobal() {
       if (w) w.channel = chRow.dataset.ch;
       saveSession();
       renderAll();
+      loadChannelMessages(w && w.channel);
       return;
     }
 
@@ -8584,7 +8643,8 @@ async function boot() {
   state.me = currentAccount();
   bindGlobal();
 
-  const data = await api(`/api/state?since=0&me=${encodeURIComponent(state.me)}${sessionStorage.getItem(MANUAL_KEY) !== '1' ? '&bootstrap=1' : ''}`);
+  const initialChannel = focusedChannel();
+  const data = await api(`/api/state?since=0&channel=${encodeURIComponent(initialChannel)}&me=${encodeURIComponent(state.me)}${sessionStorage.getItem(MANUAL_KEY) !== '1' ? '&bootstrap=1' : ''}`);
   if (data.error) {
     $('#windows').innerHTML = '<div class="thread-empty" style="margin:auto">无法连接服务端，请确认 node server.js 正在运行</div>';
     return;
@@ -8610,6 +8670,7 @@ function startRoom() {
   state.booted = true;
   $('#picker').hidden = true;
   renderAll();
+  for (const w of state.windows) loadChannelMessages(w.channel);
   if (!pollTimer) pollTimer = setInterval(poll, 2500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }
@@ -8621,8 +8682,12 @@ async function chooseAccount(name) {
   /* 选回自己的论坛身份 -> 以后不再强制手动选 */
   if (state.forumPlayer && n === state.forumPlayer) sessionStorage.removeItem(MANUAL_KEY);
   state.me = n;
-  await reloadAll();
+  /* 换账号后消息可见性会变：先清空并立刻渲染房间框架，历史消息后台按当前频道补，做到切换零等待 */
+  loadedChannels.clear();
+  state.messages = [];
+  renderAll();
   startRoom();
+  reloadAll();
   toast(`已以「${n}」进入`);
 }
 
