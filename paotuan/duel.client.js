@@ -297,7 +297,7 @@
     $('bar').classList.toggle('sticks', !!run);
     T('net', (info.kp ? 'KP · ' : '联机 · ') + info.count + '/' + (info.limit || 10));
     T('online-label', '当前在线 ' + info.count + ' / 上限 ' + (info.limit || 10));
-    T('heart', p ? (p[9] ? '不可观测' : '生命 ' + p[3] + ' / 6') : 'KP 全景');
+    T('heart', p ? (p[9] ? '不可观测' : '生命 ' + p[3] + ' / ' + (p[11] || 8)) : 'KP 全景');
     T('clock', !g.timed ? ('↑' + String(Math.floor((g.elapsed || 0) / 60)).padStart(2, '0') + ':' + String((g.elapsed || 0) % 60).padStart(2, '0'))
       : (String(Math.floor(g.left / 60)).padStart(2, '0') + ':' + String(g.left % 60).padStart(2, '0')));
     H('shade', run);
@@ -315,9 +315,12 @@
     for (const id of ['setup-summary', 'reward']) H(id, true);
     H('title', !done);
     T('title', done ? (g.aborted ? '本场已结束' : g.phase === 'won' ? '战斗胜利' : (g.timed && !g.left) ? '时间到' : '全队倒下') : '快速战斗');
-    H('start', !info.kp); D('start', !info.count);
-    T('start', paused ? '继续本场' : done ? '再来一局' : info.count ? '开始游戏' : '等待玩家进入');
-    T('seats', g.ps.filter(v => v[7] || done).map(v => (names[v[0]] || '玩家') + (done ? ' · 伤害 ' + v[8] : '')).join('　'));
+    const settling = done && g.settlement !== 'done';
+    H('start', !info.kp); D('start', !info.count || settling);
+    T('start', settling ? (g.settlement === 'retrying' ? '结算重试中…' : '结算中…') : paused ? '继续本场' : done ? '再来一局' : info.count ? '开始游戏' : '等待玩家进入');
+    T('seats', done && g.result ? g.result.rows.map(r => r.name + ' · 输出 ' + r.damage
+      + ' · 承伤 ' + r.damageTaken + ' · HP ' + r.hp + '/' + r.maxHp).join('\n')
+      : g.ps.filter(v => v[7]).map(v => names[v[0]] || '玩家').join('　'));
   }
 
   function paint(t) {
@@ -346,7 +349,7 @@
   const attack = () => { if ($('attack').disabled) return; blurInput(); send('attack'); };
   $('attack').onpointerdown = e => { e.preventDefault(); attack(); };
   $('auto').onclick = () => send('auto');
-  $('start').onclick = () => send('start', {
+  $('start').onclick = () => send(g?.phase === 'pause' ? 'resume' : 'start', {
     enemy: $('enemy').value, hp: Number($('bossHP').value), bossCD: Number($('bossCD').value),
     playerCD: Number($('playerCD').value), damage: Number($('damage').value), dc: Number($('dc').value),
     auto: $('bossAuto').checked, time: Number($('fightTime').value), maxPlayers: Number($('maxPlayers').value),

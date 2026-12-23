@@ -16,6 +16,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { createSharedPhoto, normalizePhoto } = require('./shared-photo.server');
 
 const PORT = Number(process.env.PORT || 8081);
@@ -271,14 +272,34 @@ function displayId(clientId) {
   return s || '匿名';
 }
 
+function sendBody(res, status, body, headers) {
+  const accepted = String(res.req?.headers['accept-encoding'] || '').split(',').some(part => {
+    const [name, ...params] = part.trim().split(';');
+    return name === 'gzip' && !params.some(p => /^\s*q\s*=\s*0(?:\.0*)?\s*$/.test(p));
+  });
+  const compressible = /^(text\/|application\/(json|javascript)|image\/svg)/.test(headers['Content-Type'] || '');
+  const finish = (data, encoded) => {
+    if (res.destroyed) return;
+    res.writeHead(status, Object.assign({}, headers, { 'Content-Length': data.length, Vary: 'Accept-Encoding' }, encoded ? { 'Content-Encoding': 'gzip' } : {}));
+    res.end(data);
+  };
+  if (accepted && compressible && body.length >= 4096) {
+    zlib.gzip(body, { level: zlib.constants.Z_BEST_SPEED }, (err, compressed) => {
+      if (err || compressed.length >= body.length) finish(body, false);
+      else finish(compressed, true);
+    });
+    return;
+  }
+  finish(body, false);
+}
+
 function json(res, status, payload, extraHeaders) {
   const body = Buffer.from(JSON.stringify(payload));
-  res.writeHead(status, Object.assign({
+  return sendBody(res, status, body, Object.assign({
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': body.length,
     'Cache-Control': 'no-store',
   }, extraHeaders || {}));
-  res.end(body);
 }
 
 function readBody(req) {
@@ -1139,7 +1160,8 @@ class PgStore {
 
 const store = USE_DB ? new PgStore() : new FileStore(STORE_FILE);
 const { createDuel } = require('./duel.server');
-const duel = createDuel(store);
+const { createDuelSettlement } = require('./duel.settlement');
+const duel = createDuel(store, { settle: createDuelSettlement({ store, appendMessage, normalizeCharacter }) });
 const sharedPhoto = createSharedPhoto({ store, directory: path.join(STORE_DIR, 'shared-photos') });
 
 /* ---------------- 账号名归一：⭕️maru⭕️ → maru ----------------
@@ -5367,7 +5389,7 @@ async function duelInvite(body) {
   const title = String(body.title || '快速战斗').slice(0, 40) || '快速战斗';
   const enemy = String(body.enemy || '未知怪谈').slice(0, 18) || '未知怪谈';
   const channel = String(body.channel || 'main');
-  const hp = clampInt(body.hp, 1, 9999, 0);
+  const hp = clampInt(body.hp, 0, 9999, 0);
   const dc = clampInt(body.dc, 1, 6, 4);
   const damage = clampInt(body.damage, 1, 99, 1);
   const bossCD = clampInt(body.bossCD, 1, 60, 5);
@@ -5600,6 +5622,7 @@ async function channelDelete(body) {
   const fallback = room.channels[0].id;
   await store.saveState(room);
 
+  if (removed.sharedPhoto) await sharedPhoto.removeFiles(removed.sharedPhoto);
   /* 删频道 = 连同这个频道的记录一起删（不做迁移） */
   const all = await store.listMessages(0);
   const gone = all.filter((m) => messageChannel(m) === id);
@@ -5841,7 +5864,7 @@ async function handleApi(req, res, url) {
   const q = url.searchParams;
   const method = req.method || 'GET';
   const forumPlayer = decodeForumHeader(req.headers['x-forum-player']);
-  if (p === '/api/shared-photo') return sharedPhoto.handle(req, res, url, forumPlayer);
+  if (p === '/api/shared-photo' || p === '/api/shared-photo/ink') return sharedPhoto.handle(req, res, url, forumPlayer);
   if (p === '/api/duel/stream' || p === '/api/duel/action') return duel.handle(req, res, url, forumPlayer);
 
   /* ---------- GET /api/emojis ---------- */
@@ -5851,7 +5874,7 @@ async function handleApi(req, res, url) {
 
   /* ---------- GET /api/state ---------- */
   if (p === '/api/state' && method === 'GET') {
-    const me = canonAccount(String(q.get('me') || ''));
+    const me = q.get('bootstrap') === '1' && forumPlayer ? forumPlayer : canonAccount(String(q.get('me') || ''));
     const since = Number(q.get('since') || 0);
 
     const room = await store.loadState();
@@ -6499,12 +6522,12 @@ function serveStatic(req, res, pathname) {
     const isHtml = ext === '.html' || ext === '.htm';
     /* 所有静态资源都给 ETag：到期后浏览器带 If-None-Match 来问，没变就 304，
        只有几十字节的往返，避免整图整文件反复重下 */
-    const etag = '"' + crypto.createHash('md5').update(buf).digest('hex').slice(0, 16) + '"';
+    const etag = 'W/"' + crypto.createHash('md5').update(buf).digest('hex').slice(0, 16) + '"';
     if (etag && req.headers['if-none-match'] === etag) {
-      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
       return res.end();
     }
-    res.writeHead(200, Object.assign({
+    sendBody(res, 200, buf, Object.assign({
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Content-Length': buf.length,
       /* 头像副本有 ETag 兜底，缓存放宽到 1 小时；HTML 永远协商缓存 */
@@ -6512,7 +6535,6 @@ function serveStatic(req, res, pathname) {
         ? 'public, max-age=3600'
         : (isHtml ? 'no-cache' : 'no-store, max-age=0'),
     }, { ETag: etag }));
-    res.end(buf);
   });
 }
 

@@ -18,7 +18,7 @@
 #duel-app article{border-top:3px solid var(--cyan)}
 #duel-app h1{color:#263747;font:bold 25px/1.3 system-ui;letter-spacing:.05em;margin:7px 0}
 #duel-app h1:not([hidden]){display:block}
-#duel-app #seats{font-size:13px;color:#287f72;overflow-wrap:anywhere;max-height:96px;overflow:auto}
+#duel-app #seats{font-size:13px;color:#287f72;overflow-wrap:anywhere;white-space:pre-line;max-height:96px;overflow:auto}
 #duel-app #actions{margin-top:10px;flex-wrap:wrap;gap:8px}#duel-app #actions>*{flex:auto}
 #duel-app .primary{background:#0a9fd8;border-color:#0a9fd8;color:#fff}
 #duel-app dialog{width:min(92vw,440px);max-height:85dvh}#duel-app dialog::backdrop{background:#000a}
@@ -52,14 +52,14 @@
 #duel-app #bar.sticks #pad{width:clamp(104px,16vh,132px);height:clamp(104px,16vh,132px);background:radial-gradient(circle at 50% 32%,#f6fafc,#dbe8f0);border:2px solid #b7cede;box-shadow:inset 0 2px 8px #8fa8bb38,0 2px 6px #2c4b6220}
 #duel-app #bar.sticks #pad .dp{position:absolute;color:#5a7d97;font:700 13px/1 system-ui;pointer-events:none;text-shadow:0 1px 0 #fff;transition:color .08s,transform .08s}
 #duel-app #bar.sticks #pad .d-u{top:7px;left:50%;transform:translateX(-50%)}
-#duel-app #bar.sticks #pad .d-d{bottom:7px;left:50%;transform:translateX(-50%) rotate(180deg)}
-#duel-app #bar.sticks #pad .d-l{left:9px;top:50%;transform:translateY(-50%) rotate(-90deg)}
-#duel-app #bar.sticks #pad .d-r{right:9px;top:50%;transform:translateY(-50%) rotate(90deg)}
+#duel-app #bar.sticks #pad .d-d{bottom:7px;left:50%;transform:translateX(-50%)}
+#duel-app #bar.sticks #pad .d-l{left:9px;top:50%;transform:translateY(-50%)}
+#duel-app #bar.sticks #pad .d-r{right:9px;top:50%;transform:translateY(-50%)}
 #duel-app #bar.sticks #pad.dir-u .d-u,#duel-app #bar.sticks #pad.dir-d .d-d,#duel-app #bar.sticks #pad.dir-l .d-l,#duel-app #bar.sticks #pad.dir-r .d-r{color:#008cc6;transform-origin:center}
 #duel-app #bar.sticks #pad.dir-u .d-u{transform:translateX(-50%) scale(1.35)}
-#duel-app #bar.sticks #pad.dir-d .d-d{transform:translateX(-50%) rotate(180deg) scale(1.35)}
-#duel-app #bar.sticks #pad.dir-l .d-l{transform:translateY(-50%) rotate(-90deg) scale(1.35)}
-#duel-app #bar.sticks #pad.dir-r .d-r{transform:translateY(-50%) rotate(90deg) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-d .d-d{transform:translateX(-50%) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-l .d-l{transform:translateY(-50%) scale(1.35)}
+#duel-app #bar.sticks #pad.dir-r .d-r{transform:translateY(-50%) scale(1.35)}
 #duel-app #bar.sticks #knob{width:42%;height:42%;z-index:1;border-radius:50%;background:linear-gradient(145deg,#ffffff,#c6d9e6);box-shadow:0 3px 7px #4d647866;border:1px solid #8ea9bd;position:relative}
 #duel-app #bar.sticks #pad.idle{opacity:.42;pointer-events:none}
 #duel-app #bar.sticks #attack{width:clamp(100px,18vh,140px);height:clamp(100px,18vh,140px);border:5px solid #fff;box-shadow:0 4px 12px #28496645,0 0 0 1px #a9c2d3;background:conic-gradient(#008cc6 var(--ready),#c5d4df 0);color:#fff;font:800 22px/1.2 system-ui;display:grid;place-items:center;isolation:isolate;padding:0;letter-spacing:.06em}

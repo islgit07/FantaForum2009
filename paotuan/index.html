@@ -1502,32 +1502,6 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 <style>
 #ward-layout{display:flex;flex:1;min-height:0;min-width:0}
 #ward-layout #windows{min-width:0}
-.d-tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid var(--line)}
-.d-tabs button{padding:5px 10px;font-size:12px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:transparent;color:var(--dim);cursor:pointer;white-space:nowrap}
-.d-tabs button.on{background:var(--panel2);color:var(--amber);border-color:var(--line2);border-bottom-color:var(--panel2);font-weight:600;position:relative;top:1px}
-/* ===== 主持人面板：左侧竖排书签 ===== */
-.d-work{display:flex;flex:1;min-height:0}
-.d-tabs{
-  flex:0 0 74px;display:flex;flex-direction:column;gap:3px;
-  padding:8px 5px;border-bottom:0;border-right:1px solid var(--line);
-  background:var(--panel2);overflow-y:auto;
-}
-.d-tabs button{
-  position:relative;top:0;width:100%;text-align:center;
-  padding:9px 2px;font-size:11.5px;line-height:1.35;
-  border:1px solid transparent;border-radius:7px;
-  background:transparent;color:var(--dim);white-space:normal;
-}
-.d-tabs button:hover{color:var(--text);background:rgba(127,127,127,.08)}
-.d-tabs button.on{
-  background:var(--panel);color:var(--amber);border-color:var(--line2);
-  font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08);
-}
-.d-tabs button.on::before{
-  content:"";position:absolute;left:0;top:18%;bottom:18%;width:3px;
-  border-radius:0 3px 3px 0;background:var(--amber);
-}
-.d-work .d-body{flex:1;min-width:0}
 /* 数值控制：每人一张小卡，SAN / HP 各一行 ±1 */
 .val-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
 .val-row{border:1px solid var(--line);border-radius:7px;padding:7px 8px;background:var(--panel2)}
@@ -1628,9 +1602,11 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 /* 治疗骰入口按钮 */
 .heal-row{margin-top:6px}.heal-row button{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid #6b8f6b;background:#1b2b1b;color:#a9d4a9;cursor:pointer}.heal-row button:hover{background:#294029}
 </style>
-<link rel="stylesheet" href="duel.style.css?v=3" />
-<link rel="stylesheet" href="shared-photo.css?v=1" />
-<script src="shared-photo.client.js?v=1"></script>
+<link rel="stylesheet" href="duel.style.css?v=4" />
+<link rel="stylesheet" href="shared-photo.css?v=2" />
+<link rel="stylesheet" href="host-panel.css?v=1" />
+<script src="photo-ink.client.js?v=1"></script>
+<script src="shared-photo.client.js?v=2"></script>
 </head>
 <body>
 <input type="checkbox" id="navtoggle" class="navtoggle"><div id="app"><label for="navtoggle" class="navscrim"></label>
@@ -1689,6 +1665,7 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
       <div class="cbt-strip" id="top-combat" hidden></div>
       <div class="sp">
         <span class="me-tag" id="top-me"></span>
+        <button id="host-shortcut" class="primary" hidden title="打开主持人面板">主持</button>
         <button id="btn-announce" class="ghost" style="font-size:11px" title="房间公告">公告</button>
         <button id="btn-switch" class="ghost" style="font-size:11px" title="切换账号">切换</button>
         <button id="btn-addwin">新分页</button>
@@ -1737,7 +1714,7 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
       <div id="kp" hidden><button id="auto" hidden>托管</button><button id="pause">暂停</button><button id="stop">结束</button></div>
     </div>
   </main>
-  <dialog id="manual"><h2>玩法</h2><p id="tips">玩家：左侧摇杆移动，电脑用 WASD / 方向键移动、空格攻击。靠近黑球让虚线圈变蓝后点攻击；红圈亮起及时跑开。攻击自动掷 1D6，5 点命中、6 点造成 2 点伤害；战斗专精 3 点起命中、均衡主义 4 点起命中、赌徒首次落空自动逆转。主持人（KP）：用 WASD / 方向键 / 鼠标拖动 / 摇杆控制黑球移动，空格或「冲击」键释放范围攻击；点「托管」可切换为自动追击。时长 0 秒表示不限时，本局消耗不写回角色卡。</p><button id="ok" class="primary">知道了</button></dialog>
+  <dialog id="manual"><h2>玩法</h2><p id="tips">玩家：左侧摇杆移动，电脑用 WASD / 方向键移动、空格攻击。靠近黑球让虚线圈变蓝后点攻击；红圈亮起及时跑开。攻击自动掷 1D6，5 点命中、6 点造成 2 点伤害；战斗专精 3 点起命中、均衡主义 4 点起命中、赌徒首次落空自动逆转。主持人（KP）：用 WASD / 方向键 / 鼠标拖动 / 摇杆控制黑球移动，空格或「冲击」键释放范围攻击；点「托管」可切换为自动追击。时长 0 秒表示不限时，战斗结束后会结算伤害，并将剩余血量写回绑定的角色卡。</p><button id="ok" class="primary">知道了</button></dialog>
 </div>
 </div>
       </section>
@@ -1748,21 +1725,23 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 
 <aside class="drawer" id="drawer">
   <div class="d-head">
-    <button id="drawer-back" class="d-back" title="退出战斗页面">← 返回</button>
-    <h2>主持人面板</h2>
-    <button id="btn-log">导出 LOG</button>
-    <button id="drawer-close" title="关闭"></button>
+    <h2>主持人面板</h2><span id="host-channel"></span>
+    <button id="btn-log">导出记录</button>
+    <button id="drawer-close" title="关闭" aria-label="关闭主持人面板">×</button>
   </div>
   <div class="d-work">
-    <div class="d-tabs" id="combat-tabs">
-      <button type="button" data-ctab="turn" class="on">回合战斗</button>
-      <button type="button" data-ctab="instant">即时战斗</button>
-      <button type="button" data-ctab="photo">发图</button>
-      <button type="button" data-ctab="signup">报名</button>
-      <button type="button" data-ctab="bag">背包</button>
-      <button type="button" data-ctab="value">数值控制</button>
-      <button type="button" data-ctab="diceinvite">骰子邀请</button>
-    </div>
+    <nav class="d-tabs" id="combat-tabs" aria-label="主持人工具">
+      <small>战斗</small>
+      <button type="button" data-ctab="turn" class="on" aria-pressed="true" aria-label="回合战斗"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h12M4 17h8M18 14l3 3-3 3"/></svg><span>回合战斗</span><b>回合</b></button>
+      <button type="button" data-ctab="instant" aria-pressed="false" aria-label="即时战斗"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg><span>即时战斗</span><b>即时</b></button>
+      <small>互动</small>
+      <button type="button" data-ctab="photo" aria-pressed="false" aria-label="共享图片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.5v.5H16z"/></svg><span>共享图片</span><b>发图</b></button>
+      <button type="button" data-ctab="signup" aria-pressed="false" aria-label="报名抽选"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H4v16h16V5h-4M9 3h6v4H9zM8 13l3 3 5-5"/></svg><span>报名抽选</span><b>报名</b></button>
+      <button type="button" data-ctab="diceinvite" aria-pressed="false" aria-label="掷骰邀请"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h.6v.6H8zM15 15h.6v.6H15zM11.7 11.7h.6v.6h-.6z"/></svg><span>掷骰邀请</span><b>掷骰</b></button>
+      <small>角色</small>
+      <button type="button" data-ctab="bag" aria-pressed="false" aria-label="背包发放"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V9a7 7 0 0 1 14 0v12zM5 13h14M9 13v3M10 7h4"/></svg><span>背包发放</span><b>背包</b></button>
+      <button type="button" data-ctab="value" aria-pressed="false" aria-label="生命理智"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5zM6 12h4l2-3 2 6 1-3h3"/></svg><span>生命理智</span><b>数值</b></button>
+    </nav>
     <div class="d-body" id="combat-body"></div>
   </div>
 </aside>
@@ -2440,7 +2419,7 @@ function msgCharColor(m) {
 
 function avatarHtml(c, extraClass) {
   const letter = esc(String(c.name || '?').trim().slice(0, 1) || '?');
-  const img = c.avatar ? `<img src="${esc(c.avatar)}" alt="" onerror="this.remove()">` : '';
+  const img = c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : '';
   /* data-av 存角色卡 id：右键/点击头像时用来弹「数值 / 论坛资料 / @」 */
   const av = c.avId ? ` data-av="${esc(c.avId)}"` : '';
   return `<span class="cav${extraClass ? ' ' + extraClass : ''}"${av}><b>${letter}</b>${img}</span>`;
@@ -2571,6 +2550,9 @@ function renderCharList() {
 
   const qInput = $('#char-q');
   if (qInput && qInput !== document.activeElement) qInput.value = state.charQuery;
+  const sig = JSON.stringify([state.me, dm, q, list]);
+  if (cl.dataset.renderSig === sig) return;
+  cl.dataset.renderSig = sig;
 
   if (!list.length) {
     cl.innerHTML = q ? '<div class="empty">没有匹配的角色</div>' : '<div class="empty">你名下还没有角色卡，点 + 新建一张</div>';
@@ -2596,6 +2578,7 @@ function renderTopbar() {
   const chHtml = `${esc(ch ? ch.name : '主频道')}<span>${state.messages.filter((m) => channelOf(m) === fc).length} 条</span>`;
   if ($('#top-channel').innerHTML !== chHtml) $('#top-channel').innerHTML = chHtml;
   $('#top-me').textContent = displayId(state.me) + (isDm() ? ' · 主持人' : '');
+  $('#host-shortcut').hidden = !isDm();
   const anBtn = $('#btn-announce');
   if (anBtn) anBtn.hidden = !isDm();
   const npcBtn = $('#npc-add');
@@ -3024,9 +3007,12 @@ class ChatWindow {
     el.querySelector('.w-id').addEventListener('change', (e) => {
       this.cfg.identity = e.target.value;
       if (!altEnabledFor(this.cfg.identity) && this.cfg.kind === 'alt') this.cfg.kind = 'auto';
+      this.bagCharId = '';
+      this.renderHead();
+      this.syncSpeechLock();
+      this.schedulePreview();
+      saveDraft(this.cfg.id, this.cfg.channel, this.input.value);
       saveSession();
-      /* 直接整页重载：角色卡相关状态很多，重载最不容易出错 */
-      location.reload();
     });
 
     el.querySelector('.w-kind').addEventListener('click', (e) => {
@@ -3651,6 +3637,9 @@ class ChatWindow {
     const av = this.el.querySelector('.w-av');
     if (!av) return;
     const cur = state.characters.find((x) => x.id === this.cfg.identity);
+    const sig = JSON.stringify([cur?.id, cur?.name, cur?.avatar, state.me]);
+    if (this._inputAvatarSig === sig) return;
+    this._inputAvatarSig = sig;
     av.innerHTML = avatarHtml(cur ? { name: cur.name, avatar: cur.avatar, avId: cur.id } : { name: state.me || '?', avatar: '' }, '');
     av.title = cur ? cur.name : (state.me || '');
   }
@@ -4704,7 +4693,7 @@ function messageHtml(m, cont) {
   const meta = m.meta && typeof m.meta === 'object' ? m.meta : {};
 
   /* 掷骰消息单独走一套排版：原文不显示，避免和卡片里的数字重复 */
-  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
+  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'duel_result' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
     return rollMessageHtml(m);
   }
 
@@ -5065,6 +5054,12 @@ function diceHtml(meta, seq, m) {
   }
 
   /* 即时战斗：主持人发卡到当前频道，玩家点卡片加入战场 */
+  if (meta.type === 'duel_result') {
+    return `<div class="dice-card duel-invite"><div class="dc-head"><span class="dc-label">${esc(meta.title || '战斗结算')} · ${esc(meta.enemy)}</span></div>
+      <div class="duel-line">对手 HP ${Number(meta.bossHp) || 0} / ${Number(meta.bossMaxHp) || 0}</div>
+      ${(meta.rows || []).map(r => `<div class="duel-line"><b>${esc(r.name)}</b> · 输出 ${Number(r.damage) || 0} · 承伤 ${Number(r.damageTaken) || 0}<br>HP ${Number(r.startHp) || 0} → ${Number(r.hp) || 0} / ${Number(r.maxHp) || 8} <span class="dark-hint">${r.saved ? '已写回角色卡' : '未绑定角色卡'}</span></div>`).join('')}
+    </div>`;
+  }
   if (meta.type === 'duel_invite') {
     const enemy = String(meta.enemy || '未知怪谈');
     return `<div class="dice-card invite duel-invite">
@@ -6297,6 +6292,25 @@ function closeModal() {
 let drawerMonsters = [{ name: '', hp: '', attack: '' }];
 /* 开战面板的手动勾选（null = 还没改过，用「本频道发过言」的默认值） */
 let battlePicks = null;
+function filterParticipants() {
+  const search = $('#battle-search');
+  if (!search) return;
+  const term = search.value.trim().toLowerCase();
+  let count = 0, hits = 0;
+  for (const box of $$('#combat-body [data-pid]')) {
+    const row = box.closest('.cbt-pick');
+    row.hidden = !row.dataset.find.includes(term);
+    row.classList.toggle('on', box.checked);
+    if (box.checked) count++;
+    if (!row.hidden) hits++;
+  }
+  $('#battle-count').textContent = '已选 ' + count + ' 人';
+  $('#battle-empty').hidden = hits > 0;
+}
+function rememberParticipants() {
+  battlePicks = new Set($$('#combat-body [data-pid]:checked').map(x => x.dataset.pid));
+  filterParticipants();
+}
 /* 「本轮所有人都行动过了」只提醒一次：记住上次提醒过的 场次+轮次 */
 let lastRoundRemind = '';
 /* 怪物行动面板默认收起，点了再展开（重绘后保持） */
@@ -6518,7 +6532,7 @@ function syncRoundUI() {
     const name = MODE_CN[roundMode] || '掷骰';
     go.textContent = turnPicks.size
       ? `推送「${name}」给勾选的 ${turnPicks.size} 人 →`
-      : `推送「${name}」给全体 PC →`;
+      : `推送「${name}」给${state.room.combat.gameMode === 'plotkill' && contestTeam ? '默认小队' : '当前玩家'}`;
   };
 
   if (labelInput) {
@@ -6635,23 +6649,14 @@ function combatSpeechBlock(charId, channel, kind) {
 }
 
 /** 召集 / 随机抽选报名：战斗内外都能用，所以单独抽出来复用 */
-function lotteryBoxHtml() {
-  return `
-      <div class="sec-title">召集人 · 随机抽选报名</div>
-      <div class="ct-box">
-        <div class="row2" style="margin-bottom:6px">
-          <input id="lot-title" placeholder="抽什么？如：谁去开宝箱" style="flex:1" />
-          <input id="lot-draw" type="number" min="0" max="99" value="0" title="0=仅报名，截止后只公布名单" placeholder="抽几人" style="flex:0 0 78px" />
-          <input id="lot-close" type="number" min="0" max="99" value="0" title="0=手动截止；填人数则报满自动截止" placeholder="报满截止" style="flex:0 0 82px" />
-        </div>
-        <button id="lot-go" class="ghost" style="width:100%;padding:6px">发起报名</button>
-        <div class="hint" style="margin-top:5px">抽几人：填 0 = 仅报名、截止后只公布名单；填人数则截止时随机抽这么多人（报名不足时全抽）。报满截止：填 0 = 主持人手动截止；填人数则报名达到这个数自动截止并抽取。</div>
-      </div>`;
-}
-
-/* 报名页签：随时可用，不需要先开战 */
 function signupPanelHtml() {
-  return `<div class="hint" style="margin-bottom:10px">随时可用：不需要先开战。发起后卡片会出现在当前频道，玩家点卡片报名；主持人在卡片上截止并抽取。</div>${lotteryBoxHtml()}`;
+  return `<div class="host-intro"><strong>发起报名</strong>玩家在频道里点卡片报名，你可以随时在卡片上截止。</div>
+    <label class="host-field">报名主题<input id="lot-title" placeholder="例如，谁去开宝箱？"></label>
+    <div class="host-grid">
+      <label>抽取人数<input id="lot-draw" type="number" min="0" max="99" value="0"><small>0 表示只公布名单</small></label>
+      <label>满多少人截止<input id="lot-close" type="number" min="0" max="99" value="0"><small>0 表示手动截止</small></label>
+    </div>
+    <button id="lot-go" class="primary host-action">发送报名卡</button>`;
 }
 
 /** 伪梦神 BOSS 战面板：阶段、血量、傀儡、唤醒判定与推进按钮 */
@@ -6842,7 +6847,7 @@ function plotkillPanelHtml(cb) {
 /** 普通战斗的「本轮行动」设置区（BOSS 战模式下不显示） */
 function roundBoxHtml(cb, talkerNames) {
   return `
-      <div class="sec-title">本轮行动 <span class="cbt-pick-hint">勾谁就推给谁；不勾只推给当前玩家，全勾 = 全体</span></div>
+      <div class="sec-title">本轮行动 <span class="cbt-pick-hint">发送给勾选的角色</span></div>
       <div class="ct-box">
         <div class="seg rnd-mode">
           <button data-rmode="dice" class="${roundMode === 'dice' ? 'on' : ''}">掷骰</button>
@@ -6857,6 +6862,7 @@ function roundBoxHtml(cb, talkerNames) {
         <label class="npc-toggle" title="玩家合计 vs 狂热信徒合计，一次定输赢">
           <input type="checkbox" id="ct-team" ${contestTeam ? 'checked' : ''}> 全队合计 vs 狂热信徒
         </label>` : `
+        <div class="sec-title">对手骰子</div>
         <div class="row2" style="margin-bottom:4px;gap:4px">
           <select id="ct-sides" title="系统方第一组骰子面数" style="flex:0 0 54px"></select>
           <select id="ct-count" title="第一组掷几个" style="flex:0 0 60px"></select>
@@ -6864,7 +6870,8 @@ function roundBoxHtml(cb, talkerNames) {
           <select id="ct-sides2" title="第二组骰子面数" style="flex:0 0 54px"></select>
           <select id="ct-count2" title="第二组掷几个（不用就选「不用」）" style="flex:0 0 66px"></select>
         </div>
-        <div class="row2" style="margin-bottom:5px;gap:5px">
+        <div class="row2" style="margin-bottom:5px;gap:5px;align-items:center">
+          <label for="ct-sysmod" style="flex:0 0 auto">加减值</label>
           <input id="ct-sysmod" type="number" value="0" min="-9" max="9" title="系统方修正" placeholder="修正" style="flex:0 0 62px" />
           <span class="hint" id="ct-sys-preview" style="flex:1;margin:0;text-align:right"></span>
         </div>
@@ -6879,11 +6886,11 @@ function roundBoxHtml(cb, talkerNames) {
         ${roundMode === 'rps' ? `
         <div class="hint" style="margin-bottom:5px">玩家出石头 / 布 / 剪刀，系统随机出，克制的一方扣 1 HP。</div>` : ''}
         <button id="rnd-go" class="primary" style="width:100%;padding:6px">推送本轮 →</button>
-        <div class="hint" style="margin-top:5px">推到聊天室，玩家在卡片上点参与；推完直接勾下一批人、换玩法再推一次。</div>
+        <div class="hint" style="margin-top:5px">玩家在频道卡片上参与。</div>
         ${(cb.gameMode === 'dream' && cb.boss && Number(cb.boss.phase) === 1)
           ? `<div class="hint" style="margin-top:4px;color:var(--amber)">BOSS 战一阶段：选「拼点」+「全队合计」，系统骰按 1d20+2d6 预填；勾选最多 5 人，被催眠和本轮禁赛的人会自动跳过。</div>`
           : ''}
-        <div class="hint" style="margin-top:4px;color:var(--amber)">现在能发言：${talkerNames || '没有人'}（点推送后换人）</div>
+        <div class="hint" style="margin-top:4px;color:var(--amber)">可发言：${esc(talkerNames) || '没有人'}</div>
       </div>
 
 `;
@@ -6894,6 +6901,13 @@ function roundBoxHtml(cb, talkerNames) {
  *  主持人正在填的输入、滚动位置、键盘焦点就会被刷掉（PC 和手机都会）。 */
 function combatPanelSig(cb) {
   const ch = focusedChannel();
+  const context = [combatTab, ch, state.me, isDm()];
+  if (combatTab === 'photo') return JSON.stringify([...context, state.room.channels.find(c => c.id === ch)?.sharedPhoto]);
+  if (combatTab === 'signup' || combatTab === 'instant') return JSON.stringify(context);
+  if (combatTab !== 'turn') return JSON.stringify([...context, state.characters.map(c => [
+    c.id, c.name, c.isNpc, c.owner, c.ownerClientId,
+    combatTab === 'bag' ? c.inventory : combatTab === 'value' ? [c.hp,c.maxHp,c.san] : null,
+  ])]);
   const types = new Set([
     'round_invite', 'round_entry', 'round_team', 'plotkill_result',
     'boss_result', 'boss_join', 'boss_invite', 'boss_wake_invite', 'boss_wake_roll',
@@ -6903,8 +6917,8 @@ function combatPanelSig(cb) {
     .filter((m) => m.meta && channelOf(m) === ch && types.has(m.meta.type))
     .map((m) => `${m.seq}:${m.meta.type}:${m.meta.final === false ? 0 : 1}:${Number(m.meta.inviteSeq) || 0}`)
     .join('|');
-  /* 角色卡看归属 / BUFF / 背包 / HP / SAN：数值控制面板改的是常驻值，必须纳入签名才会刷新 */
-  const chars = state.characters.map((c) => `${c.id}:${c.buff || ''}:${c.ownerClientId || ''}:${c.hp}:${c.san}:${c.maxHp}:${JSON.stringify(c.healDaily || {})}:${JSON.stringify(c.inventory || [])}`).join('|');
+  /* 回合页只监听行动与参战角色的变化。 */
+  const chars = state.characters.map((c) => `${c.id}:${c.name}:${c.owner}:${c.buff || ''}:${c.ownerClientId || ''}:${c.hp}:${c.san}:${c.maxHp}:${JSON.stringify(c.healDaily || {})}`).join('|');
   return `${JSON.stringify(cb || {})}#${msgs}#${chars}#${ch}#${state.me}#${isDm() ? 1 : 0}#${preGameMode}#${monPanelOpen ? 1 : 0}#${combatTab}`;
 }
 
@@ -6922,7 +6936,11 @@ function combatKeepUi(body) {
   let selStart = null;
   let selEnd = null;
   if (focusId) { try { selStart = act.selectionStart; selEnd = act.selectionEnd; } catch (e) { /* 数字框不支持 */ } }
-  return { scroll: body.scrollTop, forms, focusId, selStart, selEnd };
+  const expanded = [...body.querySelectorAll('details[id][open]')].map(el => el.id);
+  return { scroll: body.scrollTop, forms, focusId, selStart, selEnd, expanded,
+    itemScroll: $('#inv-picks')?.scrollTop || 0,
+    auto: $('#duel-auto')?.checked, item: $('#inv-picks .on')?.dataset.invpick,
+    rosterScroll: body.querySelector('.host-roster')?.scrollTop || 0 };
 }
 
 /** 重画后把输入框内容 / 滚动位置 / 焦点还回去 */
@@ -6934,6 +6952,13 @@ function combatRestoreUi(body, keep) {
     if (!Object.prototype.hasOwnProperty.call(keep.forms, el.id)) return;
     el.value = keep.forms[el.id];
   });
+  for (const id of keep.expanded) if (document.getElementById(id)) document.getElementById(id).open = true;
+  if ($('#duel-auto')) $('#duel-auto').checked = !!keep.auto;
+  if (keep.item && [...body.querySelectorAll('[data-invpick]')].some(el => el.dataset.invpick === keep.item)) {
+    body.querySelectorAll('[data-invpick]').forEach(el => el.classList.toggle('on', el.dataset.invpick === keep.item));
+  }
+  if (keep.itemScroll && $('#inv-picks')) $('#inv-picks').scrollTop = keep.itemScroll;
+  if (keep.rosterScroll && body.querySelector('.host-roster')) body.querySelector('.host-roster').scrollTop = keep.rosterScroll;
   if (keep.scroll) body.scrollTop = keep.scroll;
   if (keep.focusId) {
     const el = body.querySelector(`[id="${keep.focusId.replace(/["\\]/g, '\\$&')}"]`);
@@ -6959,28 +6984,28 @@ function valuePanelHtml() {
     const maxHp = Math.max(1, Number(c.maxHp) || 8);
     const who = esc(c.name || '未命名');
     const npcTag = c.isNpc ? '<span class="chip">NPC</span>' : '';
-    const findKey = `${c.name || ''} ${c.owner || ''}${c.isNpc ? ' npc' : ''}`.toLowerCase();
+    const findKey = [c.name, c.owner, c.ownerClientId, c.isNpc ? 'npc' : ''].join(' ').toLowerCase();
     return `<div class="val-row" data-valchar="${esc(c.id)}" data-find="${esc(findKey)}">
-      <div class="val-head"><span class="val-name">${who}</span>${npcTag}</div>
+      <div class="val-head"><span class="val-name">${who}</span>${npcTag || `<small>${esc(c.owner || c.ownerClientId)}</small>`}</div>
       <div class="val-line">
-        <span class="val-label">SAN</span>
+        <span class="val-label" title="SAN">理智</span>
         <button type="button" class="val-btn" data-valfield="san" data-valdelta="-1" title="SAN -1">−</button>
         <span class="val-num${san <= 0 ? ' bad' : ''}">${san}<i>/3</i></span>
         <button type="button" class="val-btn" data-valfield="san" data-valdelta="1" title="SAN +1">＋</button>
       </div>
       <div class="val-line">
-        <span class="val-label">HP</span>
+        <span class="val-label" title="HP">生命</span>
         <button type="button" class="val-btn" data-valfield="hp" data-valdelta="-1" title="HP -1">−</button>
         <span class="val-num${hp <= 0 ? ' bad' : ''}">${hp}<i>/${maxHp}</i></span>
         <button type="button" class="val-btn" data-valfield="hp" data-valdelta="1" title="HP +1">＋</button>
       </div>
     </div>`;
   }).join('');
-  return `<div class="val-search">
-      <input id="val-q" type="search" placeholder="搜索名字 / 玩家，回车定位" value="${esc(valSearch)}" autocomplete="off" maxlength="40">
+  return `<div class="host-intro"><strong>生命与理智</strong>点击加减立即修改角色卡，并在频道公告。理智归零会被催眠。</div><div class="val-search">
+      <input id="val-q" type="search" placeholder="搜索角色名 / 玩家名" value="${esc(valSearch)}" autocomplete="off" maxlength="40">
       <button type="button" id="val-q-clear">清除</button>
     </div>
-    <div class="hint" style="margin-bottom:8px">逐人调整 SAN（0–3，归零会被催眠）与 HP（0–上限）。每次调整都会在当前频道发一条公告。</div>
+
     <div class="val-grid">${rows}</div>
     <div class="val-empty" hidden>没有匹配的角色。换个名字再试。</div>`;
 }
@@ -7000,59 +7025,98 @@ function applyValFilter() {
   if (empty) empty.hidden = shown > 0;
 }
 
+let invSearch = '', invSelected = '';
+function updateGrantLabel() {
+  const btn = $('#inv-grant-go'), item = $('#inv-picks .pick.on');
+  if (!btn || !item) return;
+  const target = state.characters.find(c => c.id === $('#inv-char').value);
+  const qty = clampNum($('#inv-qty').value, 1, 20, 1);
+  btn.textContent = '发给 ' + (target?.name || '未命名') + ' · ' + item.textContent + ' × ' + qty;
+}
+function filterItems() {
+  const q = $('#item-search').value.trim().toLowerCase();
+  let count = 0;
+  for (const item of $$('#inv-picks .pick')) {
+    item.hidden = !item.textContent.toLowerCase().includes(q);
+    if (!item.hidden) count++;
+  }
+  $('#inv-items-empty').hidden = count !== 0;
+}
+function applyInvSearch() {
+  const select = $('#inv-char');
+  if (!select) return;
+  const chars = state.characters.filter(c => !c.isNpc || isDm());
+  const term = invSearch.trim().toLocaleLowerCase();
+  const matches = c => [c.name, c.owner, c.ownerClientId].join(' ').toLocaleLowerCase().includes(term);
+  const selected = chars.find(c => c.id === invSelected) || chars[0];
+  invSelected = selected?.id || '';
+  const hits = chars.filter(matches), options = [...hits];
+  if (selected && !hits.includes(selected)) options.unshift(selected);
+  select.replaceChildren(...options.map(c => {
+    const option = document.createElement('option'); option.value = c.id;
+    option.textContent = (c === selected && !matches(c) ? '已选：' : '') + c.name + '（' + (c.owner || c.ownerClientId || '无主') + '）';
+    return option;
+  }));
+  select.value = invSelected;
+  updateGrantLabel();
+  const empty = $('#inv-search-empty');
+  if (empty) empty.hidden = hits.length > 0;
+  const hitIds = new Set(hits.map(c => c.id));
+  document.querySelectorAll('[data-inv-person]').forEach(row => {
+    row.style.display = hitIds.has(row.dataset.invPerson) ? '' : 'none';
+  });
+}
+
 /* 主持人背包裹单：给角色发放道具 */
 function inventoryPanelHtml() {
   const items = state.ref.items || [];
   const chars = state.characters.filter((c) => !c.isNpc || isDm());
   if (!chars.length) return '<div class="hint">还没有角色卡。玩家创建角色卡后，你就能给他们发道具。</div>';
   const opts = chars.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}（${esc(c.owner || '无主')}）</option>`).join('');
-  const picks = items.map((it, i) => `<div class="pick${i === 0 ? ' on' : ''}" data-invpick="${esc(it.id)}"><img src="${esc(it.icon)}" alt="">${esc(it.name)}</div>`).join('');
-  return `<div class="hint" style="margin-bottom:8px">选角色和道具发给对方；玩家在自己的角色卡里点道具即可使用。发放和使用都会在当前频道公告。</div>
-    <div class="sec-title">给予道具</div>
-    <div class="ct-box">
+  const picks = items.map((it, i) => `<button type="button" class="pick${i === 0 ? ' on' : ''}" data-invpick="${esc(it.id)}"><img src="${esc(it.icon)}" alt="">${esc(it.name)}</button>`).join('');
+  return `<div class="host-intro"><strong>发放道具</strong>发放后会在频道公告，玩家可以在角色卡中使用道具。</div>
+    <div class="sec-title">接收角色</div>
+      <div class="inv-grant-row"><input id="inv-search" type="search" placeholder="搜索角色名 / 玩家名" aria-label="搜索背包角色" autocomplete="off" value="${esc(invSearch)}" style="width:100%"></div>
       <div class="inv-grant-row"><select id="inv-char">${opts}</select></div>
-      <div class="inv-item-pick" id="inv-picks">${picks}</div>
+      <div id="inv-search-empty" class="hint" hidden>没有匹配的角色，已选角色仍保留。清空搜索可查看全部。</div>
+      <div class="sec-title">选择道具<input id="item-search" type="search" placeholder="搜索道具" aria-label="搜索道具"></div>
+      <div class="inv-item-pick" id="inv-picks">${picks}<span class="hint" id="inv-items-empty" hidden>没找到该道具</span></div>
       <div class="inv-grant-row">
         <label>数量 <input id="inv-qty" type="number" min="1" max="20" value="1"></label>
         <input id="inv-note" placeholder="备注（可选）" style="flex:1;min-width:80px" maxlength="120">
       </div>
-      <button id="inv-grant-go" class="primary" style="width:100%;padding:8px">给予道具 →</button>
-    </div>
-    <div class="sec-title" style="margin-top:12px">各角色背包</div>
+      <button id="inv-grant-go" class="primary host-action">发放道具</button>
+    <div class="sec-title">角色背包 <span class="cbt-pick-hint">随上方搜索筛选</span></div>
+    <div class="host-roster host-bags">
     ${chars.map((c) => {
       const inv = Array.isArray(c.inventory) ? c.inventory : [];
       const slots = inv.map((e) => {
         const def = items.find((i) => i.id === e.itemId);
         return def ? `<span class="chip inv" title="${esc(def.name)}">${esc(def.name)} ×${Number(e.qty) || 1}</span>` : '';
       }).join('');
-      return `<div class="mem-char" style="cursor:default"><div class="mc-body"><div class="mc-name">${esc(c.name)}</div>
+      return `<div class="mem-char" data-inv-person="${esc(c.id)}" style="cursor:default"><div class="mc-body"><div class="mc-name">${esc(c.name)}</div>
         <div class="mc-meta" style="margin-top:3px">${slots || '<span style="color:var(--dim2)">（空）</span>'}</div></div></div>`;
-    }).join('')}`;
+    }).join('')}</div>`;
 }
 
 function instantPanelHtml() {
-  return `
-    <div class="hint" style="margin-bottom:10px">即时战斗用「快速战斗」小游戏：90 秒实时对战。发起后会在当前频道发一张邀请卡，你和频道里的玩家点卡片即可进入战场；你作为主持人负责开场与结束。</div>
-    <div class="sec-title">发起即时战斗</div>
-    <div class="ct-box">
-      <div class="row2" style="margin-bottom:6px">
-        <input id="duel-enemy" placeholder="对手名称，如：伪梦神" style="flex:1" />
-      </div>
-      <div class="duel-set-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;font-size:12px">
-        <label>BOSS 生命 <input id="duel-hp" type="number" min="1" max="9999" placeholder="人数×6" style="width:100%"></label>
-        <label>命中点数 ≥ <input id="duel-dc" type="number" min="1" max="6" value="4" style="width:100%"></label>
-        <label>基础伤害 <input id="duel-damage" type="number" min="1" max="99" value="1" style="width:100%"></label>
-        <label>BOSS 冷却(秒) <input id="duel-bossCD" type="number" min="1" max="60" value="5" style="width:100%"></label>
-        <label>玩家冷却(秒) <input id="duel-playerCD" type="number" min="1" max="60" value="5" style="width:100%"></label>
-        <label>战斗时长(秒) <input id="duel-time" type="number" min="0" max="3600" value="0" placeholder="0=不限时" style="width:100%"></label>
-        <label>参与人数上限 <input id="duel-max" type="number" min="1" max="20" value="10" style="width:100%"></label>
-      </div>
-      <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:7px"><input id="duel-auto" type="checkbox"> BOSS 自动攻击</label>
-      <div class="hint" style="margin-top:5px">先把赛前设置调好再发布；设置会随邀请卡一起发出，玩家进场后自动带入开局。对手名留空为「未知怪谈」。</div>
-      <button id="duel-go" class="primary" style="width:100%;padding:8px;margin-top:8px">设置好，发到当前频道</button>
+  return `<div class="host-intro"><strong>即时战斗</strong>发出邀请后，点击频道里的战斗卡进场。等玩家就位后由你开战。</div>
+    <label class="host-field">对手名称<input id="duel-enemy" maxlength="18" placeholder="未知怪谈"></label>
+    <div class="host-grid">
+      <label>对手生命<input id="duel-hp" type="number" min="1" max="9999" placeholder="参战人数 × 6"></label>
+      <label>人数上限<input id="duel-max" type="number" min="1" max="20" value="10"></label>
+      <label>时长（秒）<input id="duel-time" type="number" min="0" max="3600" value="0"><small>0 表示不限时</small></label>
+      <label>命中所需点数<input id="duel-dc" type="number" min="1" max="6" value="4"><small>掷 1d6，达到即命中</small></label>
     </div>
-    <div class="sec-title" style="margin-top:12px">参与方式</div>
-    <div class="hint">频道里点「加入战斗」卡片进入战场。可以收起战场继续聊天，退出后可再点卡片回来。</div>`;
+    <label class="host-check"><input id="duel-auto" type="checkbox">让对手自动攻击</label>
+    <details id="duel-extra" class="host-extra"><summary>伤害和攻击间隔</summary>
+      <div class="host-grid">
+        <label>基础伤害<input id="duel-damage" type="number" min="1" max="99" value="1"></label>
+        <label>对手间隔（秒）<input id="duel-bossCD" type="number" min="1" max="60" value="5"></label>
+        <label>玩家间隔（秒）<input id="duel-playerCD" type="number" min="1" max="60" value="5"></label>
+      </div>
+    </details>
+    <button id="duel-go" class="primary host-action">发送战斗邀请</button>`;
 }
 
 /* =========================================================================
@@ -7117,7 +7181,7 @@ function diceInvitePanelHtml() {
     const owner = String(c.ownerClientId || '');
     const who = c.isNpc ? '（NPC）' : (owner && owner !== 'unknown' ? `（${esc(displayId(owner))}）` : '');
     const name = c.name || '未命名';
-    const hay = (name + ' ' + displayId(owner) + ' ' + who).toLowerCase();
+    const hay = [name, owner, displayId(owner), c.owner, who].join(' ').toLowerCase();
     return `<label class="di-pick" data-diq="${esc(hay)}"${q && !hay.includes(q) ? ' hidden' : ''} title="${esc(name)}${who}"><input type="checkbox" data-dipick="${esc(c.id)}"${picked.has(String(c.id)) ? ' checked' : ''}/><span>${esc(name)}${who}</span></label>`;
   }).join('');
   const sidesOpts = [6, 12, 20].map((n) => `<option value="${n}"${diState.sides === n ? ' selected' : ''}>d${n}</option>`).join('');
@@ -7128,49 +7192,41 @@ function diceInvitePanelHtml() {
     + Array.from({ length: 10 }, (_, i) => i + 1)
       .map((n) => `<option value="${n}"${diState.count2 === n ? ' selected' : ''}>${n} 颗</option>`).join('');
   return `
-    <div class="hint" style="margin-bottom:9px">从回合战斗里拆出来的小功能：勾选一位或多位玩家掷骰或和你拼点，每人各掷一次。不需要开战，也不影响回合战斗。</div>
-    <div class="sec-title">玩法</div>
+    <div class="host-intro"><strong>掷骰邀请</strong>每人掷一次 1d6。拼点时由你先掷骰。</div>
     <div class="seg" style="margin-bottom:8px">
       <button type="button" data-dimode="check" class="${diMode === 'check' ? 'on' : ''}">掷骰判定</button>
-      <button type="button" data-dimode="contest" class="${diMode === 'contest' ? 'on' : ''}">拼点（我也参与）</button>
+      <button type="button" data-dimode="contest" class="${diMode === 'contest' ? 'on' : ''}">和我拼点</button>
     </div>
     <div class="ct-box">
-      <div class="sec-title" style="margin-top:0">邀请谁 <span class="cbt-pick-hint">可勾选多人，或留空让所有人报名</span></div>
-      <label class="di-open"><input type="checkbox" id="di-open"${picked.size ? '' : ' checked'}/> 不指定 · 自由报名（谁报名谁参加）</label>
+      <div class="sec-title" style="margin-top:0">邀请角色</div>
+      <label class="di-open"><input type="checkbox" id="di-open"${picked.size ? '' : ' checked'}/> 不指定角色，允许自由报名</label>
       <input id="di-search" class="di-search" type="search" placeholder="搜索角色名 / 玩家…" value="${esc(diState.query || '')}" />
       <div id="di-targets" class="di-targets">${targetRows}</div>
-      <div class="di-pick-ops"><button type="button" id="di-all">全选</button><button type="button" id="di-none">清空</button><span class="cbt-pick-hint" id="di-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+      <div class="di-pick-ops"><button type="button" id="di-all">全选可见</button><button type="button" id="di-none">清空可见</button><span class="cbt-pick-hint" id="di-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
       <div class="sec-title">骰子用途</div>
       <div class="seg rb-use" style="margin-bottom:8px">
         <button type="button" data-diusage="combat" class="${diUsage === 'combat' ? 'on' : ''}">战斗骰</button>
         <button type="button" data-diusage="investigate" class="${diUsage === 'investigate' ? 'on' : ''}">调查骰</button>
       </div>
       <div class="row2" style="margin-bottom:6px">
-        <input id="di-label" placeholder="名目（可选，如：察觉、力量对抗）" value="${esc(diState.label)}" style="flex:1" maxlength="24" />
+        <input id="di-label" placeholder="邀请主题，例如察觉、力量对抗（可选）" value="${esc(diState.label)}" style="flex:1" maxlength="24" />
       </div>
-      ${diMode === 'check' ? `
-      <div class="row2" style="margin-bottom:6px;gap:5px">
-        <input id="di-dc" type="number" value="${diState.dc}" min="1" max="60" title="判定线 DC：玩家 1d6 + 加值 ≥ DC 算成功。留空=不判定，只报点数" style="flex:0 0 92px" placeholder="DC" />
-        <span class="hint" style="flex:1;margin:0;text-align:right"><b>DC</b>：达标线，玩家 1d6+加值 ≥ DC 算成功；留空不判定</span>
-      </div>` : `
-      <div class="hint" style="margin-bottom:5px">我方（主持人）的骰：发邀请时先掷好写在卡上；玩家掷 1d6 + 加值和你比大小。<br>下面两组骰可只用第一组：<b>面数</b>=每颗几面，<b>个数</b>=掷几颗，第二组选「不用」即可跳过。</div>
-      <div class="row2" style="margin-bottom:4px;gap:4px">
-        <select id="di-sides" title="我方第一组面数" style="flex:0 0 54px">${sidesOpts}</select>
-        <select id="di-count" title="第一组个数" style="flex:0 0 60px">${cntOpts}</select>
-        <span class="dice-plus">+</span>
-        <select id="di-sides2" title="第二组面数" style="flex:0 0 54px">${sides2Opts}</select>
-        <select id="di-count2" title="第二组个数（不用就选「不用」）" style="flex:0 0 66px">${cnt2Opts}</select>
+      ${diMode === 'contest' ? `
+        <div class="sec-title">主持人的骰子</div>
+        <div class="row2 host-dice">
+          <select id="di-sides" aria-label="第一组面数">${sidesOpts}</select>
+          <select id="di-count" aria-label="第一组数量">${cntOpts}</select>
+          <span class="dice-plus">+</span>
+          <select id="di-sides2" aria-label="第二组面数">${sides2Opts}</select>
+          <select id="di-count2" aria-label="第二组数量">${cnt2Opts}</select>
+        </div>` : ''}
+      <div class="host-grid">
+        ${diMode === 'check'
+          ? `<label>成功点数（DC）<input id="di-dc" type="number" value="${diState.dc}" min="1" max="60" placeholder="仅报点数"><small>留空只报点数</small></label>`
+          : `<label>主持人加减值<input id="di-sysmod" type="number" value="${diState.sysmod}" min="-9" max="9"></label>`}
+        <label>玩家加减值<input id="di-mod" type="number" min="-20" max="20" value="${diState.mod}"><small>可填负数</small></label>
       </div>
-      <div class="row2" style="margin-bottom:6px;gap:5px">
-        <input id="di-sysmod" type="number" value="${diState.sysmod}" min="-9" max="9" title="我方点数 = 两组骰面之和 + 这个修正" style="flex:0 0 62px" placeholder="修正" />
-        <span class="hint" style="flex:1;margin:0;text-align:right"><b>修正</b>：加在我方骰点上的数，可正可负，如 2 = +2</span>
-      </div>`}
-      <div class="row2" style="margin-bottom:8px;gap:5px">
-        <input id="di-mod" type="number" value="${diState.mod}" min="-20" max="20" title="加给玩家的奖励骰/惩罚骰：正数=加值，负数=减值，0=不加不减" style="flex:0 0 92px" placeholder="BUFF" />
-        <span class="hint" style="flex:1;margin:0;text-align:right"><b>BUFF</b>：给玩家的加值/减值，填 2 = +2，填 -1 = −1，不填 = 0</span>
-      </div>
-      <button id="di-go" class="primary" style="width:100%;padding:8px">发出邀请 →</button>
-      <div class="hint" style="margin-top:5px">推到当前频道。<b>勾选多名玩家</b>：被邀请的每张卡各自点「掷骰」（你可代掷），每人限一次；<b>不指定（自由报名）</b>：任何人用角色卡在卡片上点「报名」，谁先报谁参加，每人限一次。两种模式都只发在当前频道。</div>
+      <button id="di-go" class="primary host-action">发送掷骰邀请</button>
     </div>`;
 }
 
@@ -7180,7 +7236,7 @@ function saveDiceInviteForm() {
   const box = q('di-targets');
   diState.targets = box ? [...box.querySelectorAll('[data-dipick]:checked')].map((x) => x.dataset.dipick) : (diState.targets || []);
   const lb = q('di-label'); if (lb) diState.label = lb.value;
-  const dc = q('di-dc'); if (dc) diState.dc = clampNum(dc.value, 1, 60, 6);
+  const dc = q('di-dc'); if (dc) diState.dc = dc.value === '' ? '' : clampNum(dc.value, 1, 60, 6);
   const md = q('di-mod'); if (md) diState.mod = clampNum(md.value, -20, 20, 0);
   const s1 = q('di-sides'); if (s1) diState.sides = Number(s1.value) || 6;
   const c1 = q('di-count'); if (c1) diState.count = Number(c1.value) || 1;
@@ -7190,20 +7246,42 @@ function saveDiceInviteForm() {
   return diState.targets;
 }
 
+// 按频道暂存表单，切换工具或轮询后保留未提交的选项。
+const hostDrafts = new Map();
 function renderCombat(force) {
   const body = $('#combat-body');
   if (!body) return;
+  if (!force && !$('#drawer').classList.contains('open')) return;
   const cb = state.room.combat;
 
   /* 内容没变就完全不碰 DOM：别人一发言就把主持人面板刷掉的问题在这里终结 */
-  const sig = combatPanelSig(cb) + '#' + JSON.stringify(state.room.channels.find(c => c.id === focusedChannel())?.sharedPhoto || null);
+  const channel = state.room.channels.find(c => c.id === focusedChannel());
+  $('#host-channel').textContent = '# ' + (channel?.name || focusedChannel());
+  const sig = combatPanelSig(cb);
   if (!force && body.childElementCount && body.dataset.csig === sig) {
     if (combatTab === 'turn') syncRoundUI();
     return;
   }
   /* 主持人正在面板里填表（给予物品 / 骰子邀请等）时，后台轮询带来的重绘会冲掉焦点与勾选项 */
-  if (!force && body.contains(document.activeElement) && document.activeElement.matches?.('input,textarea,select')) return;
-  const keep = combatKeepUi(body);
+  if (!force && body.dataset.channel === focusedChannel() && body.contains(document.activeElement) && document.activeElement.matches?.('input,textarea,select')) return;
+  const sameChannel = body.dataset.channel === focusedChannel();
+  const sameTab = sameChannel && body.dataset.tab === combatTab;
+  const previous = sameChannel ? combatKeepUi(body) : null;
+  if (!sameChannel) {
+    hostDrafts.clear();
+    battlePicks = null;
+    invSearch = invSelected = valSearch = '';
+    diState.touched = false;
+    diState.autoFor = diState.query = '';
+    drawerMonsters = [{ name:'', hp:'', attack:'' }];
+  } else if (['signup', 'instant', 'bag', 'turn'].includes(body.dataset.tab)) {
+    hostDrafts.set(body.dataset.tab, previous);
+  }
+  if (cb.active || $('#cbt-end')) hostDrafts.delete('turn');
+  const keep = sameTab ? previous : hostDrafts.get(combatTab);
+  body.dataset.tab = combatTab;
+  body.dataset.channel = focusedChannel();
+  if (!sameTab) body.scrollTop = 0;
 
   if (combatTab === 'photo') {
     body.innerHTML = window.SharedPhoto.panelHtml();
@@ -7211,15 +7289,19 @@ function renderCombat(force) {
     return;
   }
 
-  /* 三个页签：报名 / 即时战斗从战斗面板里分出来，任何阶段都能用 */
+
   if (combatTab === 'signup') {
     body.innerHTML = signupPanelHtml();
+    combatRestoreUi(body, keep);
     body.dataset.csig = sig;
     return;
   }
   if (combatTab === 'bag') {
     body.innerHTML = inventoryPanelHtml();
     body.dataset.csig = sig;
+    combatRestoreUi(body, keep);
+    applyInvSearch();
+    filterItems();
     return;
   }
   if (combatTab === 'value') {
@@ -7298,33 +7380,41 @@ function renderCombat(force) {
 
   if (!cb.active || !cb.order.length) {
     body.innerHTML = `
-      <div class="hint" style="margin-bottom:10px">勾选参战角色，开战时为他们掷 <span class="mono">1d6</span>，和预加的怪物一起排序。</div>
-      <div class="sec-title">参战角色 <span class="cbt-pick-hint">默认勾选本频道发过言的，主持人的卡默认不参战</span></div>
-      <div class="cbt-picks">
-        ${state.characters.map((c) => `<label class="cbt-pick${isActive(c) ? ' on' : ''}">
-          <input type="checkbox" data-pid="${esc(c.id)}" ${isActive(c) ? 'checked' : ''}>
-          <span>${esc(c.name)}</span></label>`).join('')}
+      <div class="host-intro"><strong>回合战斗</strong>选好角色和怪物后，系统掷 1d6 决定玩家行动顺序。</div>
+      <div class="sec-title">参战角色 <span id="battle-count"></span></div>
+      <input type="search" id="battle-search" aria-label="搜索参战角色" placeholder="搜索角色名 / 玩家名" autocomplete="off">
+      <div class="host-ops">
+        <button data-roster="active">本频道发言者</button>
+        <button data-roster="all">全选可见</button>
+        <button data-roster="none">清空</button>
       </div>
-      <div class="sec-title">预加怪物</div>
+      <div class="cbt-picks host-roster">
+        ${state.characters.map(c => {
+          const owner = c.isNpc ? 'NPC' : c.owner || c.ownerClientId || '无主';
+          const find = [c.name, owner, c.ownerClientId].join(' ').toLowerCase();
+          return `<label class="cbt-pick" title="${esc(c.name)} · ${esc(owner)}" data-find="${esc(find)}">
+            <input type="checkbox" data-pid="${esc(c.id)}" data-active="${activeIds.has(c.id)?1:0}" ${isActive(c) ? 'checked' : ''}>
+            <span>${esc(c.name)}<small>${esc(owner)}</small></span></label>`;
+        }).join('')}
+        <div id="battle-empty" class="hint" hidden>${state.characters.length ? '没有匹配的角色' : '还没有角色卡'}</div>
+      </div>
+      <div class="sec-title">怪物 <span class="cbt-pick-hint">可选</span></div>
+      <div class="host-ops">
+        <button data-tpl="elite">＋ 狂热信徒</button>
+        <button data-tpl="boss">＋ 伪梦神</button>
+        <button id="mon-add">＋ 自定义</button>
+      </div>
       <div id="mon-list">
+        ${drawerMonsters.length ? '<div class="mon-fields"><span>名称</span><span>生命</span><span>攻击骰 如 1d6</span></div>' : ''}
         ${drawerMonsters.map((m, i) => `
-          <div class="row2" style="margin-bottom:5px">
-            <input placeholder="怪物名" value="${esc(m.name)}" data-mi="${i}" data-k="name" style="flex:2" />
-            <input type="number" placeholder="血量" title="HP 血量" value="${m.hp}" data-mi="${i}" data-k="hp" style="flex:0 0 56px" />
-            <input placeholder="攻击骰" title="攻击骰，如 1d6 / 4d6；0 = 不攻击" value="${esc(m.attack || '')}" data-mi="${i}" data-k="attack" style="flex:0 0 64px" />
-            <button class="ghost" data-mrm="${i}" style="flex:0 0 auto">${ICON.x}</button>
+          <div class="mon-fields">
+            <input aria-label="怪物名称" placeholder="怪物名" value="${esc(m.name)}" data-mi="${i}" data-k="name" style="flex:2" />
+            <input type="number" min="1" placeholder="2" aria-label="怪物生命" value="${m.hp}" data-mi="${i}" data-k="hp" style="flex:0 0 56px" />
+            <input placeholder="无" aria-label="攻击骰" title="填 0 表示不攻击" value="${esc(m.attack || '')}" data-mi="${i}" data-k="attack" style="flex:0 0 64px" />
+            <button class="ghost" aria-label="移除怪物" data-mrm="${i}" style="flex:0 0 auto">${ICON.x}</button>
           </div>`).join('')}
       </div>
-      <div class="mon-tpl">
-        <span>快速模板</span>
-        <button data-tpl="elite">狂热信徒</button>
-        <button data-tpl="boss">伪梦神</button>
-      </div>
-      <div class="btn-row">
-        <button id="mon-add">${ICON.plus} 添加一行</button>
-      </div>
-      <button class="primary" id="cbt-start" style="width:100%;padding:8px">开始战斗</button>
-      <div class="hint" style="margin-top:8px">怪物不填先攻则自动掷 1d6；填了则按填写的数排序。</div>
+      <button class="primary host-action" id="cbt-start">开始回合战斗</button>
     `;
   } else {
     const actingIds = Array.isArray(cb.acting) ? cb.acting : (Array.isArray(cb.talkers) ? cb.talkers : []);
@@ -7364,7 +7454,8 @@ function renderCombat(force) {
 
       ${isDm() && allActed ? `<div class="hint" style="margin:-2px 0 8px;color:var(--amber)">本轮所有玩家都行动过了，点「下一轮」继续</div>` : ''}
 
-      <div class="sec-title">先攻顺序 <span class="cbt-pick-hint">只排玩家，怪物不占先攻</span></div>
+      <div class="sec-title">先攻顺序 <span class="cbt-pick-hint">勾选角色可同时行动</span></div>
+      <div class="host-roster active-roster">
       ${pcList.map((o, i) => {
         /* BOSS 战：上一轮拼点输了的人这一轮不能出战，标红提醒主持人别选 */
         const benchedNow = isDm() && cb.gameMode === 'dream' && o.kind === 'pc' && bossBenched.has(String(o.refId));
@@ -7389,14 +7480,14 @@ function renderCombat(force) {
             <span class="cbt-init">先攻 ${o.init}</span>
           </div>
           <div class="cbt-hp">
-            <span class="num">${o.hp} / ${o.maxHp}</span>
+            <span class="num">HP ${o.hp} / ${o.maxHp}</span>
             ${o.hypnotized ? '<span class="chip bad" title="角色已被催眠，无法行动">催眠</span>' : ''}
             ${benchedNow ? '<span class="chip bad" title="上一轮拼点输了，这一轮不能出战，下一轮自动恢复">禁赛 · 不能出战</span>' : ''}
             <button data-cbt-dmg="-5" data-id="${esc(o.id)}">-5</button>
             <button data-cbt-dmg="-1" data-id="${esc(o.id)}">-1</button>
             <button data-cbt-dmg="1" data-id="${esc(o.id)}">+1</button>
             <button data-cbt-dmg="5" data-id="${esc(o.id)}">+5</button>
-            <button class="danger" data-cbt-rm="${esc(o.id)}">${ICON.x}</button>
+            <button class="danger" title="移出战斗" aria-label="移出战斗" data-cbt-rm="${esc(o.id)}">${ICON.x}</button>
           </div>
           ${o.kind === 'pc' ? `<div class="cbt-hp" style="margin-top:3px">
             <span class="num">SAN ${'●'.repeat(Math.max(0, Math.min(3, Number(o.san) || 0)))}${'○'.repeat(Math.max(0, 3 - (Number(o.san) || 0)))}</span>
@@ -7407,6 +7498,7 @@ function renderCombat(force) {
         </div>`;
       }).join('')}
 
+      </div>
       ${isDm() && aliveMonsters.length ? `
       <div class="sec-title mon-head" data-mon-toggle style="cursor:pointer;user-select:none">
         怪物行动
@@ -7421,18 +7513,18 @@ function renderCombat(force) {
             ${o.attack ? `<span class="chip${String(o.attack) === '0' ? '' : ' dc'}">${String(o.attack) === '0' ? '不攻击' : '攻 ' + esc(o.attack)}</span>` : '<span class="chip">不攻击</span>'}
           </div>
           <div class="cbt-hp">
-            <span class="num">${o.hp} / ${o.maxHp}</span>
+            <span class="num">HP ${o.hp} / ${o.maxHp}</span>
             <button data-cbt-dmg="-5" data-id="${esc(o.id)}">-5</button>
             <button data-cbt-dmg="-1" data-id="${esc(o.id)}">-1</button>
             <button data-cbt-dmg="1" data-id="${esc(o.id)}">+1</button>
             <button data-cbt-dmg="5" data-id="${esc(o.id)}">+5</button>
-            <button class="danger" data-cbt-rm="${esc(o.id)}">${ICON.x}</button>
+            <button class="danger" title="移出战斗" aria-label="移出战斗" data-cbt-rm="${esc(o.id)}">${ICON.x}</button>
           </div>
           ${!o.fanatic && o.attack && String(o.attack) !== '0' ? `<div class="atk-row"><button data-matk="${esc(o.id)}" title="系统掷 ${esc(o.attack)} 作为拼点，玩家自己掷 1d6 抵挡；玩家点数 ≥ 怪物点数算挡下，否则 HP-1 且 SAN-1">攻击 ${esc(o.attack)} · 拼点</button></div>` : ''}
         </div>`).join('') : ''}
       ` : ''}
 
-      ${isDm() ? `<div class="btn-row" style="margin-top:8px">
+      ${isDm() ? `<details id="host-other" class="host-extra"><summary>随机点名、恢复理智与禁言</summary><div class="btn-row" style="margin-top:8px">
         <button id="random-pc" class="ghost" style="flex:1" title="从本场能行动的玩家里随机抽一个，结果发到聊天室">随机抽一名参战玩家</button>
         <button id="san-refill" class="ghost" style="flex:1">全员 SAN 回满（3）</button>
       </div>
@@ -7441,22 +7533,23 @@ function renderCombat(force) {
       </label>
       <label class="npc-toggle" style="margin-top:6px" title="勾选后，战斗中「皮上」角色发言和动作被禁，需主持人点名；默认不禁言">
         <input type="checkbox" id="ic-lock" ${cb.lockIc === true ? 'checked' : ''}> 皮上禁言（角色发言和动作）
-      </label>` : ''}
+      </label></details>` : ''}
 
 ${cb.gameMode === 'dream' ? '' : roundBoxHtml(cb, talkerNames)}
 
-      <div class="btn-row" style="margin-top:12px">
+      <div class="btn-row host-footer">
         ${cb.gameMode === 'dream' ? '<button id="cbt-end">结束</button>' : `
         <button id="cbt-next" style="flex:1;padding:7px">下一位</button>
         <button id="cbt-next-round" class="primary" style="flex:1;padding:7px">下一轮 →</button>
         <button id="cbt-end">结束</button>`}
       </div>
-      <div class="hint" style="margin-top:8px">PC 掉血会同步写回角色卡。${cb.gameMode === 'dream' ? '' : '移除当前行动者时轮次自动顺延。'}</div>
+      <div class="hint" style="margin-top:8px">生命变动会写回角色卡。${cb.gameMode === 'dream' ? '' : '移除当前行动者时轮次自动顺延。'}</div>
     `;
     syncRoundUI();
   }
   body.dataset.csig = sig;
   combatRestoreUi(body, keep);
+  filterParticipants();
 }
 
 async function combatAction(path, payload) {
@@ -7725,12 +7818,17 @@ function bindGlobal() {
     await reloadAll();
   });
 
-  /* 主持人面板三页签 */
+  /* 主持人工具切换 */
   $('#combat-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ctab]');
     if (!b) return;
+    if (combatTab === b.dataset.ctab) return;
+    if (combatTab === 'diceinvite') saveDiceInviteForm();
     combatTab = b.dataset.ctab;
-    $$('#combat-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $$('#combat-tabs button').forEach(x => {
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-pressed', String(x === b));
+    });
     renderCombat(true);
   });
 
@@ -7798,10 +7896,11 @@ function bindGlobal() {
   $('#ward-toggle').onclick = () => wardShow(wardLayout.classList.contains('folded'));
   $('#ward-exit').onclick = closeWard;
   wardPhone.addEventListener('change', wardBar);
+  $('#host-shortcut').addEventListener('click', () => $('#btn-combat').click());
   $('#btn-combat').addEventListener('click', () => {
     closeSide();
     $('#members').classList.remove('open');
-    renderCombat();
+    renderCombat(true);
     $('#drawer').classList.add('open');
     /* 手机上让消息区给底部抽屉让位，并把最新消息滚进可见区 */
     document.body.classList.add('drawer-open');
@@ -7814,8 +7913,6 @@ function bindGlobal() {
     document.body.classList.remove('drawer-open');
   };
   $('#drawer-close').addEventListener('click', closeDrawer);
-  const backBtn = $('#drawer-back');
-  if (backBtn) backBtn.addEventListener('click', closeDrawer);
   $('#btn-log').addEventListener('click', exportLog);
   $('#btn-help').addEventListener('click', openHelp);
   $('#btn-announce').addEventListener('click', openAnnounceEditor);
@@ -7860,6 +7957,7 @@ function bindGlobal() {
     if (pick) {
       $('#inv-picks').querySelectorAll('.pick').forEach((n) => n.classList.remove('on'));
       pick.classList.add('on');
+      updateGrantLabel();
       return;
     }
     /* 背包：给予道具 */
@@ -7867,7 +7965,7 @@ function bindGlobal() {
       const charId = ($('#inv-char') || {}).value || '';
       const sel = $('#inv-picks .pick.on');
       const itemId = sel ? sel.dataset.invpick : '';
-      const qty = Number(($('#inv-qty') || {}).value) || 1;
+      const qty = clampNum($('#inv-qty').value, 1, 20, 1);
       const note = (($('#inv-note') || {}).value || '').trim();
       if (!charId || !itemId) { toast('先选角色和道具'); return; }
       const r = await api('/api/inventory/grant', { clientId: state.me, charId, itemId, qty, note, channel: focusedChannel() });
@@ -7978,10 +8076,20 @@ function bindGlobal() {
       return;
     }
 
+    const roster = t.closest('[data-roster]');
+    if (roster) {
+      const action = roster.dataset.roster;
+      for (const box of $$('#combat-body [data-pid]')) {
+        if (action === 'active') box.checked = box.dataset.active === '1';
+        else if (action === 'none' || !box.closest('label').hidden) box.checked = action === 'all';
+      }
+      rememberParticipants();
+      return;
+    }
     const rm = t.closest('[data-mrm]');
-    if (rm) { drawerMonsters.splice(Number(rm.dataset.mrm), 1); renderCombat(); return; }
+    if (rm) { drawerMonsters.splice(Number(rm.dataset.mrm), 1); renderCombat(true); return; }
 
-    if (t.closest('#mon-add')) { drawerMonsters.push({ name: '', hp: '', attack: '' }); renderCombat(); return; }
+    if (t.closest('#mon-add')) { drawerMonsters.push({ name: '', hp: '', attack: '' }); renderCombat(true); $('#mon-list .mon-fields:last-child input')?.focus(); return; }
 
     const tpl = t.closest('[data-tpl]');
     if (tpl) {
@@ -8002,7 +8110,7 @@ function bindGlobal() {
           && !String(drawerMonsters[0].hp || '').trim();
         if (blank) drawerMonsters.splice(0, 1, ...items);
         else drawerMonsters.push(...items);
-        renderCombat();
+        renderCombat(true);
       }
       return;
     }
@@ -8126,7 +8234,7 @@ function bindGlobal() {
       /* 先存下当前输入框里的字，再重绘，免得丢掉 */
       const li = document.querySelector('#ct-label');
       if (li) contestLabel = li.value;
-      renderCombat();
+      renderCombat(true);
       return;
     }
 
@@ -8221,6 +8329,7 @@ function bindGlobal() {
   });
 
   $('#combat-body').addEventListener('change', async (e) => {
+    if (e.target.id === 'inv-char') { invSelected = e.target.value; applyInvSearch(); return; }
     if (e.target.closest('[data-dipick]') || e.target.closest('#di-open')) {
       diState.touched = true;
       if (e.target.closest('#di-open') && e.target.checked) {
@@ -8257,27 +8366,14 @@ function bindGlobal() {
       return;
     }
 
-    const box = e.target.closest('[data-pid]');
-    if (!box) return;
-    if (!battlePicks) {
-      const dmClient = dmId();
-      const isDmChar = (cid) => {
-        const c = state.characters.find((x) => String(x.id) === String(cid));
-        return Boolean(c) && dmClient && String(c.ownerClientId || '') === String(dmClient);
-      };
-      battlePicks = new Set(state.characters.filter((c) => {
-        const ch = focusedChannel();
-        return state.messages.some((m) => channelOf(m) === ch && m.meta && m.meta.characterId === c.id)
-          && !isDmChar(c.id);
-      }).map((c) => c.id));
-    }
-    if (box.checked) battlePicks.add(box.dataset.pid);
-    else battlePicks.delete(box.dataset.pid);
-    const lb = box.closest('.cbt-pick');
-    if (lb) lb.classList.toggle('on', box.checked);
+    if (e.target.matches('[data-pid]')) rememberParticipants();
   });
 
   $('#combat-body').addEventListener('input', (e) => {
+    if (e.target.id === 'battle-search') { filterParticipants(); return; }
+    if (e.target.id === 'item-search') { filterItems(); return; }
+    if (e.target.id === 'inv-qty') { updateGrantLabel(); return; }
+    if (e.target.id === 'inv-search') { invSearch = e.target.value; applyInvSearch(); return; }
     /* 骰子邀请：就地搜索角色名 / 玩家名，不重画面板 */
     if (e.target && e.target.id === 'di-search') {
       diState.query = e.target.value;
@@ -8316,7 +8412,7 @@ function bindGlobal() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!$('#modal').hidden) { closeModal(); return; }
-      if ($('#drawer').classList.contains('open')) $('#drawer').classList.remove('open');
+      if ($('#drawer').classList.contains('open')) closeDrawer();
       if ($('#members').classList.contains('open')) $('#members').classList.remove('open');
     }
     /* 防止拖拽时误触 */
@@ -8488,25 +8584,22 @@ async function boot() {
   state.me = currentAccount();
   bindGlobal();
 
-  const data = await api(`/api/state?since=0&me=${encodeURIComponent(state.me)}`);
+  const data = await api(`/api/state?since=0&me=${encodeURIComponent(state.me)}${sessionStorage.getItem(MANUAL_KEY) !== '1' ? '&bootstrap=1' : ''}`);
   if (data.error) {
     $('#windows').innerHTML = '<div class="thread-empty" style="margin:auto">无法连接服务端，请确认 node server.js 正在运行</div>';
     return;
   }
-  applySnapshot(data);
-  loadEmojis();
-
   /* 论坛登录态自动进入；点过「切换」之后尊重手动选的账号 */
   if (data.forumPlayer && sessionStorage.getItem(MANUAL_KEY) !== '1') {
     if (state.me !== data.forumPlayer) {
       setAccount(data.forumPlayer);
       state.me = canonAccount(data.forumPlayer);
-      await reloadAll();
       toast(`已以「${state.me}」进入`);
     }
-    startRoom();
-    return;
   }
+
+  applySnapshot(data);
+  loadEmojis();
 
   if (!state.me) { openPicker(); return; }
 
@@ -8611,6 +8704,6 @@ boot();
   window.addEventListener("focus", function(){ setEye(true); });
 })();
 </script>
-<script src="duel.client.js?v=4"></script>
+<script src="duel.client.js?v=5"></script>
 </body>
 </html>

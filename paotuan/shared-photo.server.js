@@ -18,7 +18,14 @@ function createSharedPhoto({ store, directory }) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(value));
   };
+  const ink = require('./photo-ink.server')({store, directory, photoPath, json});
+  async function removeFiles(old) {
+    const file = photoPath.exec(old.url)[1];
+    await ink.retire(file);
+    await fs.unlink(path.join(directory, file)).catch(() => {});
+  }
   async function handle(req, res, url, player) {
+    if (url.pathname === '/api/shared-photo/ink') return ink.handle(req, res, url, player);
     if (url.pathname.startsWith('/shared-photos/')) {
       const match = photoPath.exec(url.pathname);
       if (!match || !['GET', 'HEAD'].includes(req.method)) return json(res, 404, { error: '图片不存在' });
@@ -44,7 +51,7 @@ function createSharedPhoto({ store, directory }) {
       const old = normalizePhoto(ch.sharedPhoto);
       ch.sharedPhoto = null;
       await store.saveState(room);
-      if (old) await fs.unlink(path.join(directory, photoPath.exec(old.url)[1])).catch(() => {});
+      if (old) await removeFiles(old);
       return json(res, 200, { photo: null });
     }
     if (Number(req.headers['content-length']) > LIMIT) return json(res, 413, { error: '图片不能超过 8 MB' });
@@ -74,9 +81,9 @@ function createSharedPhoto({ store, directory }) {
     ch.sharedPhoto = photo;
     try { await store.saveState(room); }
     catch (err) { await fs.unlink(path.join(directory, filename)).catch(() => {}); throw err; }
-    if (old) await fs.unlink(path.join(directory, photoPath.exec(old.url)[1])).catch(() => {});
+    if (old) await removeFiles(old);
     return json(res, 200, { photo });
   }
-  return { handle };
+  return { handle, removeFiles };
 }
 module.exports = { createSharedPhoto, normalizePhoto };

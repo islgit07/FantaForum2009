@@ -10,7 +10,7 @@ const reach = 190 / 4, orbRadius = 46;
 function fresh() {
   return {
     phase: 'wait', aborted: false, left: 90, duration: 90, started: 0,
-    enemy: '未知怪谈', players: [], fight: null, maxPlayers: 10,
+    enemy: '未知怪谈', players: [], fight: null, maxPlayers: 10, id: '', result: null, settlement: '',
   };
 }
 function resetPlayer(p) {
@@ -18,10 +18,12 @@ function resetPlayer(p) {
 }
 function prepare(p, c) {
   p.portrait = c?.id || ''; p.avatar = c?.avatar || '';
+  p.characterId = c?.id || '';
   p.name = Array.from(c?.name || p.user || p.name).slice(0, 16).join('');
   p.buff = ['combat', 'balanced', 'investigate', 'gambler'].includes(c?.buff) ? c.buff : '';
   p.max = num(c?.maxHp, 1, 9999, 8);
-  p.hp = num(c?.hp, 0, p.max, p.max);
+  p.hp = Number.isInteger(c?.hp) ? clamp(c.hp, 0, p.max) : p.max;
+  p.startHp = p.hp; p.damageTaken = 0; p.usedReverse = false;
   p.ghost = p.hp === 0;
   p.dc = p.buff === 'combat' ? 3 : p.buff === 'balanced' ? 4 : 5;
   p.reverse = p.buff === 'gambler' && !c?.reverseUsed;
@@ -31,10 +33,11 @@ function start(g, options = {}, cards = []) {
   const players = g.players.filter(p => p.online);
   if (!players.length) return;
   Object.assign(g, fresh(), {
-    phase: 'play', players, started: Date.now(), enemy: g.enemy, maxPlayers: g.maxPlayers,
+    phase: 'play', players, id: crypto.randomUUID(), started: Date.now(), enemy: g.enemy, maxPlayers: g.maxPlayers,
   });
   players.forEach(resetPlayer);
-  for (const p of players) prepare(p, cards.find(c => c.id === p.card) || cards.find(c => c.ownerClientId === p.user));
+  for (const p of players) prepare(p, cards.find(c => c.id === p.card && c.ownerClientId === p.user)
+    || cards.find(c => c.ownerClientId === p.user && !c.isNpc));
   const max = num(options.hp, 1, 9999, 6 * players.length);
   const limit = num(options.time, 0, 3600, 0);
   g.left = limit > 0 ? limit : 1e9;
@@ -68,7 +71,7 @@ function burst(g) {
   b.fx.push([0, b.x | 0, b.y | 0, r, d, g.left]);
   for (const p of g.players) {
     if (!p.online || p.ghost || gap(b, p) > b.radius) continue;
-    count++; p.hp = Math.max(0, p.hp - d); p.ghost = !p.hp;
+    count++; p.damageTaken += Math.min(p.hp, d); p.hp = Math.max(0, p.hp - d); p.ghost = !p.hp;
     b.fx.push([-p.id, p.x | 0, p.y | 0, r, d, g.left]);
   }
   b.last = !count ? '落空' : !d ? '未命中' : '命中 ' + count + ' 人';
@@ -90,7 +93,7 @@ function duelAction(g, p, a, kp) {
   const r = rollD6();
   let dmg = r === 6 ? 2 : r >= p.dc ? 1 : 0;
   const reversed = !dmg && p.reverse;
-  if (reversed) { p.reverse = false; dmg = 1; }
+  if (reversed) { p.reverse = false; p.usedReverse = true; dmg = 1; }
   p.cd = b.playerCD; p.roll = r;
   p.last = (reversed ? '逆转 ' : '') + (dmg ? '命中 −' + dmg : '未命中');
   p.score += Math.min(b.hp, dmg); b.hp = Math.max(0, b.hp - dmg);
@@ -151,10 +154,18 @@ function duelView(g, me, kp) {
 }
 function view(g, me, kp) {
   return {
+    settlement: g.settlement || '', result: g.result || null,
     phase: g.phase, aborted: !!g.aborted, left: Math.ceil(g.left), timed: !!g.fight?.timed,
     elapsed: Math.floor((g.duration || 90) - g.left), enemy: g.enemy, fight: duelView(g, me, kp),
     ps: g.players.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.hp, 0, Math.ceil(p.cd), 0,
       p.online, p.score, p.ghost, '', p.max]),
   };
 }
-module.exports = { fresh, resetPlayer, prepare, start, tick, duelAction, view, setupArena };
+function result(g, channel) {
+  return { id: g.id, channel, enemy: g.enemy, phase: g.phase, aborted: !!g.aborted,
+    elapsed: Math.floor((g.duration || 90) - g.left), bossHp: g.fight.hp, bossMaxHp: g.fight.max,
+    rows: g.players.map(p => ({ user: p.user, characterId: p.characterId || '', name: p.name,
+      hp: p.hp, maxHp: p.max, startHp: p.startHp ?? p.max, damage: p.score,
+      damageTaken: p.damageTaken || 0, usedReverse: !!p.usedReverse })) };
+}
+module.exports = { fresh, resetPlayer, prepare, start, tick, duelAction, view, setupArena, result };

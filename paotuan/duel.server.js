@@ -3,7 +3,7 @@
 const E = require('./duel.engine');
 const TICK = 30;
 
-function createDuel(store) {
+function createDuel(store, { settle = async () => {} } = {}) {
   const rooms = new Map();
 
   async function context(chId) {
@@ -21,7 +21,7 @@ function createDuel(store) {
         break;
       }
     }
-    return { ch, dm, limit, cards: store.characters || [] };
+    return { ch, dm, limit, cards: typeof store.listCharacters === 'function' ? await store.listCharacters() : store.characters || [] };
   }
 
   function roomOf(chId, ctx) {
@@ -51,6 +51,22 @@ function createDuel(store) {
     for (const c of r.clients) send(c.res, event, build(c));
   }
 
+  function settleRoom(r) {
+    const g = r.g;
+    if (!g.fight || !['won', 'lost'].includes(g.phase) || g.settlement === 'done'
+        || r.settling || Date.now() < (r.retryAt || 0)) return;
+    if (!g.result) g.result = E.result(g, r.key);
+    g.settlement = 'pending';
+    r.settling = Promise.resolve().then(() => settle(g.result)).then(() => {
+      g.settlement = 'done';
+      broadcast(r, 'view', c => E.view(g, c.p, c.kp));
+    }).catch(err => {
+      g.settlement = 'retrying'; r.retryAt = Date.now() + 1000;
+      console.error('[duel settlement]', r.key, err.message);
+      broadcast(r, 'view', c => E.view(g, c.p, c.kp));
+    }).finally(() => { r.settling = null; });
+  }
+
   function join(r, c, card, ctx) {
     const g = r.g;
     c.kp = !!r.dm && r.dm === c.me;
@@ -59,9 +75,10 @@ function createDuel(store) {
       return true;
     }
     let p = g.players.find(x => x.user === c.me);
+    let added = false;
     if (!p) {
       if (g.players.length >= r.limit) {
-        const i = g.players.findIndex(v => !v.online && (g.phase === 'wait' || Date.now() - v.gone > 90000));
+        const i = g.players.findIndex(v => !v.online && ['wait', 'won', 'lost'].includes(g.phase));
         if (i < 0) return false;
         g.players.splice(i, 1);
       }
@@ -69,11 +86,13 @@ function createDuel(store) {
       p = { user: c.me, id, name: Array.from(c.me).slice(0, 14).join('') };
       E.resetPlayer(p);
       g.players.push(p);
+      added = true;
     }
-    if (card) {
-      const picked = ctx.cards.find(x => x.id === card);
-      if (picked) E.prepare(p, picked);
-      p.card = card;
+    if (added || !['play', 'pause'].includes(g.phase)) {
+      const picked = ctx.cards.find(x => x.id === card && x.ownerClientId === c.me)
+        || ctx.cards.find(x => x.ownerClientId === c.me && !x.isNpc);
+      E.prepare(p, picked);
+      p.card = picked?.id || '';
     }
     p.online = true; p.dx = p.dy = 0;
     c.p = p;
@@ -81,8 +100,8 @@ function createDuel(store) {
   }
 
   function leave(r, c) {
-    if (c.p) { c.p.online = false; c.p.gone = Date.now(); c.p.dx = c.p.dy = 0; }
     r.clients.delete(c);
+    if (c.p && ![...r.clients].some(x => x.p === c.p)) { c.p.online = false; c.p.gone = Date.now(); c.p.dx = c.p.dy = 0; }
     r.empty = Date.now();
     if (r.g.phase === 'play' && !r.g.players.some(p => p.online && !p.ghost)) r.g.phase = 'pause';
     broadcast(r, 'info', x => infoOf(r, x));
@@ -95,7 +114,7 @@ function createDuel(store) {
     const chId = String(url.searchParams.get('ch') || 'main');
     const cached = rooms.get(chId);
     /* 移动/攻击高频动作直接复用上次订阅时的上下文，不再每次全量遍历房间与消息 */
-    const ctx = (p === '/api/duel/action' && cached?.ctx) ? cached.ctx : await context(chId);
+    let ctx = (p === '/api/duel/action' && cached?.ctx) ? cached.ctx : await context(chId);
     if (!ctx) { res.writeHead(404).end('频道不存在'); return; }
     const r = roomOf(chId, ctx);
     r.ctx = ctx; r.dm = ctx.dm;
@@ -150,6 +169,13 @@ function createDuel(store) {
     if (['start', 'pause', 'resume', 'end', 'auto'].includes(act)) {
       if (!isKp) { res.writeHead(403).end('只有频道主持人可操作'); return; }
       if (act === 'start' && ['wait', 'won', 'lost'].includes(r.g.phase)) {
+        const previousId = r.g.id;
+        settleRoom(r);
+        if (r.settling) await r.settling;
+        if (r.g.fight && r.g.settlement !== 'done') { res.writeHead(503).end('结算中，请稍后再开场'); return; }
+        ctx = await context(chId); r.ctx = ctx;
+        if (!ctx || ctx.dm !== me) { res.writeHead(403).end('主持人已变更'); return; }
+        if (r.g.id !== previousId || !['wait', 'won', 'lost'].includes(r.g.phase)) { res.writeHead(409).end('本场已开场'); return; }
         if (body.enemy) r.g.enemy = String(body.enemy).slice(0, 18) || '未知怪谈';
         if (Number.isFinite(Number(body.maxPlayers))) {
           r.limit = Math.max(1, Math.min(20, Math.round(Number(body.maxPlayers))));
@@ -171,7 +197,9 @@ function createDuel(store) {
     } else {
       res.writeHead(400).end('unknown action'); return;
     }
+    settleRoom(r);
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":1}');
+    if (act !== 'move') broadcast(r, 'view', x => E.view(r.g, x.p, x.kp));
     if (['start', 'pause', 'resume', 'end', 'auto'].includes(act)) broadcast(r, 'info', x => infoOf(r, x));
   }
 
@@ -180,9 +208,12 @@ function createDuel(store) {
     const now = Date.now(), dt = Math.min(.15, (now - last) / 1000);
     last = now; frame++;
     for (const [id, r] of rooms) {
-      if (!r.clients.size) { if (now - r.empty > 300000) rooms.delete(id); continue; }
+      settleRoom(r);
+      if (!r.clients.size) { if (now - r.empty > 300000 && !r.settling && r.g.settlement !== 'retrying') rooms.delete(id); continue; }
+      const phase = r.g.phase;
       E.tick(r.g, dt);
-      broadcast(r, 'view', c => E.view(r.g, c.p, c.kp));
+      settleRoom(r);
+      if (phase === 'play' || phase !== r.g.phase || frame % 30 === 0) broadcast(r, 'view', c => E.view(r.g, c.p, c.kp));
       if (frame % 30 === 0) broadcast(r, 'info', c => infoOf(r, c));
     }
   }, TICK);
