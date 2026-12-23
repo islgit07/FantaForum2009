@@ -8,6 +8,9 @@ _deploy_stage/
 _stock_work/
 __pycache__/
 
+# WorkBuddy 工作区迁入的本地调试舞台、脚本与素材（含凭据/数据副本，绝不入库）
+_workbench/
+
 # 日志
 *.log
 
