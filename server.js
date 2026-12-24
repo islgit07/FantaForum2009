@@ -4036,8 +4036,8 @@ async function serveAppFile(req, res, filePath) {
 
 /* ---------- 圣诞贺卡 ----------
  * 独立存一份 xmas.json，不动 db.json。每张贺卡 = 一段话 + 至多一张图。
- * 规则：只能给「我关注的人」寄；贺卡只有圣诞节当天（北京时间 12 月 25 日）才能拆开；
- * 图片不走公开的 /files/，而是走下面的鉴权路由——只有收件人本人且到了圣诞节才吐字节，
+ * 规则：只能给「我关注的人」寄；贺卡常驻可拆（2026-12-25 起取消仅圣诞当天限制）；
+ * 图片不走公开的 /files/，而是走下面的鉴权路由——只有收件人本人才吐字节，
  * 免得有人提前扒 URL 偷看。 */
 const XMAS = { cards: [] };
 const XMAS_FILE = path.join(DATA, 'xmas.json');
@@ -4064,13 +4064,13 @@ function saveXmas() {
   }).catch(err => console.error('[xmas] 保存失败:', err.message));
   return xmasQueue;
 }
-/* 圣诞节判定一律按北京时间（UTC+8），不依赖服务器时区。
+/* 圣诞节时间信息按北京时间（UTC+8）；贺卡自 2026-12-25 起常驻可拆，不再限制当天。
  * 测试用：设 FANTA_XMAS_NOW（毫秒时间戳）可伪造「现在」，生产不设即真实时间。 */
 function xmasClock() {
   const now = process.env.FANTA_XMAS_NOW ? Number(process.env.FANTA_XMAS_NOW) : Date.now();
   const bj = new Date(now + 8 * 3600 * 1000);
   const y = bj.getUTCFullYear(), m = bj.getUTCMonth() + 1, d = bj.getUTCDate();
-  const canOpen = (m === 12 && d === 25);
+  const canOpen = true;
   const dayStart = Date.UTC(y, 11, 25) - 8 * 3600 * 1000;          // 今年 12/25 00:00（北京时间）
   const next = now > dayStart + 24 * 3600 * 1000
     ? Date.UTC(y + 1, 11, 25) - 8 * 3600 * 1000
@@ -4108,7 +4108,7 @@ route('GET', /^\/api\/xmas\/overview$/, async (req, res) => {
   });
 });
 
-/* 点进某个人：收到多少张贺卡。圣诞前谁都看不到内容；圣诞当天也只有本人能拿到信封列表。 */
+/* 点进某个人：收到多少张贺卡。贺卡常驻可查，且只有本人能拿到信封列表。 */
 route('GET', /^\/api\/xmas\/person$/, async (req, res, m, url) => {
   const me = xmasUser(req);
   await loadXmas();
@@ -4211,7 +4211,7 @@ route('POST', /^\/api\/xmas\/open$/, async (req, res) => {
   const b = await readJSON(req);
   const card = XMAS.cards.find(c => c.id === String(b.id || ''));
   if (!card || card.to !== me.id) throw httpError(404, '这张贺卡不是寄给你的。');
-  if (!xmasClock().canOpen) throw httpError(403, '贺卡要等到圣诞节当天才能拆。');
+  if (!xmasClock().canOpen) throw httpError(403, '贺卡暂时不能拆。');
   if (!card.openedAt) { card.openedAt = Date.now(); await saveXmas(); }
   const from = DB.users.find(x => x.id === card.from);
   sendJSON(res, 200, {
@@ -4228,7 +4228,7 @@ route('GET', /^\/api\/xmas\/img\/([a-z0-9]+)$/, async (req, res, m) => {
   await loadXmas();
   const card = XMAS.cards.find(c => c.id === m[1]);
   if (!card || card.to !== me.id || !card.img) throw httpError(404, '没有这张图。');
-  if (!xmasClock().canOpen) throw httpError(403, '贺卡要等到圣诞节当天才能拆。');
+  if (!xmasClock().canOpen) throw httpError(403, '贺卡暂时不能拆。');
   let buf;
   try { buf = await fsp.readFile(xmasCardImagePath(card)); } catch { throw httpError(404, '图片不见了。'); }
   const ct = card.img === 'jpg' ? 'image/jpeg' : 'image/' + card.img;

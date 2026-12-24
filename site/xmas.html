@@ -199,13 +199,13 @@
     <p class="stars">✦ ✦ ✦</p>
   </div>
 
-  <div class="mq"><span>★ 圣诞节快乐 ★ 给和你一起泡论坛的人写一张贺卡吧 ★ 所有的贺卡都要等到 12 月 25 日才能拆开 ★ 贺卡里可以贴一张图 ★</span></div>
+  <div class="mq"><span>★ 圣诞节快乐 ★ 给和你一起泡论坛的人写一张贺卡吧 ★ 贺卡随时可以拆开查看 ★ 贺卡里可以贴一张图 ★</span></div>
 
   <div id="view"></div>
 
   <div class="foot">
     <a href="/">← 回到怪啖论坛</a>
-    <p>© 圣诞快乐 · 记得在 12 月 25 日回来拆贺卡</p>
+    <p>© 圣诞快乐 · 贺卡常驻可查，随时回来拆</p>
   </div>
 </div>
 
@@ -243,7 +243,7 @@
     if (!box || !CLOCK) return;
     if (CLOCK.canOpen) {
       const w = box.parentNode;
-      if (w) w.innerHTML = '<p class="xmasday">🎄 圣诞节快乐！</p>';
+      if (w) w.innerHTML = '<p class="xmasday">🎄 贺卡随时可拆</p>';
       return;
     }
     let left = cdBase.left - (Date.now() - cdBase.t0);
@@ -304,7 +304,7 @@
     h += '</div>' +
       '<div class="panel"><h2>我的信箱</h2>' +
       '<p class="line">你收到了 <b class="bignum small">' + ov.mine + '</b> 张圣诞贺卡' +
-      (ov.clock.canOpen ? '，今天可以拆开啦！' : '。') + '</p>' +
+      (ov.clock.canOpen ? '，随时可以拆开！' : '。') + '</p>' +
       (ov.clock.canOpen ? '' : clockHTML({ clock: ov.clock, isMe: true })) +
       '<p style="margin:12px 0 0"><a class="btn green" href="?to=' + encodeURIComponent(ME.id) + '">打开我的信箱</a></p>' +
       '</div>';
@@ -314,10 +314,10 @@
   /* ---------- 某个人的页面 ---------- */
   function clockHTML(d) {
     if (d.clock.canOpen) {
-      return '<p class="xmasday">🎄 今天是圣诞节！' +
-        (d.isMe ? '点下面的信封，把贺卡拆开吧。' : '不过只有本人才能拆开 TA 的贺卡。') + '</p>';
+      return '<p class="xmasday">🎄 贺卡随时可以拆开查看' +
+        (d.isMe ? '，点下面的信封把贺卡拆开吧。' : '，不过只有本人才能拆开 TA 的贺卡。') + '</p>';
     }
-    return '<div class="wait"><p>所有的贺卡都要等到 <b>12 月 25 日</b> 才能拆开。</p>' +
+    return '<div class="wait"><p>贺卡暂时还不能拆开。</p>' +
       '<div class="cd" id="cd">' +
       '<div><b id="cd-d">--</b><i>天</i></div><div><b id="cd-h">--</b><i>时</i></div>' +
       '<div><b id="cd-m">--</b><i>分</i></div><div><b id="cd-s">--</b><i>秒</i></div>' +
@@ -465,7 +465,7 @@
   function bindWriter(p) {
     bindCompose(async (text, image, st) => {
       await api('/api/xmas/send', { to: p.id, text, image });
-      st.textContent = '贺卡寄出去啦！TA 要等到圣诞节才能拆开。';
+      st.textContent = '贺卡寄出去啦！TA 随时可以拆开。';
       setTimeout(() => renderPerson(p.id), 900);
     });
   }
@@ -476,7 +476,7 @@
     let h = '<div class="panel">' +
       '<p class="crumb"><a href="/xmas.html">← 回到关注列表</a></p>' +
       '<h2>群发贺卡 <small>（只寄给你关注的人）</small></h2>' +
-      '<p class="hint">勾好收件人，写一份内容，一次寄给所有人；每人收到的都是独立的一张贺卡，要到 12 月 25 日才能拆开。</p>';
+      '<p class="hint">勾好收件人，写一份内容，一次寄给所有人；每人收到的都是独立的一张贺卡，随时可以拆开。</p>';
     if (!people.length) {
       view.innerHTML = h + '<p class="empty">你还没有关注任何人，没法群发哦。</p></div>';
       return;
@@ -507,7 +507,7 @@
       if (!to.length) throw new Error('至少勾选一位收件人。');
       st.textContent = '正在寄给 ' + to.length + ' 人…';
       const r = await api('/api/xmas/bulk', { to, text, image });
-      st.textContent = '已群发给 ' + r.sent + ' 人！他们要等到圣诞节才能拆开。';
+      st.textContent = '已群发给 ' + r.sent + ' 人！他们随时可以拆开。';
       setTimeout(() => renderList(ov), 1800);
     });
   }
