@@ -2562,10 +2562,6 @@ function withEmojis(html) {
 
 /* 视觉相同、编码不同的玩家名（例如 ⭕️ 带不带变体选择符 FE0F）归到同一组，
    否则同一个人在列表里会被拆成两个分组 */
-function ownerKey(name) {
-  return String(name || '').normalize('NFKC').replace(/[\uFE0E\uFE0F]/g, '').trim();
-}
-
 function renderCharList() {
   const cl = $('#char-list');
   if (!cl) return;
@@ -6393,16 +6389,6 @@ const diState = { targets: [], label: '', dc: 6, mod: 0, sides: 6, count: 1, sid
 let bossPicks = new Set();
 
 /** 游戏模式说明文案 */
-function gmodeHint(mode) {
-  if (mode === 'plotkill') {
-    return '每人 3 点 SAN；每轮结束 -1、受击 -1；归零即被催眠、无法行动。玩家能看到 SAN 在掉和每轮的 -1 提示，但看不到这个开关。';
-  }
-  if (mode === 'dream') {
-    return '开战后进入伪梦神 BOSS 战：一阶段每轮派最多 5 人各掷 1d6 合计拼点；二阶段先由两只傀儡信徒各来一次精神攻击（DC 4，失败 HP-1 且本轮暂停行动），再轮到玩家按顺序攻击傀儡（DC 4，击破一个伪梦神 HP-1 并进入下一回合）；伪梦神归零后每人再掷一次收尾。';
-  }
-  return '普通战斗：按先攻顺序轮流动，用「本轮行动」推送掷骰 / 拼点 / 猜拳。';
-}
-
 /* 攻击：先选目标，掷 1d6 伤害直接扣它的 HP */
 /** 治疗骰：卡主选目标，掷 1d6 回复同等 HP/SAN，真实世界一天一次 */
 function openHealDice(casterId) {
@@ -6502,14 +6488,6 @@ function attackButtons(o) {
 }
 
 /** 解析攻击骰：4d6 → { n:4, sides:6 } */
-function parseAttackExpr(expr) {
-  const m = /^(?:(\d{1,2}))?d(\d{1,4})$/.exec(String(expr || '').trim().toLowerCase());
-  if (!m) return null;
-  const n = Math.max(1, Math.min(20, Number(m[1] || 1) || 1));
-  const sides = Math.max(2, Math.min(1000, Number(m[2]) || 6));
-  return { n, sides };
-}
-
 /** 怪物攻击（拼点）：攻击骰只用于拼点，先亮出来，再由玩家自己掷 1d6 抵挡 */
 function openMonsterAttack(orderId) {
   const cb = state.room.combat;
@@ -7611,7 +7589,6 @@ async function combatAction(path, payload) {
   if (data.error) { toast(data.error); return; }
   /* 只拉增量（几 KB），别每次操作都把 590KB 的全量状态重下一遍 */
   await poll();
-  renderAll(true);
 }
 
 /* =========================================================================
