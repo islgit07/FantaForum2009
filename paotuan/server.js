@@ -678,6 +678,8 @@ const ITEMS = [
   { id: 'icecream', name: '冰淇淋', desc: '堆得高高的冰淇淋，顶上还插着一颗糖', icon: '/items/icecream.webp' },
   { id: 'applecandy', name: '苹果糖', desc: '裹着糖衣的红苹果，咬下去又脆又甜', icon: '/items/applecandy.webp' },
 
+  { id: 'flashlight', name: '手电筒', desc: '一束光，只能照亮前面一点点路', icon: '/items/flashlight.webp' },
+  { id: 'lantern', name: '提灯', desc: '旧提灯晃着昏黄的光，风一吹就要灭', icon: '/items/lantern.webp' },
 ];
 
 
