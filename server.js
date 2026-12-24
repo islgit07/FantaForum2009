@@ -4042,7 +4042,7 @@ async function serveAppFile(req, res, filePath) {
 const XMAS = { cards: [] };
 const XMAS_FILE = path.join(DATA, 'xmas.json');
 const XMAS_IMG_DIR = path.join(FILES, 'xmas');
-const XMAS_TEXT_MAX = 300;                 // 贺卡文字上限
+const XMAS_TEXT_MAX = 800;                 // 贺卡文字上限
 const XMAS_IMG_MAX = 8 * 1024 * 1024;      // 单张贺卡图片上限 8MB（前端会先压缩）
 let xmasLoadP = null, xmasQueue = Promise.resolve();
 function loadXmas() {
