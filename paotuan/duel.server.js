@@ -75,6 +75,13 @@ function createDuel(store, { settle = async () => {} } = {}) {
       return true;
     }
     c.card = String(card || '');
+    c.kp = !!r.dm && r.dm === c.me;
+    if (c.kp) {
+      c.p = null;
+      /* 主持人可能刷新过页面，指令序号从头数：这里跟着归零，否则新序号会被当成过期指令 */
+      if (r.g.fight) r.g.fight.inputSeq = 0;
+      return true;
+    }
     /* 一张角色卡一个参战位：同一个账号的多张卡可以各自进场 */
     let p = card ? g.players.find(x => x.user === c.me && x.card === card)
       : g.players.find(x => x.user === c.me);
@@ -91,6 +98,8 @@ function createDuel(store, { settle = async () => {} } = {}) {
       g.players.push(p);
       added = true;
     }
+    /* 玩家可能刷新过页面，指令序号从头数：这里跟着归零，否则新序号会被当成过期指令 */
+    p.inputSeq = 0;
     if (added || !['play', 'pause'].includes(g.phase)) {
       const picked = card ? ctx.cards.find(x => x.id === card && x.ownerClientId === c.me)
         : ctx.cards.find(x => x.ownerClientId === c.me && !x.isNpc);
@@ -199,7 +208,7 @@ function createDuel(store, { settle = async () => {} } = {}) {
       /* 主持人控制黑球（Boss），玩家控制自己的角色；此前 KP 的 move/attack 一律 403 */
       const actor = c.kp ? r.g.fight : c.p;
       if (!actor) { res.writeHead(403).end('未加入战场'); return; }
-      E.duelAction(r.g, actor, act === 'attack' ? { move: 'attack' } : { dx: body.dx, dy: body.dy }, c.kp);
+      E.duelAction(r.g, actor, act === 'attack' ? { move: 'attack' } : { dx: body.dx, dy: body.dy, seq: body.seq }, c.kp);
     } else {
       res.writeHead(400).end('unknown action'); return;
     }

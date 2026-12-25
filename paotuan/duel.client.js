@@ -1,6 +1,91 @@
 /* 即时战斗内置面板 —— 同文档 Canvas + SSE 状态推送 + POST 动作，无 iframe / 无独立服务 */
 'use strict';
-(() => {
+
+/* ---------- 移动预判：纯计算，不碰 DOM，可在 node 里单独测 ----------
+ * 自己控制的角色本地先按输入走，不等服务器；服务器推回的权威位置只用来「对账」：
+ * 它回传了已执行到的指令序号，就从服务器位置出发，把那之后本地走过的路重放一遍，
+ * 得到服务器将会到达的位置。偏差小就不动，偏差大才平滑校正。 */
+const DUEL_PRED = (() => {
+  const TAU = 90;        // 校正平滑的时间常数（毫秒）
+  const DEAD = 1.5;      // 离对账目标不到这个距离就不校正（像素）
+  const SNAP = 90;       // 偏差超过这个值直接跳到目标（像素）
+  const KEEP = 4000;     // 输入历史、指令发出时间保留多久（毫秒）
+
+  /* 与服务端 walkArena 相同：按方向 × 速度走 dt 毫秒，并夹在场地内 */
+  function walk(x, y, dx, dy, dt, speed, radius) {
+    const k = speed * dt / 1000 / Math.max(1, Math.hypot(dx || 0, dy || 0));
+    return [Math.max(radius, Math.min(760 - radius, x + (dx || 0) * k)),
+      Math.max(radius, Math.min(560 - radius, y + (dy || 0) * k))];
+  }
+
+  let hist = [];           // 输入变化记录 [时间, dx, dy]，按时间升序
+  const sent = new Map();  // 已发出的移动指令序号 → 发出时间
+
+  /** 每帧记一次当前输入；方向没变就不记 */
+  function note(t, dx, dy) {
+    const last = hist[hist.length - 1];
+    if (!last || last[1] !== dx || last[2] !== dy) hist.push([t, dx, dy]);
+    const cut = t - KEEP;
+    while (hist.length > 2 && hist[1][0] < cut) hist.shift();
+    for (const [seq, at] of sent) if (at < cut) sent.delete(seq);
+  }
+  function sentAt(seq, t) { sent.set(seq, t); }
+  /** 从 (x, y) 出发，把本地时间 [from, to] 之间的输入重放一遍 */
+  function replay(x, y, from, to, speed, radius) {
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const end = i + 1 < hist.length ? hist[i + 1][0] : Infinity;
+      if (end <= from) break;
+      const start = Math.max(from, hist[i][0]), stop = Math.min(to, end);
+      if (stop > start) [x, y] = walk(x, y, hist[i][1], hist[i][2], stop - start, speed, radius);
+    }
+    return [x, y];
+  }
+
+  function create(speed, radius) {
+    return { speed, radius, x: 0, y: 0, ok: false, seen: null, tx: 0, ty: 0, fix: false };
+  }
+  function reset(pr) { if (pr) { pr.ok = false; pr.seen = null; pr.fix = false; } }
+  function clear() { hist = []; sent.clear(); }
+
+  /**
+   * 每帧调用。(sx, sy) 是最近一帧服务端位置，snap 是那帧状态对象（用来判断是否来了新的一帧）。
+   * ack / coast 是服务端回传的「已执行到第几号移动指令」和「这条指令已经走了多少毫秒」；
+   * fallback 是拿不到序号时按单程延迟估的回放长度。
+   * live 为假（流断了、暂停、结算）时不预判，平滑跟到服务端位置。
+   */
+  function step(pr, sx, sy, live, snap, t, dt, vx, vy, ack, coast, fallback) {
+    if (pr.seen !== snap) {
+      pr.seen = snap;
+      if (!pr.ok) { pr.x = sx; pr.y = sy; pr.ok = true; pr.fix = false; }
+      else if (live) {
+        /* 对账：服务器位置里已经含有「这条指令发出后、已执行的那一段」，
+         * 从那一刻起把本地走过的路补上去，就是服务器将会到达的位置 */
+        const started = ack ? sent.get(ack) : undefined;
+        const [ex, ey] = replay(sx, sy, started == null ? t - 2 * fallback : started + (coast || 0), t, pr.speed, pr.radius);
+        if (Math.hypot(ex - pr.x, ey - pr.y) > SNAP) { pr.x = ex; pr.y = ey; }
+        pr.tx = ex; pr.ty = ey; pr.fix = true;
+      }
+    }
+    if (!live) {
+      const k = 1 - Math.exp(-dt / 48);
+      pr.x += (sx - pr.x) * k; pr.y += (sy - pr.y) * k;
+      pr.fix = false;
+      return [pr.x, pr.y];
+    }
+    [pr.x, pr.y] = walk(pr.x, pr.y, vx, vy, dt, pr.speed, pr.radius);
+    if (pr.fix) {
+      /* 校正目标和自己按同样的输入前进，剩下的差才是真正要修的偏差 */
+      [pr.tx, pr.ty] = walk(pr.tx, pr.ty, vx, vy, dt, pr.speed, pr.radius);
+      const ex = pr.tx - pr.x, ey = pr.ty - pr.y, d = Math.hypot(ex, ey);
+      if (d <= DEAD) pr.fix = false;
+      else { const k = d > SNAP ? 1 : 1 - Math.exp(-dt / TAU); pr.x += ex * k; pr.y += ey * k; }
+    }
+    return [pr.x, pr.y];
+  }
+  return { create, reset, clear, note, sentAt, step, walk, replay };
+})();
+if (typeof module === 'object' && module.exports) module.exports = DUEL_PRED;
+else (() => {
   const app = document.getElementById('duel-app');
   if (!app) return;
   const $ = id => document.getElementById(id);
@@ -17,7 +102,12 @@
   let ch = '', card = '', es = null, g = null, info = {}, names = {}, online = false;
   let dots = {}, joy = [0, 0], mouseJoy = [0, 0], key = new Set(), last = '', folded = false;
   let finishAt = 0, lastFrameAt = 0, frame = 0, setupEditing = false, lastSent = 0;
-  let movingRequest = false, pendingMove = null;
+  let moveInFlight = 0, pendingMove = null, lastSentVec = [0, 0], moveFails = 0, retryTimer = 0;
+  /* 移动预判：自己的角色 / 主持人手里的黑球各一份；moveSeq 是移动指令序号 */
+  const prMe = DUEL_PRED.create(145, 24), prBall = DUEL_PRED.create(151, 46);
+  let moveSeq = 0, lastMoveOk = 0, attackAt = -1e9, localFx = [];
+  /* 换局 / 断开时清掉预判：下一帧直接落到服务端位置重新开始 */
+  const resetPred = () => { DUEL_PRED.reset(prMe); DUEL_PRED.reset(prBall); localFx = []; };
 
   const active = () => !app.hidden;
   const mine = () => g?.ps.find(p => p[0] === info.id);
@@ -26,24 +116,46 @@
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       /* 带上角色卡：同一账号多张卡在场时，动作落到这张卡的参战位 */
       body: JSON.stringify(Object.assign({ ch: channel, act, card }, extra || {})),
-      signal: AbortSignal.timeout(2000),
-    }).catch(() => {});
+      signal: AbortSignal.timeout(act === 'move' ? 600 : 2000),
+    }).then(r => { if (r && r.ok && act === 'move') lastMoveOk = performance.now(); return r; }).catch(() => {});
   };
-  function flushMove() {
-    if (movingRequest || !pendingMove) return;
+  const MOVE_MAX = 3;   // 同时在途的移动请求上限
+  /* 方向一变就必须立刻发出：晚到一个往返，服务端就多走一段旧方向，对账时会把人拉回去。
+   * 方向没变的保活可以等在途请求回来再发。 */
+  const isTurn = ({ dx, dy }) => Math.hypot(dx - lastSentVec[0], dy - lastSentVec[1]) > .01;
+  function flushMove(urgent) {
+    const now = performance.now();
+    /* 重发要等退避时间；这期间来了新指令就直接顶掉 */
+    if (pendingMove && pendingMove.retryAt && now < pendingMove.retryAt) {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => { retryTimer = 0; flushMove(); }, pendingMove.retryAt - now);
+      return;
+    }
+    if (!pendingMove || moveInFlight >= (urgent ? MOVE_MAX : 1)) return;
     const move = pendingMove;
-    pendingMove = null; movingRequest = true;
-    request('move', move.input, move.channel).finally(() => {
-      movingRequest = false;
+    pendingMove = null; moveInFlight++;
+    /* 序号在真正发出的这一刻才定，对账时要按「发出时间」回放 */
+    move.input.seq = ++moveSeq;
+    DUEL_PRED.sentAt(moveSeq, performance.now());
+    DUEL_PRED.note(performance.now(), move.input.dx, move.input.dy);
+    lastSentVec = [move.input.dx, move.input.dy];
+    const sent = move.input.seq;
+    request('move', move.input, move.channel).then(r => !!(r && r.ok), () => false).then(ok => {
+      moveInFlight--;
+      if (ok) moveFails = 0;
+      /* 这条没发到、之后也没有更新的指令：原样再发一次（尤其是松手，丢了服务端会一直往前走）。
+       * 连续失败就逐步退避，不对着出问题的服务器猛发。 */
+      else if (sent === moveSeq && !pendingMove) {
+        pendingMove = Object.assign(move, { retryAt: performance.now() + Math.min(600, 120 * 2 ** Math.min(moveFails++, 2)) });
+      }
       flushMove();
     });
   }
   const send = (act, extra) => {
     if (!online || !ch) return;
     if (act !== 'move') return request(act, extra);
-    /* 慢网络只保留最新方向（包括松手），不让过时的移动 POST 排队。 */
     pendingMove = { channel: ch, input: extra };
-    flushMove();
+    flushMove(isTurn(extra));
   };
   const stopInput = () => {
     key.clear(); joy = [0, 0]; mouseJoy = [0, 0]; last = '0,0'; lastSent = Date.now();
@@ -135,20 +247,22 @@
     const dt = Math.min(80, t - (arenaPaint.prev || t - 40)); arenaPaint.prev = t;
     const [pvx, pvy] = inputVec();
     const freshInput = g.phase === 'play' && t - lastFrameAt < 250;
-    function lerp(id, x, y, controlled = false, speed = 0, radius = 24) {
+    /* 预判只在状态流正常、移动指令也发得出去时生效；断流就回到跟着服务端位置走。
+     * 刚起步时请求还在途，也算发得出去，否则起步要等一个往返才开始预判。 */
+    const predLive = freshInput && online && !folded && (!pvx && !pvy || moveInFlight > 0 || t - lastMoveOk < 700);
+    DUEL_PRED.note(t, pvx, pvy);
+    const pred = (pr, sx, sy) => DUEL_PRED.step(pr, sx, sy, predLive, g, t, dt, pvx, pvy, b.ack, b.coast, 30);
+    function lerp(id, x, y) {
       const a = dots[id] ??= [x, y], k = 1 - Math.exp(-dt / 48);
-      /* 按速度和帧间隔前进，再平滑校正至服务端位置；换向/松手不会增减固定偏移。 */
-      if (controlled && freshInput) {
-        const step = speed * dt / 1000 / Math.max(1, Math.hypot(pvx, pvy));
-        a[0] += pvx * step; a[1] += pvy * step;
-      }
       a[0] += (x - a[0]) * k; a[1] += (y - a[1]) * k;
-      a[0] = Math.max(radius, Math.min(760 - radius, a[0]));
-      a[1] = Math.max(radius, Math.min(560 - radius, a[1]));
+      a[0] = Math.max(24, Math.min(736, a[0]));
+      a[1] = Math.max(24, Math.min(536, a[1]));
       return a;
     }
-    const [x, y] = lerp(0, b.x, b.y, kp && !b.auto && !b.wind, 151, 46);
-    const points = g.ps.map(v => [v, ...lerp(v[0], v[1], v[2], !kp && v === p && v[7] && !v[9], 145)]);
+    /* 黑球：主持人手动控制时走预判；托管 / 蓄力 / 玩家视角照旧平滑 */
+    const [x, y] = kp && !b.auto && !b.wind ? pred(prBall, b.x, b.y) : lerp(0, b.x, b.y);
+    /* 别人的角色永远平滑；自己活着且没倒下时走预判 */
+    const points = g.ps.map(v => [v, ...(v === p && v[7] && !v[9] && !kp ? pred(prMe, v[1], v[2]) : lerp(v[0], v[1], v[2]))]);
     const target = points.find(([v]) => v === p && !p[9]);
     const fx = target ? target[1] : x, fy = target ? target[2] : y;
     const top = h < 300 ? 30 : 42, ah = h - top;
@@ -203,6 +317,12 @@
       label(tag, u, yy, tint, 14);
       rect(u - 20, yy + 5, 40, 5, '#becbd4'); rect(u - 20, yy + 5, 40 * v[3] / (v[11] || 8), 5, v[3] <= 2 ? '#ec6457' : '#15a88b');
       q.restore();
+    }
+    /* 出手即时反馈：结果要等服务器掷骰，先在自己位置闪一圈 */
+    for (let i = localFx.length - 1; i >= 0; i--) {
+      const [u, v, t0] = localFx[i], age = (t - t0) / 1000;
+      if (age > .3) { localFx.splice(i, 1); continue; }
+      circle(u, v, 24 + age * 90, 'rgba(0,134,191,' + (.7 * (1 - age / .3)).toFixed(3) + ')', 3);
     }
     q.restore();
     const lanes = [];
@@ -280,10 +400,12 @@
       : p?.[9] ? '观战中' : danger ? '快离开红圈' : !b.near ? '靠近黑球' : b.cd ? '移动躲避' : '可以攻击');
     $('cue').classList.toggle('danger', !!danger);
     T('dice', b.roll ? ('1D6=' + b.roll + ' · ' + b.last) : '1D6 ≥ ' + b.dc);
-    D('attack', !!b.cd || (kp ? b.auto : !!p?.[9] || !b.near));
+    /* 刚出手、服务器的冷却还没推回来之前，按钮先按住不放开 */
+    const holding = !b.cd && performance.now() - attackAt < 350;
+    D('attack', !!b.cd || holding || (kp ? b.auto : !!p?.[9] || !b.near));
     const rd = (100 - 100 * b.cd / (10 * b.duration)) + '%';
     if ($('attack').style.getPropertyValue('--ready') !== rd) $('attack').style.setProperty('--ready', rd);
-    T('attack', kp ? (b.auto ? '自动' : b.cd ? (b.cd / 10).toFixed(1) + 's' : '冲击') : p?.[9] ? '倒下' : b.cd ? (b.cd / 10).toFixed(1) + 's' : '攻击');
+    T('attack', kp ? (b.auto ? '自动' : b.cd ? (b.cd / 10).toFixed(1) + 's' : '冲击') : p?.[9] ? '倒下' : b.cd ? (b.cd / 10).toFixed(1) + 's' : holding ? '出手…' : '攻击');
   }
 
   function ui() {
@@ -347,7 +469,12 @@
   app.addEventListener('pointerdown', e => {
     if (!e.target.closest?.('input,textarea,select,[contenteditable]')) blurInput();
   });
-  const attack = () => { if ($('attack').disabled) return; blurInput(); send('attack'); };
+  const attack = () => {
+    if ($('attack').disabled) return;
+    blurInput(); send('attack');
+    attackAt = performance.now();
+    if (prMe.ok) localFx.push([prMe.x, prMe.y, attackAt]);
+  };
   $('attack').onpointerdown = e => { e.preventDefault(); attack(); };
   $('auto').onclick = () => send('auto');
   $('start').onclick = () => send(g?.phase === 'pause' ? 'resume' : 'start', {
@@ -419,6 +546,8 @@
     online = false; g = null;
     app.hidden = true;
     dots = {}; finishAt = 0; arenaPaint.prev = 0;
+    resetPred(); DUEL_PRED.clear(); moveSeq = 0;
+    pendingMove = null; lastSentVec = [0, 0]; moveFails = 0; clearTimeout(retryTimer); retryTimer = 0;
   }
   function open(opts) {
     const chId = String(opts.channel || ''), cardId = String(opts.cardId || ''), meta = opts.meta || {};
@@ -454,7 +583,7 @@
         && a.fight.fx.some(x => x[5] === a.left);
       if (finalHit) { finishAt = lastFrameAt + 1050; setTimeout(() => { if (online && finishAt && performance.now() >= finishAt) { finishAt = 0; ui(); } }, 1070); }
       else if (a.phase !== g?.phase) finishAt = 0;
-      if (g?.phase !== a.phase) { stopInput(); dots = {}; }
+      if (g?.phase !== a.phase) { stopInput(); dots = {}; resetPred(); DUEL_PRED.clear(); }
       g = a; ui();
     });
     es.addEventListener('full', e => {
@@ -465,5 +594,8 @@
     });
     es.onerror = () => { online = false; T('net', '连接中…'); };
   }
-  window.DuelPanel = { open, close, active, fold: v => { folded = !!v; if (v) stopInput(); } };
+  /* snapshot：只读的当前状态，排查手感问题时可以在控制台看 */
+  window.DuelPanel = { open, close, active, fold: v => { folded = !!v; if (v) stopInput(); },
+    snapshot: () => ({ phase: g?.phase || '', online, kp: !!info.kp, seq: moveSeq, ack: g?.fight?.ack || 0, coast: g?.fight?.coast || 0,
+      me: prMe.ok ? [prMe.x, prMe.y] : null, server: mine()?.slice(1, 3) || null }) };
 })();

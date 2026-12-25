@@ -9,12 +9,12 @@ const reach = 190 / 4, orbRadius = 46;
 
 function fresh() {
   return {
-    phase: 'wait', aborted: false, left: 90, duration: 90, started: 0,
+    phase: 'wait', aborted: false, left: 90, duration: 90, started: 0, tickedAt: 0,
     enemy: '未知怪谈', players: [], fight: null, maxPlayers: 10, id: '', result: null, settlement: '',
   };
 }
 function resetPlayer(p) {
-  Object.assign(p, { x: 380, y: 480, hp: 8, max: 8, dx: 0, dy: 0, cd: 0, input: 0, score: 0, ghost: false });
+  Object.assign(p, { x: 380, y: 480, hp: 8, max: 8, dx: 0, dy: 0, cd: 0, input: 0, inputSeq: 0, inputAt: 0, turnAt: 0, prevDx: null, prevDy: null, score: 0, ghost: false });
 }
 function prepare(p, c) {
   p.portrait = c?.id || ''; p.avatar = c?.avatar || '';
@@ -46,14 +46,24 @@ function start(g, options = {}, cards = []) {
     max, hp: max, bossCD: num(options.bossCD, 1, 60, 5),
     playerCD: num(options.playerCD, 1, 60, 5), timer: 0,
     damage: num(options.damage, 1, 99, 1), dc: num(options.dc, 1, 6, 4),
-    auto: !!options.auto, roll: 0, last: '', timed: limit > 0,
+    auto: !!options.auto, roll: 0, last: '', timed: limit > 0, inputSeq: 0, inputAt: 0, turnAt: 0, prevDx: null, prevDy: null,
   };
   setupArena(g);
 }
-function walkArena(o, dt, speed, r) {
-  const k = speed * dt / Math.max(1, Math.hypot(o.dx || 0, o.dy || 0));
-  o.x = clamp(o.x + (o.dx || 0) * k, r, 760 - r);
-  o.y = clamp(o.y + (o.dy || 0) * k, r, 560 - r);
+function moveBy(o, dt, speed, r, dx, dy) {
+  const k = speed * dt / Math.max(1, Math.hypot(dx || 0, dy || 0));
+  o.x = clamp(o.x + (dx || 0) * k, r, 760 - r);
+  o.y = clamp(o.y + (dy || 0) * k, r, 560 - r);
+}
+function walkArena(o, dt, speed, r) { moveBy(o, dt, speed, r, o.dx, o.dy); }
+/** 走 [from, to]（毫秒时间戳）这一段；中途换了方向就按换向时刻分成两段，前段旧方向、后段新方向 */
+function walkSince(o, from, to, speed, r) {
+  const turn = o.turnAt || 0;
+  if (turn > from && turn < to && o.prevDx != null) {
+    moveBy(o, (turn - from) / 1000, speed, r, o.prevDx, o.prevDy);
+    moveBy(o, (to - turn) / 1000, speed, r, o.dx, o.dy);
+  } else walkArena(o, (to - from) / 1000, speed, r);
+  o.turnAt = 0;
 }
 function spawnArena(p, i, n) {
   const theta = Math.PI / 2 + Math.PI * 2 * i / n;
@@ -85,7 +95,18 @@ function duelAction(g, p, a, kp) {
   if (kp && a.move === 'auto') { b.auto = !b.auto; b.dx = b.dy = 0; return; }
   if (kp && b.auto) return;
   if (Number.isFinite(a.dx) && Number.isFinite(a.dy)) {
-    o.dx = clamp(a.dx, -1, 1); o.dy = clamp(a.dy, -1, 1); o.input = Date.now();
+    const now = Date.now();
+    /* 换向不等在途请求，并发时可能乱序到达：序号不比已执行的新，就是过期指令，丢掉 */
+    const seq = Number(a.seq);
+    if (Number.isFinite(seq)) {
+      if (seq <= (o.inputSeq || 0)) return;
+      o.inputSeq = seq;
+    }
+    /* 上一条指令还没参与过移动时，此刻生效的仍是更早那个方向，换向分段要以它为准 */
+    if (!(o.turnAt > (g.tickedAt || 0))) { o.prevDx = o.dx; o.prevDy = o.dy; }
+    o.dx = clamp(a.dx, -1, 1); o.dy = clamp(a.dy, -1, 1); o.input = now; o.turnAt = now;
+    /* 记下到达时刻，随状态推回去给客户端对账（客户端预判用） */
+    o.inputAt = now;
   }
   if (a.move !== 'attack') return;
   if (kp) { strike(b); return; }
@@ -100,13 +121,13 @@ function duelAction(g, p, a, kp) {
   b.fx.push([p.id, p.x | 0, p.y | 0, r, dmg, g.left, b.x | 0, b.y | 0, !!reversed]);
   if (!b.hp) g.phase = 'won';
 }
-function duelTick(g, dt, live) {
-  const b = g.fight, now = Date.now();
+function duelTick(g, dt, live, from) {
+  const b = g.fight, now = g.tickedAt, to = from + dt * 1000;
   b.fx = b.fx.filter(e => e[5] - g.left < 1.35);
   for (const p of live) {
     p.cd = Math.max(0, p.cd - dt);
     if (now - p.input > 480) p.dx = p.dy = 0;
-    walkArena(p, dt, 145, 24);
+    walkSince(p, from, to, 145, 24);
   }
   b.timer = Math.max(0, b.timer - dt);
   if (b.wind > 0) {
@@ -120,7 +141,7 @@ function duelTick(g, dt, live) {
       b.dy = length > 72 ? (near.y - b.y) / length : 0;
       if (length < 108) strike(b);
     } else if (now - b.input > 360) b.dx = b.dy = 0;
-    if (!b.wind) walkArena(b, dt, b.auto ? 150 : 151, orbRadius);
+    if (!b.wind) walkSince(b, from, to, b.auto ? 150 : 151, orbRadius);
   }
   for (let i = 0; i < live.length; i++) {
     const p = live[i];
@@ -136,20 +157,25 @@ function duelTick(g, dt, live) {
 }
 function tick(g, dt) {
   if (g.phase !== 'play') return;
+  const now = Date.now(), from = g.tickedAt || now - dt * 1000;
+  g.tickedAt = now;
   const live = g.players.filter(p => p.online && !p.ghost);
   if (!live.length) { g.phase = 'lost'; return; }
   g.left = Math.max(0, g.left - dt);
   if (!g.left && !(g.fight && !g.fight.timed)) { g.phase = 'lost'; return; }
-  duelTick(g, dt, live);
+  duelTick(g, dt, live, from);
 }
 function duelView(g, me, kp) {
   const b = g.fight; if (!b) return null;
+  const o = kp ? b : me;
   return {
     x: Math.round(b.x), y: Math.round(b.y), wind: b.wind, fx: b.fx, reach, radius: b.radius,
     near: me && inRange(me, b), hp: b.hp, max: b.max, auto: b.auto,
     dc: kp ? b.dc : me?.dc, roll: kp ? b.roll : me?.roll, last: kp ? b.last : me?.last,
     buff: me?.buff, reverse: me?.reverse, maxHp: me?.max,
     cd: Math.ceil((kp ? b.timer : me?.cd || 0) * 10), duration: kp ? b.bossCD : b.playerCD,
+    /* ack = 已执行到的移动指令序号，coast = 这条指令已经走了多少毫秒（客户端预判对账用） */
+    ack: o?.inputSeq || 0, coast: o?.inputAt ? Math.max(0, (g.tickedAt || Date.now()) - o.inputAt) : 0,
   };
 }
 function view(g, me, kp) {
