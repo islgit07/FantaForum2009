@@ -99,7 +99,7 @@ else (() => {
     if (stroke) { q.strokeStyle = col; q.lineWidth = stroke; q.stroke(); } else { q.fillStyle = col; q.fill(); }
   };
 
-  let ch = '', card = '', es = null, g = null, info = {}, names = {}, online = false;
+  let ch = '', card = '', me = '', es = null, g = null, info = {}, names = {}, online = false;
   let dots = {}, joy = [0, 0], mouseJoy = [0, 0], key = new Set(), last = '', folded = false;
   let finishAt = 0, lastFrameAt = 0, frame = 0, setupEditing = false, lastSent = 0;
   let moveInFlight = 0, pendingMove = null, lastSentVec = [0, 0], moveFails = 0, retryTimer = 0;
@@ -114,8 +114,9 @@ else (() => {
   const request = (act, extra, channel = ch) => {
     return fetch('/api/duel/action?ch=' + encodeURIComponent(channel), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      /* 带上角色卡：同一账号多张卡在场时，动作落到这张卡的参战位 */
-      body: JSON.stringify(Object.assign({ ch: channel, act, card }, extra || {})),
+      /* 带上角色卡：同一账号多张卡在场时，动作落到这张卡的参战位。
+       * 带上页面账号：页面上切过号时，服务端按这个账号认人（和跑团桌其它接口一致） */
+      body: JSON.stringify(Object.assign({ ch: channel, act, card, me }, extra || {})),
       signal: AbortSignal.timeout(act === 'move' ? 600 : 2000),
     }).then(r => { if (r && r.ok && act === 'move') lastMoveOk = performance.now(); return r; }).catch(() => {});
   };
@@ -551,10 +552,12 @@ else (() => {
   }
   function open(opts) {
     const chId = String(opts.channel || ''), cardId = String(opts.cardId || ''), meta = opts.meta || {};
+    /* me = 跑团桌页面当前的账号（切号后会变），每次请求都带上 */
+    const meId = String(opts.me || '');
     if (!chId) return;
-    if (es && ch === chId && card === cardId) { app.hidden = false; return; }
+    if (es && ch === chId && card === cardId && me === meId) { app.hidden = false; return; }
     close();
-    ch = chId; card = cardId; app.hidden = false;
+    ch = chId; card = cardId; me = meId; app.hidden = false;
     const pairs = [['enemy', 'enemy'], ['hp', 'bossHP'], ['dc', 'dc'], ['damage', 'damage'],
       ['bossCD', 'bossCD'], ['playerCD', 'playerCD'], ['time', 'fightTime'], ['maxPlayers', 'maxPlayers']];
     for (const [k, id] of pairs) if (meta[k] !== undefined && meta[k] !== null && meta[k] !== '' && $(id)) $(id).value = meta[k];
@@ -571,7 +574,8 @@ else (() => {
         + ' · ' + (Number(meta.time) > 0 ? meta.time + ' 秒' : '不限时') + '。');
     }
     T('net', '连接中…'); T('online-label', '当前在线'); T('seats', '');
-    es = new EventSource('/api/duel/stream?ch=' + encodeURIComponent(ch) + '&card=' + encodeURIComponent(card));
+    es = new EventSource('/api/duel/stream?ch=' + encodeURIComponent(ch) + '&card=' + encodeURIComponent(card)
+      + (me ? '&me=' + encodeURIComponent(me) : ''));
     es.addEventListener('info', e => {
       info = JSON.parse(e.data); names = Object.fromEntries(info.names || []); online = true;
       ui();
@@ -596,6 +600,6 @@ else (() => {
   }
   /* snapshot：只读的当前状态，排查手感问题时可以在控制台看 */
   window.DuelPanel = { open, close, active, fold: v => { folded = !!v; if (v) stopInput(); },
-    snapshot: () => ({ phase: g?.phase || '', online, kp: !!info.kp, seq: moveSeq, ack: g?.fight?.ack || 0, coast: g?.fight?.coast || 0,
+    snapshot: () => ({ phase: g?.phase || '', online, account: me, kp: !!info.kp, seq: moveSeq, ack: g?.fight?.ack || 0, coast: g?.fight?.coast || 0,
       me: prMe.ok ? [prMe.x, prMe.y] : null, server: mine()?.slice(1, 3) || null }) };
 })();

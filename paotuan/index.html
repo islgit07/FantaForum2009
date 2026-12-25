@@ -8138,7 +8138,8 @@ function bindGlobal() {
     const fw = (typeof focusedWin === 'function') ? focusedWin() : null;
     const selCard = String(cardId || (fw && fw.identity) || '');
     const meta = inviteMeta && typeof inviteMeta === 'object' ? inviteMeta : {};
-    window.DuelPanel?.open({ channel: wardChannel, cardId: selCard, meta });
+    /* 带上页面当前账号：切号后进场按新账号认人（是主持人还是玩家由它决定） */
+    window.DuelPanel?.open({ channel: wardChannel, cardId: selCard, meta, me: state.me });
     wardBar();
     wardTimer = setInterval(wardBar, 650);
     wardShow(true);
@@ -9013,6 +9014,6 @@ boot();
   window.addEventListener("focus", function(){ setEye(true); });
 })();
 </script>
-<script src="duel.client.js?v=7"></script>
+<script src="duel.client.js?v=8"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 const E = require('./duel.engine');
 const TICK = 30;
 
-function createDuel(store, { settle = async () => {} } = {}) {
+function createDuel(store, { settle = async () => {}, canonAccount = v => String(v == null ? '' : v) } = {}) {
   const rooms = new Map();
 
   async function context(chId) {
@@ -69,11 +69,6 @@ function createDuel(store, { settle = async () => {} } = {}) {
 
   function join(r, c, card, ctx) {
     const g = r.g;
-    c.kp = !!r.dm && r.dm === c.me;
-    if (c.kp) {
-      c.p = null;
-      return true;
-    }
     c.card = String(card || '');
     c.kp = !!r.dm && r.dm === c.me;
     if (c.kp) {
@@ -121,7 +116,23 @@ function createDuel(store, { settle = async () => {} } = {}) {
 
   async function handle(req, res, url, forumPlayer) {
     const p = url.pathname;
-    const me = String(forumPlayer || '').trim();
+    const isAction = p === '/api/duel/action' && req.method === 'POST';
+    let body = {};
+    if (isAction) {
+      try {
+        const raw = await new Promise((ok, no) => {
+          let s = '';
+          req.on('data', d => { s += d; if (s.length > 8192) no(new Error('too large')); });
+          req.on('end', () => ok(s));
+          req.on('error', no);
+        });
+        body = JSON.parse(raw);
+      } catch { res.writeHead(400).end('bad json'); return; }
+      if (!body || typeof body !== 'object') body = {};
+    }
+    /* 身份：页面上切过号就按页面账号算（和跑团桌其它接口一致），页面没带账号才用论坛登录头。
+     * 否则主持人切到别的号进场，仍会被当成主持人而不是玩家。 */
+    const me = canonAccount(isAction ? body.me : url.searchParams.get('me')) || canonAccount(forumPlayer);
     if (!me) { res.writeHead(403).end('未登录'); return; }
     const chId = String(url.searchParams.get('ch') || 'main');
     const cached = rooms.get(chId);
@@ -158,19 +169,8 @@ function createDuel(store, { settle = async () => {} } = {}) {
       return;
     }
 
-    if (p !== '/api/duel/action' || req.method !== 'POST') return false;
+    if (!isAction) return false;
     /* ---- POST 动作 ---- */
-    let body = {};
-    try {
-      const raw = await new Promise((ok, no) => {
-        let s = '';
-        req.on('data', d => { s += d; if (s.length > 8192) no(new Error('too large')); });
-        req.on('end', () => ok(s));
-        req.on('error', no);
-      });
-      body = JSON.parse(raw);
-    } catch { res.writeHead(400).end('bad json'); return; }
-
     const act = String(body.act || '');
     const isKp = !!r.dm && r.dm === me;
     /* 动作要落到发请求的那张卡的连接上（同一账号可能同时有多张卡在场） */

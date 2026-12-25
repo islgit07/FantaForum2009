@@ -1162,7 +1162,10 @@ class PgStore {
 const store = USE_DB ? new PgStore() : new FileStore(STORE_FILE);
 const { createDuel } = require('./duel.server');
 const { createDuelSettlement } = require('./duel.settlement');
-const duel = createDuel(store, { settle: createDuelSettlement({ store, appendMessage, normalizeCharacter }) });
+const duel = createDuel(store, {
+  settle: createDuelSettlement({ store, appendMessage, normalizeCharacter }),
+  canonAccount,
+});
 const DM_IMAGE_DIR = path.join(STORE_DIR, 'dm-images');
 
 /* ---------------- 账号名归一：⭕️maru⭕️ → maru ----------------
@@ -5941,6 +5944,15 @@ function decodeForumHeader(raw) {
   return canonAccount(out);
 }
 
+/**
+ * 跑团桌的认人规则：页面上切过号就按页面账号算，页面没带账号才用论坛登录头。
+ * 谁是主持人、哪张角色卡归谁，全都按这个账号判。只按登录头判的话，
+ * 主持人切到别的号进场仍会被当成主持人。
+ */
+function pageAccount(forumPlayer, claimed) {
+  return canonAccount(String(claimed == null ? '' : claimed)) || canonAccount(forumPlayer);
+}
+
 async function handleApi(req, res, url) {
   const p = url.pathname;
   const q = url.searchParams;
@@ -5954,7 +5966,7 @@ async function handleApi(req, res, url) {
     const channel = String(q.get('channel') || 'main');
     const ch = room.channels.find((c) => c.id === channel);
     if (!ch) throw httpError(404, '频道不存在');
-    const me = forumPlayer || String(q.get('me') || '');
+    const me = pageAccount(forumPlayer, q.get('me'));
     const dm = dmIdOf(room, channel);
     if (!dm || dm !== me) throw httpError(403, '只有本频道主持人可以发图');
     const LIMIT = 12 * 1024 * 1024;
