@@ -293,6 +293,10 @@
   .lot-tally{font-size:11px;color:var(--dim2)}
   .atk-k{font-size:10.5px;color:var(--dim2);flex:0 0 auto;width:26px}
   .atk-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  /* 报名卡：多角色卡时每张卡一个按钮，纵向排开 */
+  .atk-row.lot-own{flex-direction:column}
+  .rps-btns.own{flex-wrap:wrap}
+  .rps-btns.own .rps-who{margin-right:auto;align-self:center}
   .atk-row button{
     padding:2px 9px;font-size:11.5px;border-radius:5px;cursor:pointer;
     border:1px solid rgba(216,166,87,.45);background:rgba(216,166,87,.1);color:var(--amber);
@@ -3129,7 +3133,8 @@ class ChatWindow {
         const lwin = lwid ? state.windows.find((x) => x.id === lwid) : null;
         const r = await api('/api/lottery/join', {
           seq: Number(lotJoin.dataset.lotjoin),
-          cardId: (lwin && lwin.identity) || lotJoin.dataset.card || '',
+          /* 按钮上写明角色卡就用那张（一张卡独立报名一次）；没写则用点击所在窗格选中的卡 */
+          cardId: lotJoin.dataset.card || (lwin && lwin.identity) || '',
           clientId: state.me,
         });
         if (r.error) {
@@ -3289,6 +3294,7 @@ class ChatWindow {
           seq: Number(roundRps.dataset.roundRps),
           clientId: state.me,
           hand: roundRps.dataset.hand,
+          characterId: roundRps.dataset.cid || undefined,
         });
         if (r.error) { toast(r.error); roundRps.disabled = false; return; }
         await reloadAll();
@@ -3334,6 +3340,7 @@ class ChatWindow {
         const r = await api('/api/combat/round/join', {
           seq: Number(roundJoin.dataset.roundJoin),
           clientId: state.me,
+          characterId: roundJoin.dataset.cid || undefined,
         });
         if (r.error) {
           toast(r.error);
@@ -3377,6 +3384,7 @@ class ChatWindow {
           seq: Number(rpsBtn.dataset.rps),
           clientId: state.me,
           hand: rpsBtn.dataset.hand,
+          characterId: rpsBtn.dataset.cid || undefined,
         });
         if (r.error) {
           toast(r.error);
@@ -3394,11 +3402,12 @@ class ChatWindow {
         e.stopPropagation();
         diRollBtn.disabled = true;
         const rollPayload = { seq: Number(diRollBtn.dataset.diroll), clientId: state.me };
-        const dpane = diRollBtn.closest('.win');
-        const dwid = dpane && dpane.dataset.wid;
-        const dwin = dwid ? state.windows.find((x) => x.id === dwid) : null;
-        if (diRollBtn.dataset.diopen === '1' && dwin && dwin.identity) rollPayload.characterId = dwin.identity;
-        else if (diRollBtn.dataset.dichar) rollPayload.characterId = diRollBtn.dataset.dichar;
+        /* 按钮上写明角色卡就用那张（一张卡独立报名一次）；没写则用点击所在窗格选中的卡 */
+        const diPane = diRollBtn.closest('.win');
+        const diWid = diPane && diPane.dataset.wid;
+        const dwin = diWid ? state.windows.find((x) => x.id === diWid) : null;
+        if (diRollBtn.dataset.dichar) rollPayload.characterId = diRollBtn.dataset.dichar;
+        else if (diRollBtn.dataset.diopen === '1' && dwin && dwin.identity) rollPayload.characterId = dwin.identity;
         const r = await api('/api/diceinvite/roll', rollPayload);
         if (r.error) { toast(r.error); diRollBtn.disabled = false; return; }
         await reloadAll();
@@ -3417,6 +3426,7 @@ class ChatWindow {
         const r = await api('/api/contest/join', {
           seq: Number(joinBtn.dataset.join),
           clientId: state.me,
+          characterId: joinBtn.dataset.cid || undefined,
         });
         if (r.error) {
           toast(r.error);
@@ -5191,12 +5201,24 @@ function diceHtml(meta, seq, m) {
     const selDone = selCard ? done.has(String(selCard.refId)) : false;
     let joinBtn = '';
     if (!result) {
-      if (selCard && !selDone) {
-        joinBtn = `<button class="lot-join" data-lotjoin="${Number(seq)}" data-card="${esc(selCard.refId)}">用「${esc(selCard.name)}」报名</button>`;
-      } else if (selDone) {
-        joinBtn = '<span class="chip ok">当前角色卡已报名</span>';
+      if (isDmOf(lotCh)) {
+        /* 主持人：沿用窗格选中的卡 */
+        if (selCard && !selDone) {
+          joinBtn = `<button class="lot-join" data-lotjoin="${Number(seq)}" data-card="${esc(selCard.refId)}">用「${esc(selCard.name)}」报名</button>`;
+        } else if (selDone) {
+          joinBtn = '<span class="chip ok">当前角色卡已报名</span>';
+        } else {
+          joinBtn = '<span class="chip">先在下方选一张角色卡，再点报名</span>';
+        }
       } else {
-        joinBtn = '<span class="chip">先在下方选一张角色卡，再点报名</span>';
+        /* 玩家：我名下每张还没报名的卡各出一个按钮，一张卡独立报名一次 */
+        const mine = pool.filter((t) => String(t.owner || '') === String(state.me));
+        const left = mine.filter((t) => !done.has(String(t.refId)));
+        joinBtn = !mine.length
+          ? '<span class="chip">你的角色卡不在这次报名名单里</span>'
+          : left.length
+            ? left.map((t) => `<button class="lot-join" data-lotjoin="${Number(seq)}" data-card="${esc(t.refId)}">用「${esc(t.name)}」报名</button>`).join('')
+            : '<span class="chip ok">你的角色卡都已报名</span>';
       }
     }
 
@@ -5213,7 +5235,7 @@ function diceHtml(meta, seq, m) {
       const tally = `<span class="lot-tally">${stopTxt}${drawTxt} · 已报 ${done.size} 人${closeNum > 0 ? ` / ${closeNum}` : ''}</span>`;
       const close = isDmOf(channelOf(msgObj)) && done.size
         ? `<button class="lot-close" data-lotclose="${Number(seq)}">${draw > 0 ? '截止并随机抽取 →' : '截止并公布名单 →'}</button>` : '';
-      foot = `${entrantRows ? `<div class="atk-row">${entrantRows}</div>` : ''}${tally}${joinBtn ? `<div class="atk-row">${joinBtn}</div>` : ''}${close}`;
+      foot = `${entrantRows ? `<div class="atk-row">${entrantRows}</div>` : ''}${tally}${joinBtn ? `<div class="atk-row lot-own">${joinBtn}</div>` : ''}${close}`;
     }
     return `<div class="dice-card invite">
       <div class="dc-head"><span class="dc-label">${esc(meta.title || '随机抽选')}</span>
@@ -5355,15 +5377,11 @@ function diceHtml(meta, seq, m) {
         ? (dmLeft ? '<span class="chip">点名字后面的「代掷」可代人掷；赌徒掷完要点「保留本次 / 再骰一次」</span>' : '')
         : myPending
           ? '<span class="chip">请在名字后面选「再骰一次」或「保留本次」</span>'
-          : myJoinLeft
-            ? (mode === 'rps'
-              ? `<div class="rps-btns">
-                  <button data-round-rps="${Number(seq)}" data-hand="rock">✊ 石头</button>
-                  <button data-round-rps="${Number(seq)}" data-hand="paper">✋ 布</button>
-                  <button data-round-rps="${Number(seq)}" data-hand="scissors">✌️ 剪刀</button>
-                </div>`
-              : `<button class="ci-join" data-round-join="${Number(seq)}">掷骰 · 参与本轮 →</button>`)
-            : (meDone ? '<span class="chip ok">你已参与</span>' : '');
+        : myJoinLeft
+          ? (mode === 'rps'
+            ? rpsOwnRows('data-round-rps', seq, myTargets.filter((t) => !entryOf(t.refId)))
+            : myTargets.filter((t) => !entryOf(t.refId)).map((t) => `<button class="ci-join" data-round-join="${Number(seq)}" data-cid="${esc(t.refId)}">用「${esc(t.name)}」掷骰 · 参与本轮 →</button>`).join(''))
+          : (meDone ? '<span class="chip ok">你已参与</span>' : '');
 
     const headLabel = (meta.label && meta.label !== modeCn)
       ? `第 ${Number(meta.round) || 1} 轮 · ${esc(meta.label)}`
@@ -5511,7 +5529,7 @@ function diceHtml(meta, seq, m) {
       .map((x) => String(x.meta.characterId || '')));
     const isDc = meta.judge === 'dc';
     const myTargets = targets.filter((t) => t.owner === state.me);
-    const mineLeft = myTargets.some((t) => !done.has(t.refId));
+    const mineLeftList = myTargets.filter((t) => !done.has(t.refId));
     const dmLeft = isDm() && targets.some((t) => !done.has(t.refId));
     /* 只有「我名下所有参战卡都掷过了」才算已参加 */
     const meDone = myTargets.length > 0 && myTargets.every((t) => done.has(t.refId));
@@ -5523,11 +5541,14 @@ function diceHtml(meta, seq, m) {
       ? `<span class="dark-hint">难度 DC ${meta.dc}</span>`
       : `<span class="dark-hint">玩家各掷 1d6 vs 系统 ${esc(sysDiceText(meta))}</span>`;
     const allDone = targets.every((t) => done.has(t.refId));
+    /* 玩家：我名下每张还没掷的卡各出一个按钮，一张卡独立参与一次 */
     const action = allDone
       ? '<span class="chip ok">都掷完了</span>'
       : meDone
         ? '<span class="chip ok">你已参加</span>'
-        : ((mineLeft || dmLeft) ? `<button class="ci-join" data-join="${Number(seq)}">掷骰 · 参加拼点 →</button>` : '');
+        : isDm()
+          ? (dmLeft ? `<button class="ci-join" data-join="${Number(seq)}">掷骰 · 参加拼点 →</button>` : '')
+          : mineLeftList.map((t) => `<button class="ci-join" data-join="${Number(seq)}" data-cid="${esc(t.refId)}">用「${esc(t.name)}」掷骰 · 参加拼点 →</button>`).join('');
     return `<div class="dice-card invite">
       <div class="dc-head"><span class="dc-label">${esc(meta.label || '对抗')}${isDc ? '判定' : '拼点'}</span>
         <span class="chip atk">战斗骰</span>
@@ -5556,8 +5577,6 @@ function diceHtml(meta, seq, m) {
     const targets = Array.isArray(meta.targets) && meta.targets.length
       ? meta.targets : (meta.target && meta.target.refId ? [meta.target] : []);
     const doneOf = (t) => results.some((x) => String(x.meta.characterId) === String(t.refId));
-    const myPending = targets.find((t) => t.owner && t.owner === state.me && String(t.refId) === selId && !doneOf(t))
-      || targets.find((t) => t.owner && t.owner === state.me && !doneOf(t));
     const anyPending = targets.find((t) => String(t.refId) === selId && !doneOf(t))
       || targets.find((t) => !doneOf(t));
     const done = isOpen
@@ -5565,18 +5584,30 @@ function diceHtml(meta, seq, m) {
       : targets.length > 0 && targets.every(doneOf);
     let act;
     if (isOpen) {
-      act = done
-        ? '<span class="chip ok">当前角色卡已报名</span>'
-        : (!myChars.length
+      if (isDmOf(channelOf(msgObj))) {
+        act = done
+          ? '<span class="chip ok">当前角色卡已报名</span>'
+          : (!myChars.length
+            ? '<span class="chip">你还没有角色卡</span>'
+            : (!selChar
+              ? '<span class="chip">先在下方选一张角色卡，再点报名</span>'
+              : `<button class="ci-join" data-diroll="${Number(seq)}" data-diopen="1" data-dichar="${esc(selChar.id)}">用「${esc(selChar.name || '玩家')}」报名 · 掷骰 →</button>`));
+      } else {
+        /* 玩家：我名下每张还没掷的卡各出一个按钮，一张卡独立报名一次 */
+        const left = myChars.filter((c) => !results.some((x) => String(x.meta.characterId) === String(c.id)));
+        act = !myChars.length
           ? '<span class="chip">你还没有角色卡</span>'
-          : (!selChar
-            ? '<span class="chip">先在下方选一张角色卡，再点报名</span>'
-            : `<button class="ci-join" data-diroll="${Number(seq)}" data-diopen="1" data-dichar="${esc(selChar.id)}">用「${esc(selChar.name || '玩家')}」报名 · 掷骰 →</button>`));
+          : left.length
+            ? left.map((c) => `<button class="ci-join" data-diroll="${Number(seq)}" data-diopen="1" data-dichar="${esc(c.id)}">用「${esc(c.name || '玩家')}」报名 · 掷骰 →</button>`).join('')
+            : '<span class="chip ok">你的角色卡都已报名</span>';
+      }
     } else {
+      /* 指定目标：我名下每张被点名且还没掷的卡各出一个按钮 */
+      const myLeft = targets.filter((t) => String(t.owner || '') === String(state.me) && !doneOf(t));
       act = done
         ? '<span class="chip ok">已掷</span>'
-        : (myPending
-          ? `<button class="ci-join" data-diroll="${Number(seq)}" data-dichar="${esc(myPending.refId)}">用「${esc(myPending.name || '当前角色卡')}」掷骰 →</button>`
+        : (myLeft.length
+          ? myLeft.map((t) => `<button class="ci-join" data-diroll="${Number(seq)}" data-dichar="${esc(t.refId)}">用「${esc(t.name || '当前角色卡')}」掷骰 →</button>`).join('')
           : (isDmOf(channelOf(msgObj)) && anyPending
             ? `<button class="ci-join" data-diroll="${Number(seq)}" data-dichar="${esc(anyPending.refId)}">代「${esc(anyPending.name || '玩家')}」掷 →</button>`
             : '<span class="chip">等待玩家</span>'));
@@ -5632,6 +5663,12 @@ function diceHtml(meta, seq, m) {
     </div>`;
   }
 
+  /** 多角色卡：我名下每张还没出拳的卡各出一行手势按钮，一张卡独立出一次拳 */
+  function rpsOwnRows(attr, seq, left) {
+    const hands = [['rock', '✊ 石头'], ['paper', '✋ 布'], ['scissors', '✌️ 剪刀']];
+    return left.map((t) => `<div class="rps-btns own"><span class="chip rps-who">${esc(t.name)}</span>${hands.map(([hand, label]) => `<button ${attr}="${Number(seq)}" data-hand="${hand}" data-cid="${esc(t.refId)}" title="用「${esc(t.name)}」出${label}">${label}</button>`).join('')}</div>`).join('');
+  }
+
   /* 猜拳邀请：玩家自己点手势 */
   if (meta.type === 'rps_invite') {
     const targets = Array.isArray(meta.targets) ? meta.targets : [];
@@ -5644,20 +5681,22 @@ function diceHtml(meta, seq, m) {
       </div>`).join('');
     const myRps = targets.filter((t) => t.owner === state.me);
     const meDone = myRps.length > 0 && myRps.every((t) => done.has(t.refId));
-    const mineLeft = myRps.some((t) => !done.has(t.refId));
     const dmLeft = isDm() && targets.some((t) => !done.has(t.refId));
     const allDone = targets.every((t) => done.has(t.refId));
+    /* 玩家：我名下每张还没出拳的卡各出一行手势，一张卡独立出一次拳 */
     const action = allDone
       ? '<span class="chip ok">都出完了</span>'
       : meDone
         ? '<span class="chip ok">你已出拳</span>'
-        : ((mineLeft || dmLeft)
-          ? `<div class="rps-btns">
-              <button data-rps="${Number(seq)}" data-hand="rock">✊ 石头</button>
-              <button data-rps="${Number(seq)}" data-hand="paper">✋ 布</button>
-              <button data-rps="${Number(seq)}" data-hand="scissors">✌️ 剪刀</button>
-            </div>`
-          : '');
+        : isDm()
+          ? (dmLeft
+            ? `<div class="rps-btns">
+                <button data-rps="${Number(seq)}" data-hand="rock">✊ 石头</button>
+                <button data-rps="${Number(seq)}" data-hand="paper">✋ 布</button>
+                <button data-rps="${Number(seq)}" data-hand="scissors">✌️ 剪刀</button>
+              </div>`
+            : '')
+          : rpsOwnRows('data-rps', seq, myRps.filter((t) => !done.has(t.refId)));
     return `<div class="dice-card invite">
       <div class="dc-head"><span class="dc-label">石头剪刀布</span></div>
       <div class="ci-list">${rows}</div>
@@ -7178,13 +7217,22 @@ function applyValFilter() {
   if (empty) empty.hidden = shown > 0;
 }
 
-let invSearch = '', invSelected = '';
+let invSearch = '', invTargets = [];
+function invChecked() {
+  const box = $('#inv-targets');
+  return box ? [...box.querySelectorAll('[data-invchar]:checked')].map((x) => x.dataset.invchar) : (invTargets || []);
+}
+function invRefreshPickCount() {
+  invTargets = invChecked();
+  const cnt = $('#inv-picked-count');
+  if (cnt) cnt.textContent = '已选 ' + invTargets.length + ' 人';
+}
 function updateGrantLabel() {
   const btn = $('#inv-grant-go'), item = $('#inv-picks .pick.on');
   if (!btn || !item) return;
-  const target = state.characters.find(c => c.id === $('#inv-char').value);
+  const count = invChecked().length;
   const qty = clampNum($('#inv-qty').value, 1, 20, 1);
-  btn.textContent = '发给 ' + (target?.name || '未命名') + ' · ' + item.textContent + ' × ' + qty;
+  btn.textContent = '发给 ' + (count > 1 ? `${count} 个角色` : (state.characters.find(c => c.id === invChecked()[0])?.name || '未选角色')) + ' · ' + item.textContent + ' × ' + qty;
 }
 function filterItems() {
   const q = $('#item-search').value.trim().toLowerCase();
@@ -7196,21 +7244,11 @@ function filterItems() {
   $('#inv-items-empty').hidden = count !== 0;
 }
 function applyInvSearch() {
-  const select = $('#inv-char');
-  if (!select) return;
+  if (!$('#inv-targets')) return;
   const chars = state.characters.filter(c => !c.isNpc || isDm());
   const term = invSearch.trim().toLocaleLowerCase();
   const matches = c => [c.name, c.owner, c.ownerClientId].join(' ').toLocaleLowerCase().includes(term);
-  const selected = chars.find(c => c.id === invSelected) || chars[0];
-  invSelected = selected?.id || '';
-  const hits = chars.filter(matches), options = [...hits];
-  if (selected && !hits.includes(selected)) options.unshift(selected);
-  select.replaceChildren(...options.map(c => {
-    const option = document.createElement('option'); option.value = c.id;
-    option.textContent = (c === selected && !matches(c) ? '已选：' : '') + c.name + '（' + (c.owner || c.ownerClientId || '无主') + '）';
-    return option;
-  }));
-  select.value = invSelected;
+  const hits = chars.filter(matches);
   updateGrantLabel();
   const empty = $('#inv-search-empty');
   if (empty) empty.hidden = hits.length > 0;
@@ -7220,18 +7258,25 @@ function applyInvSearch() {
   });
 }
 
-/* 主持人背包裹单：给角色发放道具 */
+/* 主持人背包裹单：给角色发放道具（可一次勾选多人） */
 function inventoryPanelHtml() {
   const items = state.ref.items || [];
   const chars = state.characters.filter((c) => !c.isNpc || isDm());
   if (!chars.length) return '<div class="hint">还没有角色卡。玩家创建角色卡后，你就能给他们发道具。</div>';
-  const opts = chars.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}（${esc(c.owner || '无主')}）</option>`).join('');
+  const picked = new Set((invTargets || []).map(String));
+  const targetRows = chars.map((c) => {
+    const name = c.name || '未命名';
+    const owner = String(c.owner || c.ownerClientId || '').trim();
+    const hay = [name, owner, c.ownerClientId, c.isNpc ? 'npc' : ''].join(' ').toLocaleLowerCase();
+    return `<label class="di-pick" data-inv-person="${esc(c.id)}" data-diq="${esc(hay)}"><input type="checkbox" data-invchar="${esc(c.id)}"${picked.has(String(c.id)) ? ' checked' : ''}/><span>${esc(name)}（${esc(owner || '无主')}）${c.isNpc ? '<small>NPC</small>' : ''}</span></label>`;
+  }).join('');
   const picks = items.map((it, i) => `<button type="button" class="pick${i === 0 ? ' on' : ''}" data-invpick="${esc(it.id)}"><img src="${esc(it.icon)}" alt="">${esc(it.name)}</button>`).join('');
-  return `<div class="host-intro"><strong>发放道具</strong>发放后会在频道公告，玩家可以在角色卡中使用道具。</div>
+  return `<div class="host-intro"><strong>发放道具</strong>勾选角色（可多选）后发放，每人各得一份。发放后会在频道公告，玩家可以在角色卡中使用道具。</div>
     <div class="sec-title">接收角色</div>
       <div class="inv-grant-row"><input id="inv-search" type="search" placeholder="搜索角色名 / 玩家名" aria-label="搜索背包角色" autocomplete="off" value="${esc(invSearch)}" style="width:100%"></div>
-      <div class="inv-grant-row"><select id="inv-char">${opts}</select></div>
-      <div id="inv-search-empty" class="hint" hidden>没有匹配的角色，已选角色仍保留。清空搜索可查看全部。</div>
+      <div id="inv-targets" class="di-targets">${targetRows}</div>
+      <div class="di-pick-ops"><button type="button" id="inv-all">全选可见</button><button type="button" id="inv-none">清空可见</button><span class="cbt-pick-hint" id="inv-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+      <div id="inv-search-empty" class="hint" hidden>没有匹配的角色。清空搜索可查看全部。</div>
       <div class="sec-title">选择道具<input id="item-search" type="search" placeholder="搜索道具" aria-label="搜索道具"></div>
       <div class="inv-item-pick" id="inv-picks">${picks}<span class="hint" id="inv-items-empty" hidden>没找到该道具</span></div>
       <div class="inv-grant-row">
@@ -7424,7 +7469,7 @@ function renderCombat(force) {
   if (!sameChannel) {
     hostDrafts.clear();
     battlePicks = null;
-    invSearch = invSelected = valSearch = '';
+    invSearch = ''; invTargets = []; valSearch = '';
     diState.touched = false;
     diState.autoFor = diState.query = '';
     pullState.touched = false;
@@ -8168,17 +8213,32 @@ function bindGlobal() {
     }
     /* 背包：给予道具 */
     if (t.closest('#inv-grant-go')) {
-      const charId = ($('#inv-char') || {}).value || '';
+      const charIds = invChecked();
       const sel = $('#inv-picks .pick.on');
       const itemId = sel ? sel.dataset.invpick : '';
       const qty = clampNum($('#inv-qty').value, 1, 20, 1);
       const note = (($('#inv-note') || {}).value || '').trim();
-      if (!charId || !itemId) { toast('先选角色和道具'); return; }
-      const r = await api('/api/inventory/grant', { clientId: state.me, charId, itemId, qty, note, channel: focusedChannel() });
+      if (!charIds.length || !itemId) { toast('先勾选角色和道具'); return; }
+      const r = await api('/api/inventory/grant', { clientId: state.me, charIds, itemId, qty, note, channel: focusedChannel() });
       if (r.error) { toast(r.error); return; }
-      toast(`已给予《${(state.ref.items || []).find((i) => i.id === itemId)?.name || itemId}》`);
+      const itemName = (state.ref.items || []).find((i) => i.id === itemId)?.name || itemId;
+      const failed = r.failed || [];
+      toast(`已给予《${itemName}》${r.granted > 1 ? `，${r.granted} 个角色各得 ${qty} 个` : ''}${failed.length ? `；${failed.map((f) => f.charName || f.charId).join('、')}未收到：${failed[0].reason}` : ''}`);
       await reloadAll();
       renderCombat(true);
+      return;
+    }
+    /* 背包：全选 / 清空接收角色（只作用于搜索后可见的行） */
+    if (t.closest('#inv-all') || t.closest('#inv-none')) {
+      const on = Boolean(t.closest('#inv-all'));
+      invTargets = [];
+      document.querySelectorAll('#inv-targets [data-inv-person]').forEach((row) => {
+        if (row.style.display === 'none') return;
+        row.querySelector('[data-invchar]').checked = on;
+      });
+      invTargets = invChecked();
+      invRefreshPickCount();
+      updateGrantLabel();
       return;
     }
 
@@ -8572,7 +8632,7 @@ function bindGlobal() {
   });
 
   $('#combat-body').addEventListener('change', async (e) => {
-    if (e.target.id === 'inv-char') { invSelected = e.target.value; applyInvSearch(); return; }
+    if (e.target.closest('[data-invchar]')) { invTargets = invChecked(); invRefreshPickCount(); updateGrantLabel(); return; }
     if (e.target.closest('[data-dipick]') || e.target.closest('#di-open')) {
       diState.touched = true;
       if (e.target.closest('#di-open') && e.target.checked) {
@@ -8953,6 +9013,6 @@ boot();
   window.addEventListener("focus", function(){ setEye(true); });
 })();
 </script>
-<script src="duel.client.js?v=5"></script>
+<script src="duel.client.js?v=6"></script>
 </body>
 </html>

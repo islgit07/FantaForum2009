@@ -1716,15 +1716,16 @@ function canUseInventory(char, me, dmId) {
   return false;
 }
 
-/** 主持人给予道具：把 itemId 加进目标角色卡背包 */
+/** 主持人给予道具：把 itemId 加进目标角色卡背包；支持一次发给多人（charIds），每人各得 qty 个 */
 async function inventoryGrant(body) {
   const me = String(body.clientId || '');
-  const id = String(body.charId || body.id || '');
+  const raw = Array.isArray(body.charIds) ? body.charIds : [body.charId || body.id || ''];
+  const ids = [...new Set(raw.map((x) => String(x || '')).filter(Boolean))].slice(0, 50);
   const itemId = String(body.itemId || '');
   const channel = String(body.channel || 'main');
   const qty = clampInt(body.qty, 1, 20, 1);
   const note = String(body.note || '').slice(0, 120);
-  if (!id) throw httpError(400, '缺少角色 id');
+  if (!ids.length) throw httpError(400, '缺少角色 id');
   if (!ITEM_MAP.has(itemId)) throw httpError(400, '未知的道具');
 
   const room = await store.loadState();
@@ -1734,27 +1735,35 @@ async function inventoryGrant(body) {
   if (!dmId || me !== dmId) throw httpError(403, '只有该频道的主持人可以给予道具');
 
   const list = await store.listCharacters();
-  const c = list.find((x) => x.id === id);
-  if (!c) throw httpError(404, '角色卡不存在');
+  const done = [], failed = [];
+  for (const id of ids) {
+    const c = list.find((x) => x.id === id);
+    if (!c) { failed.push({ charId: id, reason: '角色卡不存在' }); continue; }
 
-  const inv = Array.isArray(c.inventory) ? c.inventory.slice() : [];
-  const idx = inv.findIndex((e) => e && e.itemId === itemId);
-  if (idx >= 0) inv[idx] = { itemId, qty: clampInt((Number(inv[idx].qty) || 0) + qty, 1, 99, 1) };
-  else {
-    if (inv.length >= 20) throw httpError(400, '背包已满（最多 20 格）');
-    inv.push({ itemId, qty });
+    const inv = Array.isArray(c.inventory) ? c.inventory.slice() : [];
+    const idx = inv.findIndex((e) => e && e.itemId === itemId);
+    if (idx >= 0) inv[idx] = { itemId, qty: clampInt((Number(inv[idx].qty) || 0) + qty, 1, 99, 1) };
+    else {
+      if (inv.length >= 20) { failed.push({ charId: id, charName: c.name, reason: '背包已满（最多 20 格）' }); continue; }
+      inv.push({ itemId, qty });
+    }
+    await store.patchCharacter(id, { inventory: inv });
+    done.push({ char: c, inventory: inv });
   }
-  await store.patchCharacter(id, { inventory: inv });
+  if (!done.length) throw httpError(400, failed[0] ? failed[0].reason : '没有可发放的角色');
 
   const item = ITEM_MAP.get(itemId);
-  const who = c.name || displayId(c.ownerClientId);
-  const text = `主持人给了 ${who} 一件道具《${item.name}》${qty > 1 ? ` ×${qty}` : ''}${note ? ` · ${note}` : ''}`;
+  const names = done.map((d) => d.char.name || displayId(d.char.ownerClientId));
+  const text = `主持人给了 ${names.join('、')} 一件道具《${item.name}》${qty > 1 ? ` ×${qty}` : ''}${note ? ` · ${note}` : ''}`;
   await appendMessage({
     kind: 'system', author: '系统', role: 'system', text,
     visibility: 'all', audience: [], sender: '', channel,
-    meta: { type: 'item_grant', itemId, itemName: item.name, icon: item.icon, qty, charId: id, charName: who, note },
+    meta: {
+      type: 'item_grant', itemId, itemName: item.name, icon: item.icon, qty, note,
+      charId: done[0].char.id, charName: names.join('、'), charIds: done.map((d) => d.char.id), charNames: names,
+    },
   });
-  return { ok: true, inventory: inv };
+  return { ok: true, granted: done.length, failed, inventories: Object.fromEntries(done.map((d) => [d.char.id, d.inventory])) };
 }
 
 /** 玩家使用道具：本人（或主持人代用）消耗 1 个，发一条使用公告 */
@@ -2511,6 +2520,22 @@ async function syncBossHp(entry) {
 function bossReadyPcs(cb, b) {
   const benched = new Set((b.benched || []).map(String));
   return (cb.order || []).filter((o) => o.kind === 'pc' && Number(o.hp) > 0 && !o.hypnotized && !benched.has(String(o.refId)));
+}
+
+/**
+ * 玩家点卡片参与时该用哪张角色卡：一张卡独立算一次，一个人有多张卡就能各参与一次。
+ * 请求带了 characterId 就只用这张卡（必须是我自己的、在名单里、且还没参与过；主持人可代任意卡）；
+ * 不带则退回「我名下第一张还没参与的卡」；主持人不带时代「第一个还没参与的人」。
+ */
+function pickJoinTarget(targets, me, body, isDmActing, isDone) {
+  const want = String((body && body.characterId) || '').trim();
+  if (want) {
+    const t = targets.find((x) => String(x.refId) === want && !isDone(x));
+    if (t && (isDmActing || String(t.owner || '') === me)) return t;
+    if (!isDmActing) return null;
+  }
+  if (isDmActing) return targets.find((x) => !isDone(x)) || null;
+  return targets.find((x) => String(x.owner || '') === me && !isDone(x)) || null;
 }
 
 /** 从「邀请卡 + 已参与记录」里挑出这次该谁行动 */
@@ -4611,9 +4636,7 @@ async function contestJoin(body) {
   const isDmActing = Boolean(dmId && me === dmId);
 
   const targets = Array.isArray(meta.targets) ? meta.targets : [];
-  let target = targets.find((t) => t.owner === me && !doneRefs.has(t.refId));
-  /* 主持人可以代替还没掷的人投 */
-  if (!target && dmId && me === dmId) target = targets.find((t) => !doneRefs.has(t.refId));
+  const target = pickJoinTarget(targets, me, body, isDmActing, (t) => doneRefs.has(t.refId));
   if (!target) throw httpError(403, '你不在这次邀请名单里，或者已经掷过了');
   if (isHypnotized(room, target.refId)) throw httpError(403, '角色已被催眠，无法行动');
 
@@ -4725,8 +4748,7 @@ async function rpsJoin(body) {
   /* 按角色卡判重：每张卡各出一次拳 */
 
   const targets = Array.isArray(inv.meta.targets) ? inv.meta.targets : [];
-  let target = targets.find((t) => t.owner === me && !doneRefs.has(t.refId));
-  if (!target && isDmActing) target = targets.find((t) => !doneRefs.has(t.refId));
+  const target = pickJoinTarget(targets, me, body, isDmActing, (t) => doneRefs.has(t.refId));
   if (!target) throw httpError(403, '你不在这次邀请名单里，或者已经出过拳了');
   if (isHypnotized(room, target.refId)) throw httpError(403, '角色已被催眠，无法行动');
 
@@ -5105,12 +5127,7 @@ async function combatRoundJoin(body) {
 
   /* 按角色卡判重：每人本轮只掷一次（赌徒的第二次通过单独接口「再骰一次」覆盖） */
   const targets = Array.isArray(meta.targets) ? meta.targets : [];
-  const wantCid = isDmActing ? String(body.characterId || '') : '';
-  let target = wantCid
-    ? targets.find((t) => String(t.refId) === wantCid && !hasEntry(t.refId))
-    : null;
-  if (!target) target = targets.find((t) => t.owner === me && !hasEntry(t.refId));
-  if (!target && isDmActing) target = targets.find((t) => !hasEntry(t.refId));
+  const target = pickJoinTarget(targets, me, body, isDmActing, hasEntry);
   if (!target) throw httpError(403, '你不在这次名单里，或者已经参与过了');
   if (isHypnotized(room, target.refId)) throw httpError(403, '角色已被催眠，无法行动');
 

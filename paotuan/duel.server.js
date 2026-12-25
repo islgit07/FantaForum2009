@@ -74,7 +74,10 @@ function createDuel(store, { settle = async () => {} } = {}) {
       c.p = null;
       return true;
     }
-    let p = g.players.find(x => x.user === c.me);
+    c.card = String(card || '');
+    /* 一张角色卡一个参战位：同一个账号的多张卡可以各自进场 */
+    let p = card ? g.players.find(x => x.user === c.me && x.card === card)
+      : g.players.find(x => x.user === c.me);
     let added = false;
     if (!p) {
       if (g.players.length >= r.limit) {
@@ -89,8 +92,8 @@ function createDuel(store, { settle = async () => {} } = {}) {
       added = true;
     }
     if (added || !['play', 'pause'].includes(g.phase)) {
-      const picked = ctx.cards.find(x => x.id === card && x.ownerClientId === c.me)
-        || ctx.cards.find(x => x.ownerClientId === c.me && !x.isNpc);
+      const picked = card ? ctx.cards.find(x => x.id === card && x.ownerClientId === c.me)
+        : ctx.cards.find(x => x.ownerClientId === c.me && !x.isNpc);
       E.prepare(p, picked);
       p.card = picked?.id || '';
     }
@@ -161,7 +164,10 @@ function createDuel(store, { settle = async () => {} } = {}) {
 
     const act = String(body.act || '');
     const isKp = !!r.dm && r.dm === me;
-    const c = [...r.clients].find(x => x.me === me) || { me, kp: isKp, p: r.g.players.find(x => x.user === me) };
+    /* 动作要落到发请求的那张卡的连接上（同一账号可能同时有多张卡在场） */
+    const wantCard = String(body.card || '');
+    const c = [...r.clients].find(x => x.me === me && (!wantCard || x.card === wantCard))
+      || { me, card: wantCard, kp: isKp, p: r.g.players.find(x => x.user === me && (!wantCard || x.card === wantCard)) };
     const now = Date.now();
     if (now - c.stamp >= 1000) { c.stamp = now; c.bucket = 0; }
     if (++c.bucket > 60) { res.writeHead(429).end('too fast'); return; }

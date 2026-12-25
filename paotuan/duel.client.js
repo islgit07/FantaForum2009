@@ -24,7 +24,8 @@
   const request = (act, extra, channel = ch) => {
     return fetch('/api/duel/action?ch=' + encodeURIComponent(channel), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ ch: channel, act }, extra || {})),
+      /* 带上角色卡：同一账号多张卡在场时，动作落到这张卡的参战位 */
+      body: JSON.stringify(Object.assign({ ch: channel, act, card }, extra || {})),
       signal: AbortSignal.timeout(2000),
     }).catch(() => {});
   };
