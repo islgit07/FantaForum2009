@@ -2129,115 +2129,9 @@ function applyUserBan(u, banned) {
 }
 
 /* ---------- 图片 ---------- */
-/* 上传拦截：所有非 WebP 图片在落盘前统一转码
- * 浏览器回退路径（老 Safari 的 canvas.toDataURL、publish.html 的默认 PNG）以及
- * 制卡工具直传都可能塞进 PNG / JPEG。这里从源头断掉，避免 PNG 再进磁盘。
- * 编码用系统 cwebp（libwebp 官方编码器），不引入 npm 依赖。
- * cwebp 缺失或转码失败时降级保存原格式，绝不因为压缩让上传直接报错。
- */
-const WEBP_QUALITY = 82;
-const WEBP_METHOD = 3;
-const WEBP_MAX_EDGE = 2048;
-let cwebpMissing = false;
-let ffmpegMissing = false;
-
-function imageDimensions(buf, ext) {
-  if (ext === 'png' && buf.length >= 24) return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
-  if (ext === 'webp' && buf.length >= 30 && buf.slice(12, 16).toString('ascii') === 'VP8X') {
-    return { width: 1 + buf[24] + (buf[25] << 8) + (buf[26] << 16), height: 1 + buf[27] + (buf[28] << 8) + (buf[29] << 16) };
-  }
-  if (ext === 'jpeg' || ext === 'jpg') {
-    let p = 2;
-    while (p + 9 < buf.length) {
-      if (buf[p] !== 0xff) { p++; continue; }
-      const marker = buf[p + 1]; p += 2;
-      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-      const size = buf.readUInt16BE(p); if (size < 2 || p + size > buf.length) break;
-      if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
-        return { height: buf.readUInt16BE(p + 3), width: buf.readUInt16BE(p + 5) };
-      }
-      p += size;
-    }
-  }
-  return null;
-}
-
-function cwebpEncode(buf, srcExt) {
-  return new Promise(resolve => {
-    if (cwebpMissing && ffmpegMissing) return resolve(null);
-    const tag = crypto.randomBytes(8).toString('hex');
-    const src = path.join(os.tmpdir(), 'ff-upload-' + tag + '.' + (srcExt === 'jpeg' ? 'jpg' : srcExt));
-    const dst = path.join(os.tmpdir(), 'ff-upload-' + tag + '.webp');
-    const cleanup = () => { for (const f of [src, dst]) { try { fs.unlinkSync(f); } catch {} } };
-    fs.writeFile(src, buf, err => {
-      if (err) { cleanup(); return resolve(null); }
-      const size = imageDimensions(buf, srcExt);
-      const resize = size && Math.max(size.width, size.height) > WEBP_MAX_EDGE
-        ? ['-resize', String(WEBP_MAX_EDGE), String(WEBP_MAX_EDGE)] : [];
-      const finish = async e => {
-        let out = null;
-        if (!e) { try { out = await fsp.readFile(dst); } catch {} }
-        else if (e.code === 'ENOENT') {
-          cwebpMissing = true;
-          const scale = size && Math.max(size.width, size.height) > WEBP_MAX_EDGE
-            ? ['-vf', size.width >= size.height ? `scale=${WEBP_MAX_EDGE}:-1` : `scale=-1:${WEBP_MAX_EDGE}`] : [];
-          execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...scale,
-            '-c:v', 'libwebp', '-quality', String(WEBP_QUALITY), '-compression_level', String(WEBP_METHOD), dst], { timeout: 30000 }, async ferr => {
-            if (ferr) {
-              if (ferr.code === 'ENOENT') ffmpegMissing = true;
-              console.warn('[img] 图片转码失败，保留原格式：' + (ferr.message || ferr));
-              cleanup(); return resolve(null);
-            }
-            try { out = await fsp.readFile(dst); } catch {}
-            cleanup(); resolve(out && out.length ? out : null);
-          });
-          return;
-        } else {
-          console.warn('[img] cwebp 转码失败，降级原格式：' + (e.message || e));
-        }
-        cleanup();
-        resolve(out && out.length ? out : null);
-      };
-      execFile('cwebp', ['-quiet', '-q', String(WEBP_QUALITY), '-m', String(WEBP_METHOD),
-        ...resize, '-metadata', 'none', src, '-o', dst], { timeout: 30000 }, finish);
-    });
-  });
-}
-
-/* 解析上传的 data URL：非 WebP 一律转码，返回落盘用的 { buf, ext } */
-async function decodeUpload(dataUrl) {
-  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || '').trim());
-  if (!m) throw httpError(400, '图片仅支持 PNG / JPG / WebP 的 base64。');
-  const raw = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
-  if (!raw.length) throw httpError(400, '图片为空。');
-  if (raw.length > 128 * 1024 * 1024) throw httpError(400, '图片过大（最多 128 MB）。');
-  /* 先验文件头：损坏/截断的 PNG 转码必失败，还会在磁盘留下打不开的图 */
-  if (m[1] === 'png' && raw.slice(0, 8).toString('hex') !== '89504e470d0a1a0a')
-    throw httpError(400, 'PNG 图片已损坏，请重新选择。');
-  if (m[1] === 'jpeg' && (raw[0] !== 0xff || raw[1] !== 0xd8))
-    throw httpError(400, 'JPG 图片已损坏，请重新选择。');
-  if (m[1] === 'webp') {
-    if (raw.slice(0, 4).toString('ascii') !== 'RIFF' || raw.slice(8, 12).toString('ascii') !== 'WEBP')
-      throw httpError(400, 'WebP 图片已损坏，请重新选择。');
-    return { buf: raw, ext: 'webp' };
-  }
-  const webp = await cwebpEncode(raw, m[1]);
-  if (webp && webp.length < raw.length) return { buf: webp, ext: 'webp' };
-  if (webp) console.warn('[img] WebP(' + webp.length + 'B) 不小于原图(' + raw.length + 'B)，保留原格式以免反而占更多空间');
-  return { buf: raw, ext: m[1] === 'jpeg' ? 'jpg' : m[1] };  // 降级：转码无收益或 cwebp 不可用
-}
-
-/* 圣诞贺卡专用：GIF 原样保存（保留动画），其余沿用通用图片解码 */
-async function decodeXmasImage(dataUrl) {
-  const m = /^data:image\/(gif|png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || '').trim());
-  if (!m) throw httpError(400, '图片仅支持 GIF / PNG / JPG / WebP 的 base64。');
-  if (m[1] !== 'gif') return decodeUpload(dataUrl);
-  const raw = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
-  if (!raw.length) throw httpError(400, '图片为空。');
-  if (raw.slice(0, 6).toString('ascii') !== 'GIF87a' && raw.slice(0, 6).toString('ascii') !== 'GIF89a')
-    throw httpError(400, '这不是有效的 GIF 动图。');
-  return { buf: raw, ext: 'gif' };
-}
+/* 与主站/跑团桌统一走 image-compress.js（cwebp → ffmpeg 降级） */
+const { WEBP_QUALITY, WEBP_METHOD, WEBP_MAX_EDGE, imageDimensions,
+  cwebpEncode, detectImageExt, decodeUpload, decodeXmasImage } = require('./image-compress');
 
 async function saveImageBuffer(buf, ext, kind, id) {
   const dir = path.join(FILES, kind);
@@ -2256,14 +2150,6 @@ async function saveImage(dataUrl, kind, id) {
   if (!dataUrl) return null;
   const { buf, ext } = await decodeUpload(dataUrl);
   return saveImageBuffer(buf, ext, kind, id);
-}
-/* 按文件头识别图片类型，不信任前端声明的 Content-Type */
-function detectImageExt(buf) {
-  if (!buf || buf.length < 12) return null;
-  if (buf[0] === 0x89 && buf.slice(1, 4).toString('ascii') === 'PNG') return 'png';
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
-  if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return 'webp';
-  return null;
 }
 /* 给图片 URL 加时间戳版本号，改图后强制浏览器重新加载（破缓存） */
 function verUrl(url) {

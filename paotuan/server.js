@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { createSharedPhoto, normalizePhoto } = require('./shared-photo.server');
+const { compressImageBuffer } = require('./image-compress');
 
 const PORT = Number(process.env.PORT || 8081);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -570,7 +570,7 @@ function normalizeRoom(input) {
       const chDm = (c.dm && c.dm.clientId)
         ? { clientId: String(c.dm.clientId), name: String(c.dm.name || '') }
         : null;
-      list.push({ id, name: String(c.name || '频道').slice(0, 24), dm: chDm, sharedPhoto: normalizePhoto(c.sharedPhoto) });
+      list.push({ id, name: String(c.name || '频道').slice(0, 24), dm: chDm });
     }
     if (list.length) out.channels = list;
   }
@@ -1163,7 +1163,7 @@ const store = USE_DB ? new PgStore() : new FileStore(STORE_FILE);
 const { createDuel } = require('./duel.server');
 const { createDuelSettlement } = require('./duel.settlement');
 const duel = createDuel(store, { settle: createDuelSettlement({ store, appendMessage, normalizeCharacter }) });
-const sharedPhoto = createSharedPhoto({ store, directory: path.join(STORE_DIR, 'shared-photos') });
+const DM_IMAGE_DIR = path.join(STORE_DIR, 'dm-images');
 
 /* ---------------- 账号名归一：⭕️maru⭕️ → maru ----------------
  * 这个玩家名带两个圆圈 emoji，手打极易输错。统一成纯字母 maru。
@@ -5292,7 +5292,15 @@ async function lotteryJoin(body) {
     },
   });
 
-  const count = doneRefs.size + 1;
+  const pulled = all.filter((m) => m.meta && m.meta.type === 'lottery_pull'
+    && Number(m.meta.inviteSeq) === seq);
+  const pulledIds = new Set();
+  for (const p of pulled) {
+    for (const x of (Array.isArray(p.meta.members) ? p.meta.members : [])) {
+      pulledIds.add(String(x.characterId || ''));
+    }
+  }
+  const count = new Set([...doneRefs, ...pulledIds, cardId]).size;
   const closeNum = Number(meta.closeNum) || 0;
   /* 报名达到截止人数就自动截止，并按 draw 抽取（draw=0 仅公布名单） */
   let result = null;
@@ -5317,19 +5325,77 @@ async function lotteryClose(body) {
   return lotteryDraw(seq, messageChannel(inv), Number(inv.meta.draw) || 0);
 }
 
+/** 主持人直接拉人：点名把角色加入活动，无需玩家自己报名 */
+async function lotteryPull(body) {
+  const room = await requireDmForCombat(body);
+  const channel = String(body.channel || 'main');
+  const title = String(body.title || '主持人点名').slice(0, 40) || '主持人点名';
+  const ids = [...new Set((Array.isArray(body.cardIds) ? body.cardIds : []).map(String).filter(Boolean))];
+  if (!ids.length) throw httpError(400, '请先勾选要拉入的角色');
+  if (ids.length > 60) throw httpError(400, '一次最多拉 60 个角色');
+  const characters = await store.listCharacters();
+  const byId = new Map(characters.map((c) => [String(c.id), c]));
+  const members = [];
+  for (const id of ids) {
+    const c = byId.get(id);
+    if (!c) continue;
+    members.push({ characterId: String(c.id), name: String(c.name || '') });
+  }
+  if (!members.length) throw httpError(400, '选中的角色卡不存在');
+
+  const all = await store.listMessages(0);
+  const open = all.filter((m) => m.meta && m.meta.type === 'lottery_open'
+    && messageChannel(m) === channel
+    && !all.some((r) => r.meta && r.meta.type === 'lottery_result' && Number(r.meta.inviteSeq) === Number(m.seq)))
+    .slice(-1)[0];
+  const inviteSeq = open ? Number(open.seq) : 0;
+
+  const msg = await appendMessage({
+    kind: 'roll',
+    author: '主持人',
+    text: `${title} · 主持人直接拉入 ${members.map((x) => x.name).join('、')}`,
+    sender: String(body.clientId || ''),
+    channel,
+    visibility: 'all',
+    meta: { type: 'lottery_pull', title, inviteSeq, members, gm: true },
+  });
+
+  /* 若有正在进行的报名卡，达到自动截止人数时同步截止 */
+  let result = null;
+  if (open && Number(open.meta.closeNum) > 0) {
+    const pulledIds = new Set(members.map((x) => x.characterId));
+    const entered = all.filter((m) => m.meta && m.meta.type === 'lottery_entry'
+      && Number(m.meta.inviteSeq) === inviteSeq)
+      .map((m) => String(m.meta.characterId || ''));
+    const total = new Set([...entered, ...pulledIds]).size;
+    if (total >= Number(open.meta.closeNum)) {
+      result = await lotteryDraw(inviteSeq, channel, Number(open.meta.draw) || 0);
+    }
+  }
+  return { message: msg, members, inviteSeq, result };
+}
+
 /** 核心：从报名者里不放回随机抽 draw 人；draw=0 只公布名单不抽取 */
 async function lotteryDraw(seq, channel, draw) {
   const all = await store.listMessages(0);
   const entries = all.filter((m) => m.meta
     && m.meta.type === 'lottery_entry'
     && Number(m.meta.inviteSeq) === seq);
+  const pulls = all.filter((m) => m.meta
+    && m.meta.type === 'lottery_pull'
+    && Number(m.meta.inviteSeq) === seq);
   const seen = new Set();
   const uniq = [];
-  for (const m of entries) {
-    const id = String(m.meta.characterId || '');
-    if (seen.has(id)) continue;
-    seen.add(id);
-    uniq.push({ characterId: id, name: String(m.meta.name || '') });
+  for (const m of [...entries, ...pulls]) {
+    const list = m.meta.type === 'lottery_pull'
+      ? (Array.isArray(m.meta.members) ? m.meta.members : [])
+      : [{ characterId: m.meta.characterId, name: m.meta.name }];
+    for (const x of list) {
+      const id = String(x.characterId || '');
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      uniq.push({ characterId: id, name: String(x.name || '') });
+    }
   }
   if (!uniq.length) throw httpError(400, '还没有人报名');
 
@@ -5622,7 +5688,6 @@ async function channelDelete(body) {
   const fallback = room.channels[0].id;
   await store.saveState(room);
 
-  if (removed.sharedPhoto) await sharedPhoto.removeFiles(removed.sharedPhoto);
   /* 删频道 = 连同这个频道的记录一起删（不做迁移） */
   const all = await store.listMessages(0);
   const gone = all.filter((m) => messageChannel(m) === id);
@@ -5864,8 +5929,46 @@ async function handleApi(req, res, url) {
   const q = url.searchParams;
   const method = req.method || 'GET';
   const forumPlayer = decodeForumHeader(req.headers['x-forum-player']);
-  if (p === '/api/shared-photo' || p === '/api/shared-photo/ink') return sharedPhoto.handle(req, res, url, forumPlayer);
   if (p === '/api/duel/stream' || p === '/api/duel/action') return duel.handle(req, res, url, forumPlayer);
+
+  /* 主持人发言配图：一张图 + 可选附言，走全站统一压缩（image-compress.js） */
+  if (p === '/api/dm-image' && method === 'POST') {
+    const room = await store.loadState();
+    const channel = String(q.get('channel') || 'main');
+    const ch = room.channels.find((c) => c.id === channel);
+    if (!ch) throw httpError(404, '频道不存在');
+    const me = forumPlayer || String(q.get('me') || '');
+    const dm = dmIdOf(room, channel);
+    if (!dm || dm !== me) throw httpError(403, '只有本频道主持人可以发图');
+    const LIMIT = 12 * 1024 * 1024;
+    if (Number(req.headers['content-length']) > LIMIT) throw httpError(413, '图片不能超过 12 MB');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > LIMIT) throw httpError(413, '图片不能超过 12 MB');
+      chunks.push(chunk);
+    }
+    const raw = Buffer.concat(chunks);
+    const out = await compressImageBuffer(raw);
+    const filename = crypto.randomBytes(12).toString('hex') + '.' + out.ext;
+    await fs.promises.mkdir(DM_IMAGE_DIR, { recursive: true });
+    await fs.promises.writeFile(path.join(DM_IMAGE_DIR, filename), out.buf, { flag: 'wx' });
+    const urlPath = '/dm-images/' + filename;
+    const caption = String(q.get('text') || '').slice(0, 500);
+    const author = ch.dm && ch.dm.name ? ch.dm.name : displayId(me);
+    const msg = await appendMessage({
+      kind: 'system',
+      author,
+      role: 'system',
+      text: caption || `${author} 发送了一张图片`,
+      sender: me,
+      channel,
+      visibility: 'all',
+      meta: { type: 'dm_image', image: urlPath, gm: true },
+    });
+    return json(res, 200, { message: msg, image: urlPath });
+  }
 
   /* ---------- GET /api/emojis ---------- */
   if (p === '/api/emojis' && method === 'GET') {
@@ -6054,6 +6157,68 @@ async function handleApi(req, res, url) {
       await store.saveState(room);
       await systemMessage(`${ch.dm.name} 认领了〔${ch.name}〕的主持人`, channelId);
       return json(res, 200, { dm: ch.dm, channel: channelId, state: room });
+    }
+
+    /* 申请成为本频道主持人：频道已有主持人时，玩家提交申请，由现任主持人同意移交 */
+    case '/api/dm/apply': {
+      const room = await store.loadState();
+      const clientId = String(body.clientId || '');
+      const channelId = String(body.channel || '') || (room.channels[0] ? room.channels[0].id : 'main');
+      const ch = room.channels.find((c) => c.id === channelId);
+      if (!ch) throw httpError(404, '频道不存在');
+      if (!clientId) throw httpError(400, '参数不全');
+      if (ch.dm && ch.dm.clientId === clientId) throw httpError(403, '你已经是本频道主持人');
+      const all = await store.listMessages(0);
+      if (all.some((m) => m.meta && m.meta.type === 'dm_apply'
+        && !m.meta.done && String(m.meta.channel || messageChannel(m)) === channelId
+        && String(m.meta.applicant || '') === clientId)) {
+        throw httpError(409, '已经提交申请，请等主持人处理');
+      }
+      const name = String(body.name || displayId(clientId)).slice(0, 24);
+      const msg = await appendMessage({
+        kind: 'roll',
+        author: name,
+        text: `${name} 申请担任〔${ch.name}〕的主持人`,
+        sender: clientId,
+        channel: channelId,
+        visibility: 'all',
+        meta: { type: 'dm_apply', channel: channelId, applicant: clientId, name, done: false },
+      });
+      return json(res, 200, { message: msg });
+    }
+
+    /* 现任主持人同意移交（或婉拒）申请 */
+    case '/api/dm/approve': {
+      const seq = Number(body.seq);
+      const by = String(body.clientId || '');
+      const reject = Boolean(body.reject);
+      if (!seq) throw httpError(400, '参数不全');
+      const all = await store.listMessages(0);
+      const app = all.find((m) => Number(m.seq) === seq && m.meta && m.meta.type === 'dm_apply');
+      if (!app) throw httpError(404, '这份申请不存在');
+      const chId = String(app.meta.channel || messageChannel(app));
+      const room = await store.loadState();
+      const ch = room.channels.find((c) => c.id === chId);
+      const dm = ch ? dmIdOf(room, chId) : null;
+      if (!ch || !dm || dm !== by) throw httpError(403, '只有本频道主持人能处理申请');
+      if (app.meta.done) throw httpError(403, '这份申请已处理');
+      for (const m of all) {
+        if (m.meta && m.meta.type === 'dm_apply' && !m.meta.done
+          && String(m.meta.channel || messageChannel(m)) === chId) {
+          await store.patchMessage(m.seq, { meta: Object.assign({}, m.meta, { done: true }) });
+        }
+      }
+      const applicant = String(app.meta.applicant || '');
+      const applicantName = String(app.meta.name || displayId(applicant));
+      if (reject) {
+        await systemMessage(`${applicantName} 的主持人申请已被婉拒`, chId);
+        return json(res, 200, { ok: true });
+      }
+      ch.dm = { clientId: applicant, name: applicantName.slice(0, 24) };
+      if (room.channels[0] === ch) room.dm = ch.dm;
+      await store.saveState(room);
+      await systemMessage(`${ch.dm.name} 接任了〔${ch.name}〕的主持人`, chId);
+      return json(res, 200, { dm: ch.dm, channel: chId });
     }
 
     /* 表情回应：同一个人点第二次就取消 */
@@ -6372,6 +6537,11 @@ async function handleApi(req, res, url) {
       return json(res, 200, out);
     }
 
+    case '/api/lottery/pull': {
+      const out = await lotteryPull(body);
+      return json(res, 200, out);
+    }
+
     case '/api/duel/invite': {
       const out = await duelInvite(body);
       return json(res, 200, out);
@@ -6590,10 +6760,17 @@ const server = http.createServer((req, res) => {  let url;
     return;
   }
 
-  if (url.pathname.startsWith('/shared-photos/')) {
-    sharedPhoto.handle(req, res, url, '').catch(() => {
-      if (!res.headersSent) res.writeHead(500);
-      res.end();
+  if (url.pathname.startsWith('/dm-images/')) {
+    const name = url.pathname.slice('/dm-images/'.length);
+    if (!/^[a-f0-9]{24}\.(png|jpg|webp|gif)$/.test(name) || !['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(404); return res.end('Not found');
+    }
+    fs.readFile(path.join(DM_IMAGE_DIR, name), (err, data) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      const ct = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }[path.extname(name).slice(1)];
+      res.writeHead(200, { 'Content-Type': ct, 'Content-Length': data.length,
+        'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? undefined : data);
     });
     return;
   }

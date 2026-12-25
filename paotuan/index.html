@@ -849,9 +849,10 @@
 .bag-item .bi-txt{flex:1;min-width:0}
 .bag-item .bi-t{font-size:11.5px;color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bag-item .bi-qty{font-size:10px;color:var(--dim2);font-weight:400}
-.bag-item.useable{cursor:pointer;border-color:rgba(127,214,200,.5)}
-.bag-item.useable:hover{outline:2px solid var(--green);outline-offset:-2px}
-.bag-item .bi-go{flex:0 0 auto;font-size:10.5px;padding:3px 8px;border:1px solid var(--green);border-radius:4px;background:rgba(127,214,200,.12);color:var(--green)}
+.bag-item.useable{border-color:rgba(127,214,200,.5)}
+.bag-item .bi-go{flex:0 0 auto;cursor:pointer;font-size:10.5px;padding:3px 8px;border:1px solid var(--green);border-radius:4px;background:rgba(127,214,200,.12);color:var(--green)}
+.bag-item .bi-go:hover{background:rgba(127,214,200,.28)}
+.bag-item .bi-go:disabled{opacity:.5;cursor:default}
 
   .emoji-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:0 0 6px;position:sticky;top:0;background:var(--panel3);z-index:1}
   .emoji-tabs button{padding:2px 8px;font-size:11px;border-radius:5px;background:transparent;color:var(--dim);border:1px solid transparent}
@@ -862,6 +863,11 @@
   .emoji-cell img{width:32px;height:32px;object-fit:contain;display:block}
   .compose .w-emoji{padding:0 8px;height:32px;flex:0 0 auto;color:var(--dim);background:transparent;font-size:15px;line-height:1}
   .compose .w-emoji:hover{color:var(--text)}
+  .compose .w-dmimg{padding:0 8px;height:32px;flex:0 0 auto;color:var(--dim);background:transparent;font-size:14px;line-height:1;white-space:nowrap}
+  .compose .w-dmimg:hover{color:var(--amber);border-color:rgba(216,166,87,.4)}
+  .compose .w-dmimg:disabled{opacity:.55;cursor:default}
+  .msg-img{margin-top:6px}
+  .msg-img img{display:block;max-width:min(100%,560px);max-height:70vh;border-radius:6px;border:1px solid var(--line2);cursor:zoom-in}
   /* 消息正文里的表情 */
   .m-body .emoji{width:28px;height:28px;object-fit:contain;vertical-align:-7px;margin:0 1px}
   .aud-pop{
@@ -1602,10 +1608,8 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 .heal-row{margin-top:6px}.heal-row button{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid #6b8f6b;background:#1b2b1b;color:#a9d4a9;cursor:pointer}.heal-row button:hover{background:#294029}
 </style>
 <link rel="stylesheet" href="duel.style.css?v=4" />
-<link rel="stylesheet" href="shared-photo.css?v=2" />
 <link rel="stylesheet" href="host-panel.css?v=1" />
-<script src="photo-ink.client.js?v=1"></script>
-<script src="shared-photo.client.js?v=2"></script>
+<script src="image-compress.client.js"></script>
 </head>
 <body>
 <input type="checkbox" id="navtoggle" class="navtoggle"><div id="app"><label for="navtoggle" class="navscrim"></label>
@@ -1734,7 +1738,6 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
       <button type="button" data-ctab="turn" class="on" aria-pressed="true" aria-label="回合战斗"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h12M4 17h8M18 14l3 3-3 3"/></svg><span>回合战斗</span><b>回合</b></button>
       <button type="button" data-ctab="instant" aria-pressed="false" aria-label="即时战斗"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg><span>即时战斗</span><b>即时</b></button>
       <small>互动</small>
-      <button type="button" data-ctab="photo" aria-pressed="false" aria-label="共享图片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.5v.5H16z"/></svg><span>共享图片</span><b>发图</b></button>
       <button type="button" data-ctab="signup" aria-pressed="false" aria-label="报名抽选"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H4v16h16V5h-4M9 3h6v4H9zM8 13l3 3 5-5"/></svg><span>报名抽选</span><b>报名</b></button>
       <button type="button" data-ctab="diceinvite" aria-pressed="false" aria-label="掷骰邀请"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h.6v.6H8zM15 15h.6v.6H15zM11.7 11.7h.6v.6h-.6z"/></svg><span>掷骰邀请</span><b>掷骰</b></button>
       <small>角色</small>
@@ -2319,6 +2322,15 @@ function syncSidebarBadges() {
     if ((read[c.id] || 0) !== mx) { read[c.id] = mx; readDirty = true; }
   }
   if (readDirty) saveReadMap(read);
+  const applyBtn = document.querySelector('#dm-box [data-act="apply-dm"]');
+  if (applyBtn) {
+    const ch = focusedChannel();
+    const pending = state.messages.some((m) => m.meta && m.meta.type === 'dm_apply'
+      && !m.meta.done && String(m.meta.channel || channelOf(m)) === ch
+      && String(m.meta.applicant || '') === state.me);
+    applyBtn.textContent = pending ? '已申请 · 等待主持人处理' : '申请成为本频道主持人';
+    applyBtn.disabled = pending;
+  }
   for (const row of document.querySelectorAll('#ch-list .ch-row[data-ch]')) {
     const id = row.dataset.ch;
     const cnt = row.querySelector('.cnt');
@@ -2373,7 +2385,8 @@ function renderSidebar() {
         <span style="color:var(--dim)">主持人</span>
         <span>${esc(dm.name || displayId(dm.clientId))}</span>
         <span class="own-tag" style="margin-left:auto">${esc(displayId(dm.clientId))}</span>
-      </div>`;
+      </div>`
+      + '<button class="ghost" data-act="apply-dm" style="width:100%;margin-top:6px;font-size:11.5px">申请成为本频道主持人</button>';
   }
 
   /* --- 频道 --- */
@@ -2599,7 +2612,6 @@ function renderCharList() {
 }
 
 function renderTopbar() {
-  window.SharedPhoto.render();
   const fc = focusedChannel();
   const ch = state.room.channels.find((c) => c.id === fc);
   const chHtml = `${esc(ch ? ch.name : '主频道')}<span>${state.messages.filter((m) => channelOf(m) === fc).length} 条</span>`;
@@ -2990,6 +3002,7 @@ class ChatWindow {
         </div>
         <div class="compose-row">
           <textarea rows="1" placeholder="发言…「自动」会识别 #动作 / *动作 / （皮下），也可写 {1d6}"></textarea>
+          <button class="w-dmimg" title="主持人发送一张图片（可带附言）" hidden>图片</button>
           <button class="w-emoji" title="表情">☺</button>
           <button class="w-dice" title="掷骰"></button>
           <button class="w-enter" title="回车发送">⏎发送</button>
@@ -3065,6 +3078,7 @@ class ChatWindow {
     });
 
     el.querySelector('.w-bag').addEventListener('click', () => this.toggleBag());
+    el.querySelector('.w-dmimg').addEventListener('click', () => dmImagePicker(this));
 
     el.querySelector('.w-search').addEventListener('input', (e) => {
       this.cfg.search = e.target.value;
@@ -3114,15 +3128,34 @@ class ChatWindow {
         return;
       }
 
-      /* 随机抽选：玩家用角色卡报名 */
+      /* 申请为主持人：现任主持人同意移交 / 婉拒 */
+      const dmApprove = e.target.closest('[data-dm-approve],[data-dm-reject]');
+      if (dmApprove) {
+        e.stopPropagation();
+        dmApprove.disabled = true;
+        const r = await api('/api/dm/approve', {
+          seq: Number(dmApprove.dataset.dmApprove || dmApprove.dataset.dmReject),
+          clientId: state.me,
+          reject: Boolean(dmApprove.dataset.dmReject),
+        });
+        if (r.error) { toast(r.error); dmApprove.disabled = false; return; }
+        await reloadAll();
+        toast(dmApprove.dataset.dmReject ? '已婉拒这份申请' : '已移交主持人');
+        return;
+      }
+
+      /* 随机抽选：玩家用点击所在窗格的角色卡报名（双角色不必切频道） */
       const lotJoin = e.target.closest('[data-lotjoin]');
       if (lotJoin) {
         e.stopPropagation();
         lotJoin.disabled = true;
         lotJoin.textContent = '报名中…';
+        const lpane = lotJoin.closest('.win');
+        const lwid = lpane && lpane.dataset.wid;
+        const lwin = lwid ? state.windows.find((x) => x.id === lwid) : null;
         const r = await api('/api/lottery/join', {
           seq: Number(lotJoin.dataset.lotjoin),
-          cardId: lotJoin.dataset.card,
+          cardId: (lwin && lwin.identity) || lotJoin.dataset.card || '',
           clientId: state.me,
         });
         if (r.error) {
@@ -3387,7 +3420,11 @@ class ChatWindow {
         e.stopPropagation();
         diRollBtn.disabled = true;
         const rollPayload = { seq: Number(diRollBtn.dataset.diroll), clientId: state.me };
-        if (diRollBtn.dataset.dichar) rollPayload.characterId = diRollBtn.dataset.dichar;
+        const dpane = diRollBtn.closest('.win');
+        const dwid = dpane && dpane.dataset.wid;
+        const dwin = dwid ? state.windows.find((x) => x.id === dwid) : null;
+        if (diRollBtn.dataset.diopen === '1' && dwin && dwin.identity) rollPayload.characterId = dwin.identity;
+        else if (diRollBtn.dataset.dichar) rollPayload.characterId = diRollBtn.dataset.dichar;
         const r = await api('/api/diceinvite/roll', rollPayload);
         if (r.error) { toast(r.error); diRollBtn.disabled = false; return; }
         await reloadAll();
@@ -3671,7 +3708,7 @@ class ChatWindow {
     av.title = cur ? cur.name : (state.me || '');
   }
 
-  /** 发言栏背包：查看自己（或当前角色）的道具，点一下直接使用 */
+  /** 发言栏背包：查看自己（或当前角色）的道具，点「使用」按钮才消耗 */
   toggleBag() {
     const pop = this.el.querySelector('.bag-pop');
     if (!pop.hidden) { pop.hidden = true; return; }
@@ -3700,26 +3737,27 @@ class ChatWindow {
       const def = items.find((i) => i.id === e.itemId);
       if (!def) return '';
       const qty = Number(e.qty) || 1;
-      return `<div class="bag-item${canUse ? ' useable' : ''}"${canUse ? ` data-baguse="${esc(e.itemId)}" title="点击使用"` : ''}>`
+      return `<div class="bag-item${canUse ? ' useable' : ''}">`
         + `<img src="${esc(def.icon)}" alt="">`
         + `<div class="bi-txt"><div class="bi-t">${esc(def.name)} <span class="bi-qty">×${qty}</span></div></div>`
-        + (canUse ? '<button class="bi-go" type="button">使用</button>' : '')
+        + (canUse ? `<button class="bi-go" type="button" data-baguse="${esc(e.itemId)}" title="点击使用这件道具">使用</button>` : '')
         + '</div>';
     }).join('');
     pop.innerHTML = `<div class="bag-head"><b>背包</b>`
       + (chars.length > 1 ? `<select class="bag-char">${opts}</select>` : `<span class="bag-cn">${cur ? esc(cur.name) : ''}</span>`)
       + `<span class="sp"></span><button class="bag-x" type="button" title="关闭">✕</button></div>`
       + (inv.length ? `<div class="bag-list">${rows}</div>` : `<div class="inv-empty">背包是空的 · 等主持人给予道具</div>`)
-      + (canUse ? `<div class="inv-use-hint">点道具或「使用」即可消耗一件</div>` : `<div class="inv-use-hint">只有角色本人或主持人能使用</div>`);
+      + (canUse ? `<div class="inv-use-hint">点「使用」按钮消耗一件</div>` : `<div class="inv-use-hint">只有角色本人或主持人能使用</div>`);
 
     const sel = pop.querySelector('.bag-char');
     if (sel) sel.addEventListener('change', () => { this.bagCharId = sel.value; this.renderBag(true); });
     pop.querySelector('.bag-x').addEventListener('click', () => { pop.hidden = true; });
     pop.querySelectorAll('[data-baguse]').forEach((node) => node.addEventListener('click', async () => {
+      node.disabled = true;
       const itemId = node.dataset.baguse;
       const charId = this.bagCharId;
       const r = await api('/api/inventory/use', { clientId: state.me, charId, itemId, channel: this.cfg.channel });
-      if (r.error) { toast(r.error); return; }
+      if (r.error) { toast(r.error); node.disabled = false; return; }
       toast(`已使用《${(state.ref.items || []).find((i) => i.id === itemId)?.name || itemId}》`);
       await reloadAll();
       this.renderBag(true);
@@ -3775,6 +3813,8 @@ class ChatWindow {
       : '先在侧栏「角色卡」新建一张，才能发言';
     this.el.querySelector('.w-send').disabled = !hasChar;
     this.el.querySelector('.w-dice').disabled = !hasChar;
+    const dmImgBtn = this.el.querySelector('.w-dmimg');
+    if (dmImgBtn) dmImgBtn.hidden = !isDmOf(this.cfg.channel);
 
     /* 「皮埃罗」是罗明卡专属第二人格，其余角色不显示该按钮 */
     const altOk = altEnabledFor(this.cfg.identity);
@@ -3986,13 +4026,17 @@ class ChatWindow {
     }
 
     /* 每条消息的「长相指纹」：内容没变就绝不碰 DOM。
-       消息一多，每 1.5 秒把整条列表 innerHTML 重建一次会把手机浏览器直接卡死。 */
+       消息一多，每 1.5 秒把整条列表 innerHTML 重建一次会把手机浏览器直接卡死。
+       互动卡片还依赖其他消息（报名人数、掷骰结果）和当前窗格身份，单独并入指纹，
+       否则「不限制人数」的报名卡在有人报名后不会重绘，截止按钮永远出不来。 */
+    const dynSigs = dynamicCardSigs(list);
     const rowSig = list.map((m) => JSON.stringify([
       m.seq, m.pos == null ? null : m.pos, m.text, m._plus || 0,
       m.meta ? (m.meta.folded ? 1 : 0) : 0,
       m.meta ? (m.meta.dark ? 1 : 0) : 0,
       m.meta && m.meta.edited ? 1 : 0,
       m.meta && m.meta.reactions ? m.meta.reactions : null,
+      dynSigs.get(m.seq) || '',
     ]));
 
     const sameCh = this._rowCh === this.cfg.channel;
@@ -4670,6 +4714,38 @@ function isContinuous(a, b) {
     && (a.visibility || 'all') === (b.visibility || 'all');
 }
 
+/* 互动卡片的动态指纹：报名人数 / 掷骰结果 / 当前窗格身份 / 主持人身份变化时重绘卡片 */
+function dynamicCardSigs(list) {
+  const lotEntry = new Map(), rollRes = new Map();
+  for (const m of list) {
+    const t = m.meta && m.meta.type;
+    if (t === 'lottery_entry' || t === 'dice_result' || t === 'lottery_pull') {
+      const k = Number(m.meta.inviteSeq);
+      if (t === 'lottery_entry') lotEntry.set(k, (lotEntry.get(k) || 0) + 1);
+      else if (t === 'lottery_pull') lotEntry.set(k, (lotEntry.get(k) || 0) + (m.meta.members || []).length);
+      else rollRes.set(k, (rollRes.get(k) || 0) + 1);
+    }
+  }
+  const paneSig = (ch) => (state.windows || [])
+    .filter((w) => w.channel === ch)
+    .map((w) => w.id + ':' + (w.identity || '') + (w.id === state.focused ? '*' : ''))
+    .join(',');
+  const out = new Map();
+  for (const m of list) {
+    const t = m.meta && m.meta.type;
+    const ch = channelOf(m);
+    if (t === 'lottery_open') {
+      out.set(m.seq, 'L|' + (isDmOf(ch) ? 1 : 0) + '|' + (lotEntry.get(Number(m.seq)) || 0)
+        + '|' + (rollRes.get(Number(m.seq)) || 0) + '|' + paneSig(ch));
+    } else if (t === 'dice_invite') {
+      out.set(m.seq, 'D|' + (isDmOf(ch) ? 1 : 0) + '|' + (rollRes.get(Number(m.seq)) || 0) + '|' + paneSig(ch));
+    } else if (t === 'dm_apply') {
+      out.set(m.seq, 'A|' + (isDmOf(ch) ? 1 : 0) + '|' + (m.meta.done ? 1 : 0));
+    }
+  }
+  return out;
+}
+
 /* 掷骰消息：不显示原文，只留结构化骰子卡片 + 左侧骰子标记 */
 function rollMessageHtml(m) {
   const meta = m.meta && typeof m.meta === 'object' ? m.meta : {};
@@ -4719,7 +4795,7 @@ function messageHtml(m, cont) {
   const meta = m.meta && typeof m.meta === 'object' ? m.meta : {};
 
   /* 掷骰消息单独走一套排版：原文不显示，避免和卡片里的数字重复 */
-  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'duel_result' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
+  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'duel_result' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'dm_apply' || meta.type === 'lottery_pull' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
     return rollMessageHtml(m);
   }
 
@@ -4736,7 +4812,10 @@ function messageHtml(m, cont) {
         + (meta.note ? `<div class="ic-d">${esc(meta.note)}</div>` : '')
         + `</div></div></div>`;
     }
-    return `<div class="msg k-system" data-seq="${m.seq}"><div class="sys">${esc(m.text)}</div></div>`;
+    const imgHtml = meta.image
+      ? `<div class="msg-img"><a href="${esc(meta.image)}" target="_blank" rel="noopener"><img src="${esc(meta.image)}" loading="lazy" alt="${esc(m.text || '图片')}"></a></div>`
+      : '';
+    return `<div class="msg k-system" data-seq="${m.seq}"><div class="sys">${esc(m.text)}</div>${imgHtml}</div>`;
   }
 
   /* 皮下：按系统提示的样子显示，只有「玩家名：内容」，不可回复、不可操作 */
@@ -5079,6 +5158,33 @@ function diceHtml(meta, seq, m) {
     return '<div class="dice-card dark"><span class="dark-hint">暗骰 · 点数只有主持人看得到</span></div>';
   }
 
+  /* 申请为主持人：现任主持人可在卡片上同意移交或婉拒 */
+  if (meta.type === 'dm_apply') {
+    const chName = (state.room.channels || []).find((c) => c.id === meta.channel)?.name || '';
+    const canHandle = isDmOf(String(meta.channel || channelOf(msgObj))) && !meta.done;
+    const mine = meta.applicant === state.me;
+    const foot = meta.done
+      ? '<span class="chip">已处理</span>'
+      : canHandle
+        ? `<button class="lot-join" data-dm-approve="${Number(seq)}">同意移交主持人</button>`
+          + `<button class="ghost" data-dm-reject="${Number(seq)}" style="margin-left:6px">婉拒</button>`
+        : `<span class="chip">${mine ? '已申请，等待主持人处理' : '等待主持人处理'}</span>`;
+    return `<div class="dice-card invite">
+      <div class="dc-head"><span class="dc-label">${esc(meta.name || '玩家')} 申请担任〔${esc(chName)}〕主持人</span>
+        <span class="chip">主持申请</span></div>
+      <div class="ci-foot">${foot}</div>
+    </div>`;
+  }
+
+  /* 直接拉人：主持人点名参加，无需玩家报名 */
+  if (meta.type === 'lottery_pull') {
+    return `<div class="dice-card entry">
+      <div class="dc-head"><span class="dc-label">${esc(meta.title || '直接拉人')} · 已拉入 ${(meta.members || []).length} 人</span>
+        <span class="chip">无需报名</span></div>
+      <div class="ci-foot"><div class="atk-row">${(meta.members || []).map((x) => `<span class="chip ok">${esc(x.name || '')}</span>`).join('')}</div></div>
+    </div>`;
+  }
+
   /* 即时战斗：主持人发卡到当前频道，玩家点卡片加入战场 */
   if (meta.type === 'duel_result') {
     return `<div class="dice-card duel-invite"><div class="dc-head"><span class="dc-label">${esc(meta.title || '战斗结算')} · ${esc(meta.enemy)}</span></div>
@@ -5101,7 +5207,10 @@ function diceHtml(meta, seq, m) {
   if (meta.type === 'lottery_open') {
     const pool = Array.isArray(meta.pool) ? meta.pool : [];
     const entries = state.messages.filter((x) => x.meta && x.meta.type === 'lottery_entry' && Number(x.meta.inviteSeq) === Number(seq));
-    const done = new Set(entries.map((x) => String(x.meta.characterId || '')));
+    const pulls = state.messages.filter((x) => x.meta && x.meta.type === 'lottery_pull' && Number(x.meta.inviteSeq) === Number(seq));
+    const pulledNames = pulls.flatMap((x) => Array.isArray(x.meta.members) ? x.meta.members : []);
+    const pulledIds = pulledNames.map((x) => String(x.characterId || ''));
+    const done = new Set([...entries.map((x) => String(x.meta.characterId || '')), ...pulledIds]);
     const result = state.messages.find((x) => x.meta && x.meta.type === 'lottery_result' && Number(x.meta.inviteSeq) === Number(seq));
     const draw = Number(meta.draw) || 0;
     const closeNum = Number(meta.closeNum) || 0;
@@ -5109,11 +5218,20 @@ function diceHtml(meta, seq, m) {
       ? new Set(result.meta.winners.map((x) => String(x.characterId || '')))
       : new Set();
 
-    /* 报名者名单（抽中的人加亮）：只列已经报了名的，没报名的不刷屏 */
-    const entrantRows = entries.map((x, i) => `<span class="chip${winnerIds.has(String(x.meta.characterId || '')) ? ' ok' : ''}">${i + 1}. ${esc(x.meta.name || '')}</span>`).join('');
+    /* 报名者名单（含主持人直接拉入；抽中的人加亮）：只列入选的人，没报名的不刷屏 */
+    const entrantList = [...entries.map((x) => ({ characterId: String(x.meta.characterId || ''), name: x.meta.name || '' })),
+      ...pulledNames.map((x) => ({ characterId: String(x.characterId || ''), name: x.name || '' }))];
+    const seenEnt = new Set();
+    const entrantRows = entrantList.filter((x) => {
+      if (!x.characterId || seenEnt.has(x.characterId)) return false;
+      seenEnt.add(x.characterId); return true;
+    }).map((x, i) => `<span class="chip${winnerIds.has(x.characterId) ? ' ok' : ''}">${i + 1}. ${esc(x.name)}</span>`).join('');
 
-    /* 用当前分页选中的角色卡报名；不再把整张名单铺出来 */
-    const fw = (typeof focusedWin === 'function') ? focusedWin() : null;
+    /* 用「显示这张卡的窗格」选中的角色卡报名，双角色/多窗格不必切频道 */
+    const lotCh = channelOf(msgObj);
+    const fw = (state.windows || []).find((w) => w.channel === lotCh && w.id === state.focused)
+      || (state.windows || []).find((w) => w.channel === lotCh)
+      || (typeof focusedWin === 'function' ? focusedWin() : null);
     const selId = fw ? String(fw.identity || '') : '';
     const selCard = pool.find((t) => String(t.refId) === selId);
     const selDone = selCard ? done.has(String(selCard.refId)) : false;
@@ -5139,7 +5257,7 @@ function diceHtml(meta, seq, m) {
       const stopTxt = closeNum > 0 ? `满 ${closeNum} 人自动截止` : '主持人手动截止';
       const drawTxt = draw > 0 ? `，随机抽 ${draw} 人` : '，仅报名';
       const tally = `<span class="lot-tally">${stopTxt}${drawTxt} · 已报 ${done.size} 人${closeNum > 0 ? ` / ${closeNum}` : ''}</span>`;
-      const close = isDm() && entries.length
+      const close = isDmOf(channelOf(msgObj)) && done.size
         ? `<button class="lot-close" data-lotclose="${Number(seq)}">${draw > 0 ? '截止并随机抽取 →' : '截止并公布名单 →'}</button>` : '';
       foot = `${entrantRows ? `<div class="atk-row">${entrantRows}</div>` : ''}${tally}${joinBtn ? `<div class="atk-row">${joinBtn}</div>` : ''}${close}`;
     }
@@ -5505,7 +5623,7 @@ function diceHtml(meta, seq, m) {
         ? '<span class="chip ok">已掷</span>'
         : (myPending
           ? `<button class="ci-join" data-diroll="${Number(seq)}" data-dichar="${esc(myPending.refId)}">用「${esc(myPending.name || '当前角色卡')}」掷骰 →</button>`
-          : (isDm() && anyPending
+          : (isDmOf(channelOf(msgObj)) && anyPending
             ? `<button class="ci-join" data-diroll="${Number(seq)}" data-dichar="${esc(anyPending.refId)}">代「${esc(anyPending.name || '玩家')}」掷 →</button>`
             : '<span class="chip">等待玩家</span>'));
     }
@@ -6385,6 +6503,9 @@ let combatTab = 'turn';
 let diMode = 'check';          /* check 掷骰判定 / contest 拼点 */
 let diUsage = 'combat';        /* investigate 调查 / combat 战斗 */
 const diState = { targets: [], label: '', dc: 6, mod: 0, sides: 6, count: 1, sides2: 6, count2: 0, sysmod: 0, query: '', autoFor: '', touched: false };
+/* 报名面板：open 玩家报名 / pull 主持人直接拉人（无需报名） */
+let lotMode = 'open';
+const pullState = { targets: [], query: '', autoFor: '', touched: false };
 /* 伪梦神 BOSS 战：本轮勾选出战的人（order.id） */
 let bossPicks = new Set();
 
@@ -6680,9 +6801,56 @@ function combatSpeechBlock(charId, channel, kind) {
   return '还没轮到你行动，等主持人点名';
 }
 
-/** 召集 / 随机抽选报名：战斗内外都能用，所以单独抽出来复用 */
+/** 召集 / 随机抽选报名 / 直接拉人：战斗内外都能用，所以单独抽出来复用 */
+function pullEnsureDefaults() {
+  const ch = focusedChannel();
+  if (!pullState.touched && pullState.autoFor !== ch) {
+    pullState.targets = diDefaultTargets();   /* 复用「默认勾选当前频道发过言的人」 */
+    pullState.autoFor = ch;
+  }
+}
+function pullApplySearch() {
+  const q = String(pullState.query || '').trim().toLowerCase();
+  const box = $('#pull-targets');
+  if (box) box.querySelectorAll('.di-pick').forEach((row) => {
+    row.hidden = !!(q && !(row.dataset.diq || '').includes(q));
+  });
+  const cnt = $('#pull-picked-count');
+  if (cnt) cnt.textContent = '已选 ' + (pullState.targets || []).length + ' 人';
+}
+function savePullForm() {
+  const q = (id) => document.getElementById(id);
+  const box = q('pull-targets');
+  if (box) pullState.targets = [...box.querySelectorAll('[data-dipick]:checked')].map((x) => x.dataset.dipick);
+  const s = q('pull-search'); if (s) pullState.query = s.value;
+  const t = q('pull-title'); if (t) pullState.title = t.value;
+}
 function signupPanelHtml() {
-  return `<div class="host-intro"><strong>发起报名</strong>玩家在频道里点卡片报名，你可以随时在卡片上截止。</div>
+  const seg = `<div class="seg" style="margin-bottom:8px">
+      <button type="button" data-lotmode="open" class="${lotMode === 'open' ? 'on' : ''}">发起报名</button>
+      <button type="button" data-lotmode="pull" class="${lotMode === 'pull' ? 'on' : ''}">直接拉人</button>
+    </div>`;
+  if (lotMode === 'pull') {
+    pullEnsureDefaults();
+    const picked = new Set((pullState.targets || []).map(String));
+    const q = String(pullState.query || '').trim().toLowerCase();
+    const rows = (state.characters || []).map((c) => {
+      const owner = String(c.ownerClientId || '');
+      const who = c.isNpc ? '（NPC）' : (owner && owner !== 'unknown' ? `（${esc(displayId(owner))}）` : '');
+      const name = c.name || '未命名';
+      const hay = [name, owner, displayId(owner), c.owner, who].join(' ').toLowerCase();
+      return `<label class="di-pick" data-diq="${esc(hay)}"${q && !hay.includes(q) ? ' hidden' : ''} title="${esc(name)}${who}"><input type="checkbox" data-dipick="${esc(c.id)}"${picked.has(String(c.id)) ? ' checked' : ''}/><span>${esc(name)}${who}</span></label>`;
+    }).join('');
+    return seg + `<div class="host-intro"><strong>直接拉人</strong>主持人点名即参加，无需玩家自己点报名；默认勾选本频道发过言的角色。</div>
+      <div class="ct-box">
+        <label class="host-field">活动主题<input id="pull-title" placeholder="例如，进入第三幕 / 前往白杨大集" value="${esc(pullState.title || '')}"></label>
+        <input id="pull-search" class="di-search" type="search" placeholder="搜索角色名 / 玩家…" value="${esc(pullState.query || '')}" />
+        <div id="pull-targets" class="di-targets">${rows || '<div class="hint">还没有角色卡</div>'}</div>
+        <div class="di-pick-ops"><button type="button" id="pull-all">全选可见</button><button type="button" id="pull-none">清空可见</button><span class="cbt-pick-hint" id="pull-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+        <button id="pull-go" class="primary host-action">直接拉入（无需报名）</button>
+      </div>`;
+  }
+  return seg + `<div class="host-intro"><strong>发起报名</strong>玩家在频道里点卡片报名，你可以随时在卡片上截止。</div>
     <label class="host-field">报名主题<input id="lot-title" placeholder="例如，谁去开宝箱？"></label>
     <div class="host-grid">
       <label>抽取人数<input id="lot-draw" type="number" min="0" max="99" value="0"><small>0 表示只公布名单</small></label>
@@ -6934,7 +7102,6 @@ function roundBoxHtml(cb, talkerNames) {
 function combatPanelSig(cb) {
   const ch = focusedChannel();
   const context = [combatTab, ch, state.me, isDm()];
-  if (combatTab === 'photo') return JSON.stringify([...context, state.room.channels.find(c => c.id === ch)?.sharedPhoto]);
   if (combatTab === 'signup' || combatTab === 'instant') return JSON.stringify(context);
   if (combatTab !== 'turn') return JSON.stringify([...context, state.characters.map(c => [
     c.id, c.name, c.isNpc, c.owner, c.ownerClientId,
@@ -7299,12 +7466,16 @@ function renderCombat(force) {
   const sameChannel = body.dataset.channel === focusedChannel();
   const sameTab = sameChannel && body.dataset.tab === combatTab;
   const previous = sameChannel ? combatKeepUi(body) : null;
+  if (sameChannel && body.dataset.tab === 'signup' && lotMode === 'pull') savePullForm();
   if (!sameChannel) {
     hostDrafts.clear();
     battlePicks = null;
     invSearch = invSelected = valSearch = '';
     diState.touched = false;
     diState.autoFor = diState.query = '';
+    pullState.touched = false;
+    pullState.autoFor = pullState.query = '';
+    pullState.targets = [];
     drawerMonsters = [{ name:'', hp:'', attack:'' }];
   } else if (['signup', 'instant', 'bag', 'turn'].includes(body.dataset.tab)) {
     hostDrafts.set(body.dataset.tab, previous);
@@ -7315,16 +7486,10 @@ function renderCombat(force) {
   body.dataset.channel = focusedChannel();
   if (!sameTab) body.scrollTop = 0;
 
-  if (combatTab === 'photo') {
-    body.innerHTML = window.SharedPhoto.panelHtml();
-    body.dataset.csig = sig;
-    return;
-  }
-
-
   if (combatTab === 'signup') {
     body.innerHTML = signupPanelHtml();
     combatRestoreUi(body, keep);
+    pullApplySearch();
     body.dataset.csig = sig;
     return;
   }
@@ -7675,6 +7840,59 @@ function openHelp() {
   $('#modal').hidden = false;
 }
 
+/* 主持人发言配图：走与全站共用的 image-compress.client.js 压缩 + 真实上传进度 */
+let dmImgInput = null;
+function dmImagePicker(win) {
+  if (!dmImgInput) {
+    dmImgInput = document.createElement('input');
+    dmImgInput.type = 'file';
+    dmImgInput.accept = 'image/jpeg,image/png,image/webp';
+    dmImgInput.hidden = true;
+    document.body.append(dmImgInput);
+  }
+  dmImgInput.onchange = async () => {
+    const file = dmImgInput.files[0];
+    dmImgInput.value = '';
+    if (!file) return;
+    const btn = win.el.querySelector('.w-dmimg');
+    if (btn) btn.disabled = true;
+    try {
+      const prep = await window.ImageCompress.prepareImage(file, 2048, (s) => { if (btn) btn.textContent = s; });
+      const caption = win.input.value.trim();
+      const out = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const u = '/api/dm-image?' + new URLSearchParams({ channel: win.cfg.channel, me: state.me, text: caption });
+        xhr.open('POST', u);
+        xhr.setRequestHeader('Content-Type', 'image/' + prep.ext);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && btn) btn.textContent = '上传 ' + Math.round(e.loaded * 100 / e.total) + '%';
+        };
+        xhr.onload = () => {
+          let d = {};
+          try { d = JSON.parse(xhr.responseText); } catch (e) {}
+          if (xhr.status >= 200 && xhr.status < 300) resolve(d);
+          else reject(new Error(d.error || ('发送失败（' + xhr.status + '）')));
+        };
+        xhr.onerror = () => reject(new Error('网络中断，图片发送失败'));
+        xhr.ontimeout = () => reject(new Error('上传超时，请重试'));
+        xhr.send(prep.blob);
+      });
+      if (out.error) throw new Error(out.error);
+      win.input.value = '';
+      autosize(win.input);
+      saveDraft(win.cfg.id, win.cfg.channel, '');
+      await poll();
+      win.scrollToBottom();
+      toast('图片已发到当前频道');
+    } catch (err) {
+      toast(err.message || '图片发送失败');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '图片'; }
+    }
+  };
+  dmImgInput.click();
+}
+
 /* =========================================================================
  * 10. 事件绑定
  * ========================================================================= */
@@ -7711,6 +7929,11 @@ function bindGlobal() {
       } else if (act.dataset.act === 'release-dm') {
         const r = await api('/api/dm', { clientId: state.me, release: true, channel: focusedChannel() });
         if (r && r.error) toast(r.error);
+        await reloadAll();
+      } else if (act.dataset.act === 'apply-dm') {
+        const r = await api('/api/dm/apply', { clientId: state.me, name: displayId(state.me), channel: focusedChannel() });
+        if (r.error) toast(r.error);
+        else toast('已提交主持申请，等现任主持人同意');
         await reloadAll();
       } else if (act.dataset.act === 'roll-log') {
         openRollLog();
@@ -8199,6 +8422,13 @@ function bindGlobal() {
       return;
     }
 
+    const lotmode = t.closest('[data-lotmode]');
+    if (lotmode) {
+      savePullForm();
+      lotMode = lotmode.dataset.lotmode;
+      renderCombat(true);
+      return;
+    }
     if (t.closest('#lot-go')) {
       const payload = {
         channel: focusedChannel(),
@@ -8212,6 +8442,36 @@ function bindGlobal() {
       if (data.error) { toast(data.error); return; }
       await reloadAll();
       toast('报名已发起，玩家可点卡片报名');
+      return;
+    }
+
+    /* 直接拉人：复用骰子邀请的搜索 + 默认勾选发过言 */
+    if (t.matches('#pull-targets [data-dipick]')) {
+      pullState.touched = true;
+      pullApplySearch();
+      return;
+    }
+    if (t.closest('#pull-all') || t.closest('#pull-none')) {
+      const on = Boolean(t.closest('#pull-all'));
+      const box = $('#pull-targets');
+      if (box) box.querySelectorAll('.di-pick:not([hidden]) [data-dipick]').forEach((x) => { x.checked = on; });
+      pullState.touched = true;
+      pullApplySearch();
+      return;
+    }
+    if (t.closest('#pull-go')) {
+      savePullForm();
+      const ids = pullState.targets || [];
+      if (!ids.length) { toast('请先勾选要拉入的角色'); return; }
+      const data = await api('/api/lottery/pull', {
+        channel: focusedChannel(), clientId: state.me,
+        title: String((document.querySelector('#pull-title') || {}).value || '').trim() || '主持人点名',
+        cardIds: ids,
+      });
+      if (data.error) { toast(data.error); return; }
+      pullState.targets = []; pullState.touched = false; pullState.autoFor = '';
+      await reloadAll();
+      toast(`已直接拉入 ${data.members ? data.members.length : ids.length} 人，无需报名`);
       return;
     }
 
@@ -8412,6 +8672,12 @@ function bindGlobal() {
     if (e.target && e.target.id === 'di-search') {
       diState.query = e.target.value;
       diApplySearch();
+      return;
+    }
+    /* 直接拉人：就地搜索角色名 / 玩家名 */
+    if (e.target && e.target.id === 'pull-search') {
+      pullState.query = e.target.value;
+      pullApplySearch();
       return;
     }
     /* 数值控制：就地筛选，不重画面板 */
@@ -8722,10 +8988,6 @@ function renderPicker() {
   updatePickerGo();
 }
 
-window.SharedPhoto.setup({
-  getRoom: () => state.room, getChannel: focusedChannel, getMe: () => state.me,
-  isDm, reload: reloadAll, toast, refreshPanel: () => { if (combatTab === 'photo') renderCombat(true); },
-});
 boot();
 </script>
 <script>
