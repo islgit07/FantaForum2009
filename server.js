@@ -2136,7 +2136,7 @@ function applyUserBan(u, banned) {
  * cwebp 缺失或转码失败时降级保存原格式，绝不因为压缩让上传直接报错。
  */
 const WEBP_QUALITY = 90;  // 与站内已有图片同一档质量
-const WEBP_METHOD = 6;    // 编码耗时换压缩率：上传是低频操作，值得
+const WEBP_METHOD = 4;    // m=6 对 2.4MB PNG 要 50 秒，移动端会超时断连；m=4 约 5 秒、体积几乎不变
 let cwebpMissing = false;
 
 function cwebpEncode(buf, srcExt) {
@@ -2172,7 +2172,16 @@ async function decodeUpload(dataUrl) {
   const raw = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
   if (!raw.length) throw httpError(400, '图片为空。');
   if (raw.length > 128 * 1024 * 1024) throw httpError(400, '图片过大（最多 128 MB）。');
-  if (m[1] === 'webp') return { buf: raw, ext: 'webp' };
+  /* 先验文件头：损坏/截断的 PNG 转码必失败，还会在磁盘留下打不开的图 */
+  if (m[1] === 'png' && raw.slice(0, 8).toString('hex') !== '89504e470d0a1a0a')
+    throw httpError(400, 'PNG 图片已损坏，请重新选择。');
+  if (m[1] === 'jpeg' && (raw[0] !== 0xff || raw[1] !== 0xd8))
+    throw httpError(400, 'JPG 图片已损坏，请重新选择。');
+  if (m[1] === 'webp') {
+    if (raw.slice(0, 4).toString('ascii') !== 'RIFF' || raw.slice(8, 12).toString('ascii') !== 'WEBP')
+      throw httpError(400, 'WebP 图片已损坏，请重新选择。');
+    return { buf: raw, ext: 'webp' };
+  }
   const webp = await cwebpEncode(raw, m[1]);
   if (webp && webp.length < raw.length) return { buf: webp, ext: 'webp' };
   if (webp) console.warn('[img] WebP(' + webp.length + 'B) 不小于原图(' + raw.length + 'B)，保留原格式以免反而占更多空间');
@@ -2296,7 +2305,8 @@ const MIME = {
   '.ttf': 'font/ttf'
 };
 function safeJoin(root, urlPath) {
-  const decoded = decodeURIComponent(urlPath);
+  let decoded;
+  try { decoded = decodeURIComponent(urlPath); } catch { return null; } /* 畸形 URL 不当成 500 刷错误日志 */
   const full = path.normalize(path.join(root, decoded));
   if (full !== root && !full.startsWith(root + path.sep)) return null;
   return full;

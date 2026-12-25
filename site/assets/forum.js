@@ -44,11 +44,81 @@ const FF = (() => {
   var HOTEL_IDS = { 'mwrx020n3f6c94bb': 'both', 'mwqoczel2dfaca80': 'only' };
   function hotelMode(id) { return HOTEL_IDS[String(id || '')] || ''; }
 
+  /* ---------- 全局上传进度条 ----------
+   * 所有需要上传图片 / 大 body 的提交都会显示同一条进度条，慢链路下也能看到真实进度。
+   * nginx 已对 /api/ 关闭 proxy_request_buffering，百分比是端到端上传进度。 */
+  let ubTimer = null;
+  function uploadBarEl() {
+    let el = document.getElementById('ff-upload-bar');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'ff-upload-bar';
+    el.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;'
+      + 'min-width:280px;max-width:min(92vw,420px);padding:10px 14px;border-radius:4px;'
+      + 'background:rgba(14,18,22,.95);border:1px solid #8a4b3b;color:#e9dfd6;'
+      + 'box-shadow:0 8px 28px rgba(0,0,0,.55);font:12px/1.5 SimSun,serif;display:none';
+    el.innerHTML = '<div class="ff-ub-tx" style="margin-bottom:6px">上传中…</div>'
+      + '<div class="ff-ub-track" style="height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden">'
+      + '<i style="display:block;height:100%;width:0;background:#ed3828;transition:width .15s"></i></div>'
+      + '<div class="ff-ub-sub" style="margin-top:4px;text-align:right;color:#9aa2a8;font:11px/1.4 Courier New,monospace"></div>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function showUploadBar(pct, text, detail) {
+    if (ubTimer) { clearTimeout(ubTimer); ubTimer = null; }
+    const el = uploadBarEl();
+    el.style.display = 'block';
+    el.querySelector('.ff-ub-tx').textContent = text || '上传中…';
+    el.querySelector('.ff-ub-track i').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    el.querySelector('.ff-ub-sub').textContent = (detail ? detail + ' · ' : '') + Math.round(pct) + '%';
+  }
+  function hideUploadBar(delay) {
+    if (ubTimer) clearTimeout(ubTimer);
+    ubTimer = setTimeout(() => { const el = document.getElementById('ff-upload-bar'); if (el) el.style.display = 'none'; }, delay || 1200);
+  }
+  function uploadProgress(path, body, opts) {
+    opts = opts || {};
+    const payload = typeof body === 'string' ? body : JSON.stringify(body || {});
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', path);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      const label = opts.label || '上传中…';
+      showUploadBar(0, label);
+      xhr.upload.onprogress = e => {
+        const pct = e.lengthComputable ? e.loaded * 100 / e.total : 0;
+        const detail = e.lengthComputable ? (e.loaded / 1048576).toFixed(1) + '/' + (e.total / 1048576).toFixed(1) + 'MB' : '';
+        showUploadBar(pct, label, detail);
+        if (opts.onProgress && e.lengthComputable) opts.onProgress(pct, e.loaded, e.total);
+      };
+      xhr.onload = () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300 && !data.error) {
+          showUploadBar(100, '上传完成');
+          hideUploadBar();
+          resolve(data);
+        } else {
+          hideUploadBar(0);
+          reject(new Error(data.error || ('提交失败（' + xhr.status + '）')));
+        }
+      };
+      xhr.onerror = () => { hideUploadBar(0); reject(new Error('网络中断，上传失败。')); };
+      xhr.ontimeout = () => { hideUploadBar(0); reject(new Error('上传超时，请重试。')); };
+      xhr.send(payload);
+    });
+  }
+
   async function api(path, opts = {}) {
+    const body = opts.body ? JSON.stringify(opts.body) : undefined;
+    const method = opts.method || (body ? 'POST' : 'GET');
+    /* 带图片或大 body 的 POST 走 XHR，才能显示上传进度 */
+    if (method === 'POST' && body && (body.length > 256 * 1024 || /data:(image|audio)\//.test(body)))
+      return uploadProgress(path, body, opts);
     const res = await fetch(path, Object.assign({
       headers: { 'Content-Type': 'application/json' },
-      method: opts.method || (opts.body ? 'POST' : 'GET')
-    }, opts, { body: opts.body ? JSON.stringify(opts.body) : undefined }));
+      method
+    }, opts, { body }));
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ('请求失败（' + res.status + '）'));
     return data;
@@ -1318,16 +1388,21 @@ const FF = (() => {
       xhr.open('POST', '/api/upload/image?kind=' + encodeURIComponent(kind));
       xhr.setRequestHeader('Content-Type', 'image/' + ext);
       xhr.upload.onprogress = e => {
-        if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded * 100 / e.total), e.loaded, e.total);
+        if (!e.lengthComputable) return;
+        const pct = Math.round(e.loaded * 100 / e.total);
+        if (onProgress) onProgress(pct, e.loaded, e.total);
+        else showUploadBar(pct, '上传中…', (e.loaded / 1048576).toFixed(1) + '/' + (e.total / 1048576).toFixed(1) + 'MB');
       };
       xhr.onload = () => {
         let d = {};
         try { d = JSON.parse(xhr.responseText); } catch (e) {}
-        if (xhr.status >= 200 && xhr.status < 300) resolve(d);
-        else reject(new Error(d.error || ('上传失败（' + xhr.status + '）')));
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (!onProgress) { showUploadBar(100, '上传完成'); hideUploadBar(); }
+          resolve(d);
+        } else { hideUploadBar(0); reject(new Error(d.error || ('上传失败（' + xhr.status + '）'))); }
       };
-      xhr.onerror = () => reject(new Error('网络中断，上传失败。'));
-      xhr.ontimeout = () => reject(new Error('上传超时，请重试。'));
+      xhr.onerror = () => { hideUploadBar(0); reject(new Error('网络中断，上传失败。')); };
+      xhr.ontimeout = () => { hideUploadBar(0); reject(new Error('上传超时，请重试。')); };
       xhr.send(blob);
     });
   }
@@ -1338,7 +1413,7 @@ const FF = (() => {
   session().catch(() => {});   /* 提前拉会话，尽快拿到 levelMap；已有缓存则直接返回 */
 
   return { api, session, esc, isUnknownUser, statusText, startUnknownGlitch, fmtTime, renderHeader, sse, openModal, openBlackMask, maskOverlay, openLogin, showProfile, msgRow, bindProfileClicks, switchAccount,
-    prepareImage, uploadImage,
+    prepareImage, uploadImage, uploadProgress, showUploadBar, hideUploadBar,
     notifyAchievement, askNotifyPermission, notifyState, hotelMode, HOTEL_AD_URL,
     loadEmojis, applyEmojiData, renderText, renderTitleMentions, fillText, refreshEmojiText, openEmojiPicker, closeEmojiPicker: closePicker,
     parseEraTime, eraInput, shadeAvatars, avatarShade };

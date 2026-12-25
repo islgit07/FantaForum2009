@@ -118,8 +118,10 @@ module.exports = function installQuests(ctx) {
     const { floors } = pageFloors(q);
     return DB.questComments
       .filter(c => c.questId === qid && !c.deleted)
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .map(c => {
+      /* 同一毫秒多条留言时按入库顺序稳定排序，保证列表顺序与 pageFloors 楼号完全一致 */
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => (a.c.createdAt - b.c.createdAt) || (a.i - b.i))
+      .map(({ c }) => {
         const u = c.authorId && DB.users.find(x => x.id === c.authorId);
         return {
           id: c.id,
@@ -548,7 +550,7 @@ module.exports = function installQuests(ctx) {
     const newPage = !!b.newPage && (owner || admin);
     const latest = maxCommentPage(q.id);
     const requested = b.page ?? latest;
-    const changed = '页码已变动，请确认最新页后再发送。';
+    const changed = '页码已变动（最新第 ' + latest + ' 页），请确认最新页后再发送。';
     if (!Number.isSafeInteger(requested) || requested < 1 || requested > latest ||
         (newPage && requested !== latest) || (b.seenLatest != null && b.seenLatest !== latest))
       throw httpError(409, changed);

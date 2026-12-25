@@ -444,8 +444,8 @@ function switchCommentPage(page) {
   if (me && me.user) $('q-comment-note').textContent = draft ? '已恢复本页草稿。' : '';
 }
 
-async function sendComment() {
-  if (!cur || processingImages || $('q-comment-go').disabled) return;
+async function sendComment(retry) {
+  if (!cur || processingImages || (!retry && $('q-comment-go').disabled)) return;
   const box = $('q-comment-text');
   const text = box.value.trim();
   if (!text && !cmImages.length) { $('q-comment-note').textContent = '请写点内容或选张图片。'; return; }
@@ -454,7 +454,7 @@ async function sendComment() {
   btn.disabled = true; $('q-comment-note').textContent = '发送中…';
   try {
     const body = { page:cmPage, seenLatest:cur.maxPage || 1, text, markdown: $('q-comment-md').checked, images: cmImages.slice() };
-    if ($('q-comment-newpage').checked) body.newPage = true;
+    if (!retry && $('q-comment-newpage').checked) body.newPage = true;
     const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/comments', { body });
     box.value = '';
     cmImages = []; renderDrafts();
@@ -462,18 +462,30 @@ async function sendComment() {
     $('q-comment-md').checked = false;
     cur.comments = out.comments; cur.commentTotal = out.commentTotal; cur.maxPage = out.maxPage;
     cmPage = out.page;   /* 跳到刚发表的那一页 */
+    loadSeq++;           /* 让发送前在途的旧 load 响应失效，避免刚发的楼被旧快照盖掉 */
     renderComments(cur);
-    $('q-comment-note').textContent = '已发表。';
+    $('q-comment-note').textContent = retry ? '已发到最新页。' : '已发表。';
   } catch (err) {
+    if (err.message.includes('最新页') && !retry) {
+      /* 别人刚开了新页：自动补拉最新状态并把原文重发到最新页，不吞楼 */
+      $('q-comment-note').textContent = '页码已更新，正在重新发送…';
+      await load().catch(() => {});
+      cmPage = cur.maxPage || 1;
+      await sendComment(1);
+      return;
+    }
     $('q-comment-note').textContent = err.message;
     if (err.message.includes('最新页')) await load().catch(() => {});
   }
   finally { btn.disabled = false; }
 }
 
+let loadSeq = 0;
 async function load() {
   if (!qid) { $('loading').textContent = '缺少委托参数。'; return; }
+  const seq = ++loadSeq;
   const data = await FF.api('/api/quests/' + encodeURIComponent(qid));
+  if (seq !== loadSeq) return;   /* 丢弃过期响应，防止旧快照吞掉新楼 */
   render(data.quest);
 }
 
@@ -825,7 +837,13 @@ function openEditQuest() {
     $('loading').hidden = true;
     $('status').textContent = err.message;
   });
-  FF.sse({ quest: d => { if (!d || !d.questId || d.questId === qid) load().catch(() => {}); } });
+  /* 多人接龙时 SSE 会连续推送，350ms 合并成一次补拉，避免整页评论列表反复重绘 */
+  let sseTimer = null;
+  FF.sse({ quest: d => {
+    if (d && d.questId && d.questId !== qid) return;
+    if (sseTimer) return;
+    sseTimer = setTimeout(() => { sseTimer = null; load().catch(() => {}); }, 350);
+  } });
 })();
 </script>
 </body>

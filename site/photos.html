@@ -169,6 +169,7 @@
   <div class="lb-cap" id="lb-cap"></div>
 </div>
 
+<script src="/assets/upload-bar.js"></script>
 <script>
 'use strict';
 (function () {
@@ -181,9 +182,8 @@
   let loading = false, exhausted = false, cur = -1;
 
   async function api(path, body) {
-    const res = await fetch(path, body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : {});
+    if (body) return window.FFUpload.post(path, body, '上传照片…');
+    const res = await fetch(path);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || ('请求失败（' + res.status + '）'));
     return d;

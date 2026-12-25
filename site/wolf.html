@@ -675,6 +675,7 @@
   </div>
 </div>
 
+<script src="/assets/upload-bar.js"></script>
 <script>
 (function () {
   'use strict';
@@ -892,14 +893,9 @@
         var btn = recBtn; resetRecBtn();
         if (blob.size < 512) { showError('录音太短，请重试。'); return; }
         showError('正在发送语音…');
-        fetch('/api/wolf/voice', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob
-        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-          .then(function (out) {
-            if (!out.ok) { showError(out.j.error || '语音上传失败。'); return; }
-            act({ type: actionType, voiceId: out.j.id });
-          }).catch(function () { showError('语音上传失败，请重试。'); });
+        window.FFUpload.send('/api/wolf/voice', blob, blob.type || 'audio/webm', '发送语音…')
+          .then(function (j) { act({ type: actionType, voiceId: j.id }); })
+          .catch(function (err) { showError(err.message || '语音上传失败，请重试。'); });
         if (btn && btn.parentNode) btn.blur();
       };
       mr.start(); recorder = mr;
