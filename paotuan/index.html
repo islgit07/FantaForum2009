@@ -6839,7 +6839,7 @@ function signupPanelHtml() {
         <label class="host-field">活动主题<input id="pull-title" placeholder="例如，进入第三幕 / 前往白杨大集" value="${esc(pullState.title || '')}"></label>
         <input id="pull-search" class="di-search" type="search" placeholder="搜索角色名 / 玩家…" value="${esc(pullState.query || '')}" />
         <div id="pull-targets" class="di-targets">${rows || '<div class="hint">还没有角色卡</div>'}</div>
-        <div class="di-pick-ops"><button type="button" id="pull-all">全选可见</button><button type="button" id="pull-none">清空可见</button><span class="cbt-pick-hint" id="pull-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+        <div class="di-pick-ops"><button type="button" id="pull-all">全选</button><button type="button" id="pull-none">清空</button><span class="cbt-pick-hint" id="pull-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
         <button id="pull-go" class="primary host-action">直接拉入（无需报名）</button>
       </div>`;
   }
@@ -7275,7 +7275,7 @@ function inventoryPanelHtml() {
     <div class="sec-title">接收角色</div>
       <div class="inv-grant-row"><input id="inv-search" type="search" placeholder="搜索角色名 / 玩家名" aria-label="搜索背包角色" autocomplete="off" value="${esc(invSearch)}" style="width:100%"></div>
       <div id="inv-targets" class="di-targets">${targetRows}</div>
-      <div class="di-pick-ops"><button type="button" id="inv-all">全选可见</button><button type="button" id="inv-none">清空可见</button><span class="cbt-pick-hint" id="inv-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+      <div class="di-pick-ops"><button type="button" id="inv-all">全选</button><button type="button" id="inv-none">清空</button><span class="cbt-pick-hint" id="inv-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
       <div id="inv-search-empty" class="hint" hidden>没有匹配的角色。清空搜索可查看全部。</div>
       <div class="sec-title">选择道具<input id="item-search" type="search" placeholder="搜索道具" aria-label="搜索道具"></div>
       <div class="inv-item-pick" id="inv-picks">${picks}<span class="hint" id="inv-items-empty" hidden>没找到该道具</span></div>
@@ -7400,7 +7400,7 @@ function diceInvitePanelHtml() {
       <label class="di-open"><input type="checkbox" id="di-open"${picked.size ? '' : ' checked'}/> 不指定角色，允许自由报名</label>
       <input id="di-search" class="di-search" type="search" placeholder="搜索角色名 / 玩家…" value="${esc(diState.query || '')}" />
       <div id="di-targets" class="di-targets">${targetRows}</div>
-      <div class="di-pick-ops"><button type="button" id="di-all">全选可见</button><button type="button" id="di-none">清空可见</button><span class="cbt-pick-hint" id="di-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
+      <div class="di-pick-ops"><button type="button" id="di-all">全选</button><button type="button" id="di-none">清空</button><span class="cbt-pick-hint" id="di-picked-count" style="margin-left:auto">已选 ${picked.size} 人</span></div>
       <div class="sec-title">骰子用途</div>
       <div class="seg rb-use" style="margin-bottom:8px">
         <button type="button" data-diusage="combat" class="${diUsage === 'combat' ? 'on' : ''}">战斗骰</button>
@@ -7581,7 +7581,7 @@ function renderCombat(force) {
       <input type="search" id="battle-search" aria-label="搜索参战角色" placeholder="搜索角色名 / 玩家名" autocomplete="off">
       <div class="host-ops">
         <button data-roster="active">本频道发言者</button>
-        <button data-roster="all">全选可见</button>
+        <button data-roster="all">全选</button>
         <button data-roster="none">清空</button>
       </div>
       <div class="cbt-picks host-roster">
