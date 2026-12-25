@@ -6159,68 +6159,6 @@ async function handleApi(req, res, url) {
       return json(res, 200, { dm: ch.dm, channel: channelId, state: room });
     }
 
-    /* 申请成为本频道主持人：频道已有主持人时，玩家提交申请，由现任主持人同意移交 */
-    case '/api/dm/apply': {
-      const room = await store.loadState();
-      const clientId = String(body.clientId || '');
-      const channelId = String(body.channel || '') || (room.channels[0] ? room.channels[0].id : 'main');
-      const ch = room.channels.find((c) => c.id === channelId);
-      if (!ch) throw httpError(404, '频道不存在');
-      if (!clientId) throw httpError(400, '参数不全');
-      if (ch.dm && ch.dm.clientId === clientId) throw httpError(403, '你已经是本频道主持人');
-      const all = await store.listMessages(0);
-      if (all.some((m) => m.meta && m.meta.type === 'dm_apply'
-        && !m.meta.done && String(m.meta.channel || messageChannel(m)) === channelId
-        && String(m.meta.applicant || '') === clientId)) {
-        throw httpError(409, '已经提交申请，请等主持人处理');
-      }
-      const name = String(body.name || displayId(clientId)).slice(0, 24);
-      const msg = await appendMessage({
-        kind: 'roll',
-        author: name,
-        text: `${name} 申请担任〔${ch.name}〕的主持人`,
-        sender: clientId,
-        channel: channelId,
-        visibility: 'all',
-        meta: { type: 'dm_apply', channel: channelId, applicant: clientId, name, done: false },
-      });
-      return json(res, 200, { message: msg });
-    }
-
-    /* 现任主持人同意移交（或婉拒）申请 */
-    case '/api/dm/approve': {
-      const seq = Number(body.seq);
-      const by = String(body.clientId || '');
-      const reject = Boolean(body.reject);
-      if (!seq) throw httpError(400, '参数不全');
-      const all = await store.listMessages(0);
-      const app = all.find((m) => Number(m.seq) === seq && m.meta && m.meta.type === 'dm_apply');
-      if (!app) throw httpError(404, '这份申请不存在');
-      const chId = String(app.meta.channel || messageChannel(app));
-      const room = await store.loadState();
-      const ch = room.channels.find((c) => c.id === chId);
-      const dm = ch ? dmIdOf(room, chId) : null;
-      if (!ch || !dm || dm !== by) throw httpError(403, '只有本频道主持人能处理申请');
-      if (app.meta.done) throw httpError(403, '这份申请已处理');
-      for (const m of all) {
-        if (m.meta && m.meta.type === 'dm_apply' && !m.meta.done
-          && String(m.meta.channel || messageChannel(m)) === chId) {
-          await store.patchMessage(m.seq, { meta: Object.assign({}, m.meta, { done: true }) });
-        }
-      }
-      const applicant = String(app.meta.applicant || '');
-      const applicantName = String(app.meta.name || displayId(applicant));
-      if (reject) {
-        await systemMessage(`${applicantName} 的主持人申请已被婉拒`, chId);
-        return json(res, 200, { ok: true });
-      }
-      ch.dm = { clientId: applicant, name: applicantName.slice(0, 24) };
-      if (room.channels[0] === ch) room.dm = ch.dm;
-      await store.saveState(room);
-      await systemMessage(`${ch.dm.name} 接任了〔${ch.name}〕的主持人`, chId);
-      return json(res, 200, { dm: ch.dm, channel: chId });
-    }
-
     /* 表情回应：同一个人点第二次就取消 */
     case '/api/reaction': {
       const seq = Number(body.seq);

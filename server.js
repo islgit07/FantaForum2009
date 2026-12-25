@@ -3028,41 +3028,77 @@ route('POST', /^\/api\/messages$/, async (req, res) => {
 });
 
 /* ---------- 摇人：求穷奇在 QQ 群里喊人上论坛聊天（每人 5 分钟一次） ----------
- * 穷奇走 Milky 协议，REST 网关在 127.0.0.1:33139/api（Bearer token）。
+ * 穷奇走 Milky 协议，REST 网关由 Milky 配置决定（当前 127.0.0.1:41999/api）。
  * 群 1136620160 = 「怪啖论坛-公共聊天室」。 */
 const SHAKE_CD_MS = 5 * 60 * 1000;
 const SHAKE_GROUP_ID = 1136620160;
-const MILKY_API = process.env.MILKY_API || 'http://127.0.0.1:33139/api';
+/* Milky（穷奇）网关端口由骰娘配置决定，曾从 33139 改到 41999；
+ * 每次摇人时实时读骰娘配置，并按环境变量 → 配置端口 → 常见端口依次尝试。 */
 const MILKY_TOKEN = process.env.MILKY_TOKEN || '9c9dd24e-80c8-4012-9752-9ab2c2ab6d98';
 const shakeLast = new Map(); /* userId -> 上次摇人时间戳（内存即可，重启最多多摇一次） */
 
-function milkySendGroup(groupId, text) {
+function milkyConfig() {
+  try {
+    const base = '/opt/sealdice/data/default/extra';
+    for (const d of fs.readdirSync(base)) {
+      if (!d.startsWith('milky-')) continue;
+      const f = path.join(base, d, 'config.json');
+      if (!fs.existsSync(f)) continue;
+      const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const h = cfg && cfg.milky && cfg.milky.http;
+      if (h && h.port) return { port: Number(h.port), token: h.accessToken || '' };
+    }
+  } catch {}
+  return null;
+}
+
+function milkyPost(api, endpoint, payload, token) {
   return new Promise((resolve, reject) => {
-    const payload = Buffer.from(JSON.stringify({
-      group_id: groupId,
-      message: [{ type: 'text', data: { text } }],
-    }));
-    const r = http.request(MILKY_API + '/send_group_message', {
+    const body = Buffer.from(JSON.stringify(payload));
+    const r = http.request(api + endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Content-Length': payload.length,
-        Authorization: 'Bearer ' + MILKY_TOKEN,
+        'Content-Length': body.length,
+        Authorization: 'Bearer ' + token,
       },
       timeout: 8000,
     }, (resp) => {
       let raw = '';
       resp.on('data', (c) => { raw += c; });
       resp.on('end', () => {
-        if (resp.statusCode >= 200 && resp.statusCode < 300) resolve(raw);
-        else reject(new Error('群消息发送失败（HTTP ' + resp.statusCode + '）'));
+        if (resp.statusCode < 200 || resp.statusCode >= 300)
+          return reject(new Error('HTTP ' + resp.statusCode));
+        let data = null;
+        try { data = JSON.parse(raw); } catch {}
+        if (data && (data.status === 'failed' || (data.retcode && data.retcode !== 0)))
+          return reject(new Error(data.message || '群消息发送失败'));
+        resolve(raw);
       });
     });
     r.on('timeout', () => r.destroy(new Error('群消息发送超时')));
     r.on('error', reject);
-    r.write(payload);
+    r.write(body);
     r.end();
   });
+}
+
+async function milkySendGroup(groupId, text) {
+  const cfg = milkyConfig();
+  const apis = [...new Set([
+    process.env.MILKY_API,
+    cfg && 'http://127.0.0.1:' + cfg.port + '/api',
+    'http://127.0.0.1:41999/api',
+    'http://127.0.0.1:33139/api',
+  ].filter(Boolean))];
+  const token = process.env.MILKY_TOKEN || (cfg && cfg.token) || MILKY_TOKEN;
+  const payload = { group_id: groupId, message: [{ type: 'text', data: { text } }] };
+  let lastErr = null;
+  for (const api of apis) {
+    try { return await milkyPost(api, '/send_group_message', payload, token); }
+    catch (err) { lastErr = err; }
+  }
+  throw lastErr || new Error('联系不上穷奇');
 }
 
 function shakeRemainSec(u) {

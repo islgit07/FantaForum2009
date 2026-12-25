@@ -2322,15 +2322,6 @@ function syncSidebarBadges() {
     if ((read[c.id] || 0) !== mx) { read[c.id] = mx; readDirty = true; }
   }
   if (readDirty) saveReadMap(read);
-  const applyBtn = document.querySelector('#dm-box [data-act="apply-dm"]');
-  if (applyBtn) {
-    const ch = focusedChannel();
-    const pending = state.messages.some((m) => m.meta && m.meta.type === 'dm_apply'
-      && !m.meta.done && String(m.meta.channel || channelOf(m)) === ch
-      && String(m.meta.applicant || '') === state.me);
-    applyBtn.textContent = pending ? '已申请 · 等待主持人处理' : '申请成为本频道主持人';
-    applyBtn.disabled = pending;
-  }
   for (const row of document.querySelectorAll('#ch-list .ch-row[data-ch]')) {
     const id = row.dataset.ch;
     const cnt = row.querySelector('.cnt');
@@ -2385,8 +2376,7 @@ function renderSidebar() {
         <span style="color:var(--dim)">主持人</span>
         <span>${esc(dm.name || displayId(dm.clientId))}</span>
         <span class="own-tag" style="margin-left:auto">${esc(displayId(dm.clientId))}</span>
-      </div>`
-      + '<button class="ghost" data-act="apply-dm" style="width:100%;margin-top:6px;font-size:11.5px">申请成为本频道主持人</button>';
+      </div>`;
   }
 
   /* --- 频道 --- */
@@ -3125,22 +3115,6 @@ class ChatWindow {
         const win = wid ? state.windows.find((x) => x.id === wid) : null;
         const cardId = (win && win.identity) || '';
         (window.openDuel || openDuel)(msg && msg.channel ? msg.channel : focusedChannel(), cardId, msg && msg.meta);
-        return;
-      }
-
-      /* 申请为主持人：现任主持人同意移交 / 婉拒 */
-      const dmApprove = e.target.closest('[data-dm-approve],[data-dm-reject]');
-      if (dmApprove) {
-        e.stopPropagation();
-        dmApprove.disabled = true;
-        const r = await api('/api/dm/approve', {
-          seq: Number(dmApprove.dataset.dmApprove || dmApprove.dataset.dmReject),
-          clientId: state.me,
-          reject: Boolean(dmApprove.dataset.dmReject),
-        });
-        if (r.error) { toast(r.error); dmApprove.disabled = false; return; }
-        await reloadAll();
-        toast(dmApprove.dataset.dmReject ? '已婉拒这份申请' : '已移交主持人');
         return;
       }
 
@@ -4739,8 +4713,6 @@ function dynamicCardSigs(list) {
         + '|' + (rollRes.get(Number(m.seq)) || 0) + '|' + paneSig(ch));
     } else if (t === 'dice_invite') {
       out.set(m.seq, 'D|' + (isDmOf(ch) ? 1 : 0) + '|' + (rollRes.get(Number(m.seq)) || 0) + '|' + paneSig(ch));
-    } else if (t === 'dm_apply') {
-      out.set(m.seq, 'A|' + (isDmOf(ch) ? 1 : 0) + '|' + (m.meta.done ? 1 : 0));
     }
   }
   return out;
@@ -4795,7 +4767,7 @@ function messageHtml(m, cont) {
   const meta = m.meta && typeof m.meta === 'object' ? m.meta : {};
 
   /* 掷骰消息单独走一套排版：原文不显示，避免和卡片里的数字重复 */
-  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'duel_result' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'dm_apply' || meta.type === 'lottery_pull' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
+  if (kind === 'roll' && (meta.type === 'check' || meta.type === 'dice' || meta.type === 'contest' || meta.type === 'contest_invite' || meta.type === 'contest_entry' || meta.type === 'round_invite' || meta.type === 'round_entry' || meta.type === 'round_team' || meta.type === 'rps_invite' || meta.type === 'rps_result' || meta.type === 'lottery_open' || meta.type === 'duel_invite' || meta.type === 'duel_result' || meta.type === 'lottery_entry' || meta.type === 'lottery_result' || meta.type === 'lottery_pull' || meta.type === 'death' || meta.type === 'attack' || meta.type === 'monster_attack' || meta.type === 'monster_contest' || meta.type === 'monster_contest_result' || meta.type === 'rescue' || meta.type === 'dice_invite' || meta.type === 'dice_result' || meta.type === 'healdice' || meta.type === 'plotkill_result' || String(meta.type || '').startsWith('boss_'))) {
     return rollMessageHtml(m);
   }
 
@@ -5156,24 +5128,6 @@ function diceHtml(meta, seq, m) {
   /* 非主持人拿到的暗骰消息没有点数，只显示占位 */
   if (meta.dark && !Array.isArray(meta.rolls)) {
     return '<div class="dice-card dark"><span class="dark-hint">暗骰 · 点数只有主持人看得到</span></div>';
-  }
-
-  /* 申请为主持人：现任主持人可在卡片上同意移交或婉拒 */
-  if (meta.type === 'dm_apply') {
-    const chName = (state.room.channels || []).find((c) => c.id === meta.channel)?.name || '';
-    const canHandle = isDmOf(String(meta.channel || channelOf(msgObj))) && !meta.done;
-    const mine = meta.applicant === state.me;
-    const foot = meta.done
-      ? '<span class="chip">已处理</span>'
-      : canHandle
-        ? `<button class="lot-join" data-dm-approve="${Number(seq)}">同意移交主持人</button>`
-          + `<button class="ghost" data-dm-reject="${Number(seq)}" style="margin-left:6px">婉拒</button>`
-        : `<span class="chip">${mine ? '已申请，等待主持人处理' : '等待主持人处理'}</span>`;
-    return `<div class="dice-card invite">
-      <div class="dc-head"><span class="dc-label">${esc(meta.name || '玩家')} 申请担任〔${esc(chName)}〕主持人</span>
-        <span class="chip">主持申请</span></div>
-      <div class="ci-foot">${foot}</div>
-    </div>`;
   }
 
   /* 直接拉人：主持人点名参加，无需玩家报名 */
@@ -7929,11 +7883,6 @@ function bindGlobal() {
       } else if (act.dataset.act === 'release-dm') {
         const r = await api('/api/dm', { clientId: state.me, release: true, channel: focusedChannel() });
         if (r && r.error) toast(r.error);
-        await reloadAll();
-      } else if (act.dataset.act === 'apply-dm') {
-        const r = await api('/api/dm/apply', { clientId: state.me, name: displayId(state.me), channel: focusedChannel() });
-        if (r.error) toast(r.error);
-        else toast('已提交主持申请，等现任主持人同意');
         await reloadAll();
       } else if (act.dataset.act === 'roll-log') {
         openRollLog();
