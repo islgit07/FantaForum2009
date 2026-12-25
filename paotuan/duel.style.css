@@ -1,5 +1,7 @@
 /* 即时战斗（内置面板）样式 —— 全部限定在 #duel-app 内，不污染跑团桌 */
-#duel-app{--cyan:#119b85;--gold:#946324;--line:#e6e8eb;background:#fff;color:#26303b;font:14px/1.55 system-ui,"Microsoft Yahei",sans-serif;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;user-select:none;overscroll-behavior:none}
+#duel-app{--cyan:#119b85;--gold:#946324;--line:#e6e8eb;background:#fff;color:#26303b;font:14px/1.55 system-ui,"Microsoft Yahei",sans-serif;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;user-select:none;overscroll-behavior:none;
+ /* 面板在宽窗口里是并排嵌在跑团桌右侧的，只有窗口的约 45% 宽：下面的收纳规则按面板自身宽度判断（@container），不按窗口 */
+ container-type:inline-size}
 #duel-app *{box-sizing:border-box}
 #duel-app [hidden]{display:none!important}
 #duel-app button,#duel-app a{background:#fff;color:#42566a;border:1px solid #d7dfe6;border-radius:8px;text-decoration:none;padding:9px 14px;font:inherit;cursor:pointer;text-align:center;touch-action:manipulation}
@@ -48,7 +50,7 @@
 #duel-app #duel .meter{height:5px;background:#d7e0e5;border-radius:3px;overflow:hidden;margin-top:3px}
 #duel-app #blood{background:#e55d54;height:100%;transition:width .14s}
 #duel-app #bar.sticks{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:0;padding:8px clamp(14px,5vw,64px);background:#f7f9fb;border-top:1px solid #cedae3}
-#duel-app #bar.sticks #pad,#duel-app #bar.sticks #attack{position:relative;inset:auto;border-radius:50%;flex:none;touch-action:none}
+#duel-app #bar.sticks #pad,#duel-app #bar.sticks #dash,#duel-app #bar.sticks #attack{position:relative;inset:auto;border-radius:50%;flex:none;touch-action:none}
 #duel-app #bar.sticks #pad{width:clamp(104px,16vh,132px);height:clamp(104px,16vh,132px);background:radial-gradient(circle at 50% 32%,#f6fafc,#dbe8f0);border:2px solid #b7cede;box-shadow:inset 0 2px 8px #8fa8bb38,0 2px 6px #2c4b6220}
 #duel-app #bar.sticks #pad .dp{position:absolute;color:#5a7d97;font:700 13px/1 system-ui;pointer-events:none;text-shadow:0 1px 0 #fff;transition:color .08s,transform .08s}
 #duel-app #bar.sticks #pad .d-u{top:7px;left:50%;transform:translateX(-50%)}
@@ -62,22 +64,43 @@
 #duel-app #bar.sticks #pad.dir-r .d-r{transform:translateY(-50%) scale(1.35)}
 #duel-app #bar.sticks #knob{width:42%;height:42%;z-index:1;border-radius:50%;background:linear-gradient(145deg,#ffffff,#c6d9e6);box-shadow:0 3px 7px #4d647866;border:1px solid #8ea9bd;position:relative}
 #duel-app #bar.sticks #pad.idle{opacity:.42;pointer-events:none}
-#duel-app #bar.sticks #attack{width:clamp(100px,18vh,140px);height:clamp(100px,18vh,140px);border:5px solid #fff;box-shadow:0 4px 12px #28496645,0 0 0 1px #a9c2d3;background:conic-gradient(#008cc6 var(--ready),#c5d4df 0);color:#fff;font:800 22px/1.2 system-ui;display:grid;place-items:center;isolation:isolate;padding:0;letter-spacing:.06em}
-#duel-app #bar.sticks #attack:disabled{opacity:1}
-#duel-app #bar.sticks #attack:before{content:'';position:absolute;inset:6px;border-radius:50%;background:linear-gradient(145deg,#1ba8e2,#0077b5);z-index:-1}
-#duel-app #bar.sticks #attack:disabled:before{background:linear-gradient(145deg,#9aadbc,#7c92a4)}
-#duel-app #bar.sticks #attack:active:not(:disabled){transform:scale(.94)}
+/* 攻击 / 冲击、冲刺：圆形按钮，外圈是冷却环（--ready = 已恢复的百分比） */
+#duel-app #bar.sticks #attack,#duel-app #bar.sticks #dash{border:5px solid #fff;box-shadow:0 4px 12px #28496645,0 0 0 1px #a9c2d3;background:conic-gradient(#008cc6 var(--ready),#c5d4df 0);color:#fff;font:800 22px/1.2 system-ui;display:grid;place-items:center;isolation:isolate;padding:0;letter-spacing:.06em}
+#duel-app #bar.sticks #attack{width:clamp(100px,18vh,140px);height:clamp(100px,18vh,140px)}
+/* 冲刺在攻击左边，小一号，用青绿色区分 */
+#duel-app #bar.sticks #dash{width:clamp(78px,14vh,106px);height:clamp(78px,14vh,106px);font-size:16px;letter-spacing:.02em}
+#duel-app #bar.sticks #attack:disabled,#duel-app #bar.sticks #dash:disabled{opacity:1}
+#duel-app #bar.sticks #attack:before,#duel-app #bar.sticks #dash:before{content:'';position:absolute;inset:6px;border-radius:50%;background:linear-gradient(145deg,#1ba8e2,#0077b5);z-index:-1}
+#duel-app #bar.sticks #attack:disabled:before,#duel-app #bar.sticks #dash:disabled:before{background:linear-gradient(145deg,#9aadbc,#7c92a4)}
+#duel-app #bar.sticks #attack:active:not(:disabled),#duel-app #bar.sticks #dash:active:not(:disabled){transform:scale(.94)}
+#duel-app #bar.sticks #dash{background:conic-gradient(#11a387 var(--ready),#c5d4df 0)}
+#duel-app #bar.sticks #dash:before{background:linear-gradient(145deg,#1cbf9a,#0b8468)}
 #duel-app.arena #readout{flex:1;text-align:center;color:#40566a;font:13px/1.7 system-ui}
-#duel-app #readout>*{display:block}#duel-app #cue.danger{color:#d43831}
+#duel-app #readout>*{display:block}
 #duel-app #bar.sticks #kp{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap}
 #duel-app #bar.sticks #kp button{background:#ffffffed;color:#374655;border:1px solid #d1dbe3;min-height:30px;font-size:12px;padding:4px 9px}
+/* 面板变窄时逐级收紧（面板宽度 = #duel-app 的宽度）。按钮全尺寸合计约 394px：
+ * ≤660px 先收掉左右留白；≤560px 再放不下掷骰那一行就藏掉，冲刺紧挨着攻击靠右；≤420px（手机）按钮整体缩小一号 */
+@container (max-width:660px){#duel-app #bar.sticks{padding-inline:10px}}
+@container (max-width:560px){#duel-app.arena #readout{display:none}#duel-app #bar.sticks #dash{margin-left:auto}}
+@container (max-width:420px){#duel-app #bar.sticks #pad{width:clamp(88px,14vh,104px);height:clamp(88px,14vh,104px)}
+ #duel-app #bar.sticks #attack{width:clamp(88px,16vh,116px);height:clamp(88px,16vh,116px)}
+ #duel-app #bar.sticks #dash{width:68px;height:68px;font-size:14px}}
+/* 很旧的浏览器不支持按面板宽度判断：按窗口宽度兜底（手机上面板本来就是整窗宽），数值与上面三档相同 */
+@media(max-width:660px){#duel-app #bar.sticks{padding-inline:10px}}
+@media(max-width:560px){#duel-app.arena #readout{display:none}#duel-app #bar.sticks #dash{margin-left:auto}}
+@media(max-width:420px){#duel-app #bar.sticks #pad{width:clamp(88px,14vh,104px);height:clamp(88px,14vh,104px)}
+ #duel-app #bar.sticks #attack{width:clamp(88px,16vh,116px);height:clamp(88px,16vh,116px)}
+ #duel-app #bar.sticks #dash{width:68px;height:68px;font-size:14px}}
 @media(max-height:470px){
  #duel-app #bar.sticks{padding:3px 12px}
  #duel-app #bar.sticks #pad{width:78px;height:78px}
  #duel-app #bar.sticks #attack{width:92px;height:92px;font-size:17px}
+ #duel-app #bar.sticks #dash{width:70px;height:70px;font-size:14px}
  #duel-app.arena #duel{top:1px;padding:2px 8px;font-size:12px;width:50%}
  #duel-app #bar.sticks #kp{position:static;transform:none;order:0}
  #duel-app #bar.sticks #attack{order:2}
+ #duel-app #bar.sticks #dash{order:1}
  #duel-app.arena #readout{font-size:12px}
 }
 @media(max-height:410px){#duel-app article{padding:8px 14px}#duel-app h1{font-size:18px;margin:0}#duel-app #actions{margin-top:6px}#duel-app #actions>*{padding:5px 10px}#duel-app #bar{min-height:32px}#duel-app #status{padding-block:5px}#duel-app #rules{padding-block:2px}#duel-app #seats{max-height:53px}}

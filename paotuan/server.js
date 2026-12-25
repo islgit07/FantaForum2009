@@ -121,8 +121,8 @@ const BUFFS = [
     hpBonus: 1, dcMod: { combat: -1, investigate: -1 },
   },
   {
-    id: 'gambler', name: '赌徒', desc: '不加点数、纯靠运气，可强制逆转一次判定失败，HP+2',
-    hpBonus: 2, dcMod: { combat: 0, investigate: 0 }, reverse: true,
+    id: 'gambler', name: '赌徒', desc: '不加点数、纯靠运气，判定落空可再骰一次，HP+2',
+    hpBonus: 2, dcMod: { combat: 0, investigate: 0 },
   },
 ];
 const BUFF_MAP = new Map(BUFFS.map((b) => [b.id, b]));
@@ -697,7 +697,6 @@ const CHARACTER_DEFAULTS = {
   san: 3,
   notes: '',
   buff: '',
-  reverseUsed: false,
   inventory: [],
   /* 第二人格开关：罗明卡常开（见 ALT_CHAR_ID），字段仅兼容旧数据 */
   altPersona: false,
@@ -739,9 +738,8 @@ function normalizeCharacter(input, existing) {
   out.san = clampInt(out.san, 0, 99, 3);
   out.notes = String(out.notes || '').slice(0, 4000);
 
-  /* 怪啖规则：序章 BUFF 四选一；赌徒逆转次数 */
+  /* 怪啖规则：序章 BUFF 四选一 */
   out.buff = BUFF_MAP.has(String(out.buff || '')) ? String(out.buff) : '';
-  out.reverseUsed = Boolean(out.reverseUsed);
   out.altPersona = Boolean(out.altPersona);
   /* 治疗骰使用记录：{ 'YYYY-MM-DD': true }，只保留最近 8 天 */
   const hd = out.healDaily && typeof out.healDaily === 'object' && !Array.isArray(out.healDaily)
@@ -773,7 +771,6 @@ function characterView(c) {
   const view = Object.assign({}, c);
   view.playerName = c.owner || '';
   view.buffInfo = getBuff(c);
-  view.reverseReady = Boolean(getBuff(c) && getBuff(c).reverse && !c.reverseUsed);
   if (view.san === undefined || view.san === null) view.san = 3;
   /* 极简规则：对外只暴露血量相关字段，旧存档的 DND 字段一律不返回 */
   for (const key of ['weapons', 'slots', 'cls', 'level', 'str', 'dex', 'con', 'inte', 'wis', 'cha', 'ac', 'proficient', 'conditions']) {
@@ -1617,8 +1614,6 @@ async function updateCharacter(body) {
     /* 当前 HP 同步保持「离上限的差值」，不因换 BUFF 变成满血或裸奔 */
     const gap = Math.max(0, (Number(existing.maxHp) || 1) - (Number(existing.hp) || 0));
     merged.hp = clampInt(merged.maxHp - gap, -99, merged.maxHp, merged.maxHp);
-    /* 换 BUFF 时逆转机会重置：赌徒有 1 次，其他卡没有 */
-    merged.reverseUsed = false;
   }
   /* NPC 标记只有主持人能改 */
   if (!isDmUser) merged.isNpc = Boolean(existing.isNpc);

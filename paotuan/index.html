@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2215%22%20fill%3D%22%230f1418%22%20stroke%3D%22%232b3a46%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M10%2032%20Q32%2013%2054%2032%20Q32%2051%2010%2032%20Z%22%20fill%3D%22%230c1b26%22%20stroke%3D%22%23e9f0f7%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpolygon%20points%3D%2232%2C21%2041.5%2C26.5%2041.5%2C37.5%2032%2C43%2022.5%2C37.5%2022.5%2C26.5%22%20fill%3D%22%2312b7f5%22%20stroke%3D%22%23e9f0f7%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpolygon%20points%3D%2232%2C24.5%2038%2C37%2026%2C37%22%20fill%3D%22none%22%20stroke%3D%22%230b2733%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%221.8%22%20fill%3D%22%23eaffff%22%2F%3E%3C%2Fsvg%3E">
-<title>跑团桌 · 怪啖规则</title>
+<title>怪啖跑团</title>
 <style>
   :root{
     --bg:#0c0f12;
@@ -1611,7 +1611,7 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
 /* 治疗骰入口按钮 */
 .heal-row{margin-top:6px}.heal-row button{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid #6b8f6b;background:#1b2b1b;color:#a9d4a9;cursor:pointer}.heal-row button:hover{background:#294029}
 </style>
-<link rel="stylesheet" href="duel.style.css?v=4" />
+<link rel="stylesheet" href="duel.style.css?v=5" />
 <link rel="stylesheet" href="host-panel.css?v=1" />
 <script src="image-compress.client.js"></script>
 </head>
@@ -1716,12 +1716,13 @@ button:active,.ch-row:active,.w-send:active{transform:scale(.955)}
     </div>
     <div id="bar">
       <div id="pad" aria-label="移动方向键"><span class="dp d-u">▲</span><span class="dp d-d">▼</span><span class="dp d-l">◀</span><span class="dp d-r">▶</span><div id="knob"></div></div>
-      <div id="readout" hidden><strong id="cue"></strong><span id="dice"></span></div>
+      <div id="readout" hidden><span id="dice"></span></div>
+      <button id="dash" hidden>冲刺</button>
       <button id="attack" hidden>攻击</button>
       <div id="kp" hidden><button id="auto" hidden>托管</button><button id="pause">暂停</button><button id="stop">结束</button></div>
     </div>
   </main>
-  <dialog id="manual"><h2>玩法</h2><p id="tips">玩家：左侧摇杆移动，电脑用 WASD / 方向键移动、空格攻击。靠近黑球让虚线圈变蓝后点攻击；红圈亮起及时跑开。攻击自动掷 1D6，5 点命中、6 点造成 2 点伤害；战斗专精 3 点起命中、均衡主义 4 点起命中、赌徒首次落空自动逆转。主持人（KP）：用 WASD / 方向键 / 鼠标拖动 / 摇杆控制黑球移动，空格或「冲击」键释放范围攻击；点「托管」可切换为自动追击。时长 0 秒表示不限时，战斗结束后会结算伤害，并将剩余血量写回绑定的角色卡。</p><button id="ok" class="primary">知道了</button></dialog>
+  <dialog id="manual"><h2>玩法</h2><p id="tips">玩家：左侧摇杆移动，电脑用 WASD / 方向键移动、空格攻击、Shift 冲刺。靠近黑球让虚线圈变蓝后点攻击；红圈亮起及时跑开。冲刺沿移动方向冲出一小段，冲刺期间无敌，站着不动时朝远离黑球的方向，冷却时间是攻击的 2 倍。攻击自动掷 1D6，5 点命中、6 点造成 2 点伤害；战斗专精 3 点起命中、均衡主义 4 点起命中、赌徒落空时自动重骰一次（每次攻击都有，重骰结果照常算）。主持人（KP）：用 WASD / 方向键 / 鼠标拖动 / 摇杆控制黑球移动，空格或「冲击」键释放范围攻击；点「托管」可切换为自动追击。时长 0 秒表示不限时，战斗结束后会结算伤害，并将剩余血量写回绑定的角色卡。</p><button id="ok" class="primary">知道了</button></dialog>
 </div>
 </div>
       </section>
@@ -9000,20 +9001,6 @@ function renderPicker() {
 
 boot();
 </script>
-<script>
-/* QQ-eye: 图标始终睁眼（head 里的静态 SVG 不被覆盖）；离开页面时标题低语 */
-(function(){
-  var REAL = document.title;
-  var HIDDEN = "……有人在你背后掷骰";
-  function setEye(open){
-    document.title = open ? REAL : HIDDEN;
-  }
-  setEye(!document.hidden);
-  document.addEventListener("visibilitychange", function(){ setEye(!document.hidden); });
-  window.addEventListener("blur", function(){ setEye(false); });
-  window.addEventListener("focus", function(){ setEye(true); });
-})();
-</script>
-<script src="duel.client.js?v=8"></script>
+<script src="duel.client.js?v=10"></script>
 </body>
 </html>

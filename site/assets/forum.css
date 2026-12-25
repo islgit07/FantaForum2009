@@ -1420,9 +1420,7 @@ html.crt-mode::after { content: ""; position: fixed; inset: 0; z-index: 250; poi
 /* 工具卡标题旁的状态小字（如「（测试中）」） */
 .chan-card h3 .tag-wip { font: 11px var(--mono); letter-spacing: 0; color: #8b9298; }
 
-/* ---- 彩蛋：03:33 轻抖 + 鼠标静止提示 ---- */
-@keyframes ff333shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(1px,-1px); } 50% { transform: translate(-1px,1px); } 75% { transform: translate(1px,1px); } }
-.ff-333-shake { animation: ff333shake .34s linear infinite; }
+/* ---- 彩蛋：鼠标静止提示 ---- */
 .ff-idle-note { position: fixed; right: 18px; bottom: 14px; z-index: 9999; font-size: 12px; letter-spacing: .14em;
   color: transparent; pointer-events: none; opacity: 0; transition: opacity 1.6s ease;
   font-family: "SimSun", "Songti SC", serif; }

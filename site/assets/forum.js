@@ -450,9 +450,8 @@ const FF = (() => {
     return Notification.permission;   // granted / denied / default
   }
 
-  /* 网站之眼：图标始终睁眼；页面自带图标（含工具页专属眼睛）不被覆盖；离开页面时标题低语 */
+  /* 网站之眼：图标始终睁眼；页面自带图标（含工具页专属眼睛）不被覆盖。标题不随页面切换变化 */
   const REAL_TITLE = document.title;
-  const HIDDEN_TITLE = '你似乎想从某处逃离…';
   function setEye(open) {
     let link = document.querySelector('link[rel~="icon"]');
     if (!link) {
@@ -460,24 +459,26 @@ const FF = (() => {
       link.rel = 'icon'; link.href = '/assets/openeye.webp';
       document.head.appendChild(link);
     }
-    document.title = open ? REAL_TITLE : HIDDEN_TITLE;
+    document.title = REAL_TITLE;
   }
   setEye(!document.hidden);
-  document.addEventListener('visibilitychange', () => setEye(!document.hidden));
 
-  /* 彩蛋：按北京时间，同一浏览器每天出现一次。 */
+  /* 彩蛋：同一浏览器每 7 天出现一次（记上次出现的时间）。 */
   const EE_IDLE_MS = 60000;
+  const EE_EVERY_MS = 7 * 24 * 3600000;
   let eeTimer = null;
   let eeDone = false;
-  let eeDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-  function eeSeenCookie(){return 'ff_confirm_egg_'+new Date(Date.now()+8*3600000).toISOString().slice(0,10)}
+  function eeSeenCookie(){return 'ff_confirm_egg_at'}
   function eeMarkSeen() {
     try {
       const attr = location.hostname.endsWith('xn--szrw0ciynt60c.cn') ? '; Domain=xn--szrw0ciynt60c.cn' : '';
-      document.cookie = eeSeenCookie()+'=1; Max-Age=172800; Path=/' + attr + '; SameSite=Lax';
+      document.cookie = eeSeenCookie()+'='+Date.now()+'; Max-Age=604800; Path=/' + attr + '; SameSite=Lax';
     } catch (err) { /* cookie 不可用时仅本次会话生效 */ }
   }
-  function eeAlreadySeen() { return document.cookie.split(';').some(c=>c.trim()===eeSeenCookie()+'=1'); }
+  function eeAlreadySeen() {
+    const m = new RegExp('(?:^|;\\s*)' + eeSeenCookie() + '=(\\d+)').exec(document.cookie);
+    return !!m && Date.now() - Number(m[1]) < EE_EVERY_MS;
+  }
   function eeModal(innerHtml) {
     const back = document.createElement('div');
     back.className = 'modal-backdrop ee-modal';
@@ -512,7 +513,6 @@ const FF = (() => {
     };
   }
   function eeReset() {
-    const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);if(today!==eeDay){eeDay=today;eeDone=false}
     if (eeDone || ffGhostScrolling) return;
     clearTimeout(eeTimer);
     eeTimer = setTimeout(eeFire, EE_IDLE_MS);
@@ -1194,7 +1194,7 @@ const FF = (() => {
     });
   }
 
-  /* ============ 彩蛋：守夜人 / 03:33 / 它注意到你没有动了 ============ */
+  /* ============ 彩蛋：守夜人 / 它注意到你没有动了 ============ */
   (function initEasterEggs() {
     /* 守夜人：凌晨 2-5 点开着论坛，每天最多记一次 */
     setTimeout(() => {
@@ -1212,34 +1212,18 @@ const FF = (() => {
       } catch (e) {}
     }, 3000);
 
-    /* 03:33 整：标题短暂变化 + 页面轻抖（当天只触发一次） */
-    let done333 = false;
-    setInterval(() => {
-      const n = new Date();
-      if (done333 || n.getHours() !== 3 || n.getMinutes() !== 33) return;
-      done333 = true;
-      const old = document.title;
-      document.title = '它知道你醒着。';
-      document.documentElement.classList.add('ff-333-shake');
-      setTimeout(() => {
-        document.title = old;
-        document.documentElement.classList.remove('ff-333-shake');
-      }, 4400);
-    }, 20000);
-
     /* 闲置彩蛋：鼠标静止 30 秒，右下角淡入「你似乎没在动？我来帮你……」，
        然后滚动条自己没完没了地上下翻页，直到用户真的动了才停。
        只滚一下根本看不见，所以改成持续演；程序造成的滚动不算「用户动了」。 */
     let idleTimer = null, scrollTimer = null, ghostLoop = null, ghostDir = 1;
     let idleShown = false, scrollDone = false;
-    /* 翻页之手一天只演出一次：按本地日期记在 localStorage，换浏览器/清缓存才会重置 */
-    function ghostDayKey() {
-      const d = new Date();
-      return 'ff_ghost_scroll_' + d.getFullYear() + '-' +
-        String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-    function ghostTodayDone() {
-      try { return !!localStorage.getItem(ghostDayKey()); } catch (e) { return false; }
+    /* 翻页之手每 7 天只演出一次：按上次演出的时间记在 localStorage，换浏览器/清缓存才会重置 */
+    const GHOST_EVERY_MS = 7 * 24 * 3600000;
+    function ghostSeen() {
+      try {
+        const at = Number(localStorage.getItem('ff_ghost_scroll_at'));
+        return !!at && Date.now() - at < GHOST_EVERY_MS;
+      } catch (e) { return false; }
     }
     const idle = document.createElement('div');
     idle.className = 'ff-idle-note';
@@ -1277,16 +1261,16 @@ const FF = (() => {
       clearTimeout(scrollTimer);
       stopGhost();
       scrollDone = false;
-      /* 今天已经演出过就彻底不再排队，避免频繁触发 */
-      if (ghostTodayDone()) return;
-      idleTimer = setTimeout(() => { if (!document.hidden && !ghostTodayDone()) showIdle(); }, 66000);
+      /* 7 天内已经演出过就彻底不再排队，避免频繁触发 */
+      if (ghostSeen()) return;
+      idleTimer = setTimeout(() => { if (!document.hidden && !ghostSeen()) showIdle(); }, 66000);
       scrollTimer = setTimeout(() => {
-        if (document.hidden || scrollDone || ghostTodayDone()) return;
+        if (document.hidden || scrollDone || ghostSeen()) return;
         scrollDone = true;
         const root = document.scrollingElement || document.documentElement;
         const max = Math.max(0, (root && root.scrollHeight || 0) - window.innerHeight);
-        if (max < 80) return;             // 页面太短，不演出也不占用当天的次数
-        try { localStorage.setItem(ghostDayKey(), '1'); } catch (e) {}  // 记下今天已演出
+        if (max < 80) return;             // 页面太短，不演出也不占用这次的间隔
+        try { localStorage.setItem('ff_ghost_scroll_at', String(Date.now())); } catch (e) {}  // 记下这次演出的时间
         showIdle();                       // 先给提示，让人知道是「它」在动
         ffGhostScrolling = true;
         ghostDir = 1;

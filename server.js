@@ -48,16 +48,36 @@ function canonPlayer(v) {
 /* ---------- 存储 ---------- */
 const DB = { users: [], posts: [], messages: [], sessions: {}, messageSeq: 0, config: null };
 let saveQueue = Promise.resolve();
-/* 全站 userId→等级 映射缓存：供头像随等级渐暗使用。每次 save() 失效，避免会话接口反复重算全站活跃度。 */
+/* 保存合并：150ms 内的多次保存合并成一次整库写入（库越大，一次序列化越贵）；
+ * 调用方拿到的 Promise 在「包含这次改动」的那次写入结束后才完成。进程退出时还有没写的就同步补写。 */
+const SAVE_DELAY_MS = 150;
+let saveTimer = null, saveWaiters = [];
 let levelMapCache = null;
-function save() {
-  levelMapCache = null;
+/* onlyVisits：只是访问计数要落盘，数据没变，不作废等级表缓存 */
+function save(onlyVisits) {
+  if (!onlyVisits) levelMapCache = null;
+  return new Promise(resolve => {
+    saveWaiters.push(resolve);
+    if (!saveTimer) saveTimer = setTimeout(runSave, SAVE_DELAY_MS);
+  });
+}
+function runSave() {
+  saveTimer = null;
+  const done = saveWaiters; saveWaiters = [];
   saveQueue = saveQueue.then(async () => {
     const tmp = path.join(DATA, 'db.json.tmp');
     await fsp.writeFile(tmp, JSON.stringify(DB), 'utf8');
     await fsp.rename(tmp, path.join(DATA, 'db.json'));
-  }).catch(err => console.error('[db] 保存失败:', err.message));
-  return saveQueue;
+  }).catch(err => console.error('[db] 保存失败:', err.message)).then(() => { for (const f of done) f(); });
+}
+function flushDbSync() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (visitsTimer) { clearTimeout(visitsTimer); visitsTimer = null; }
+  try {
+    const tmp = path.join(DATA, 'db.json.tmp');
+    fs.writeFileSync(tmp, JSON.stringify(DB), 'utf8');
+    fs.renameSync(tmp, path.join(DATA, 'db.json'));
+  } catch (err) { console.error('[db] 退出前保存失败:', err.message); }
 }
 function hashPass(pass, salt) { return crypto.createHash('sha256').update(salt + '::' + pass).digest('hex'); }
 async function loadDb() {
@@ -98,11 +118,18 @@ function visitDateKey() {
   const pad = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
+/* 访问计数不再每次访问都保存（那会让整库重写、等级缓存作废各来一遍）：
+ * 只在内存里累加，最多每 10 分钟、或跟着别的改动、或进程退出时落盘。服务突然崩溃最多丢这几分钟的计数。 */
+const VISITS_SAVE_MS = 10 * 60 * 1000;
+let visitsTimer = null;
+function saveVisitsLater() {
+  if (!visitsTimer) visitsTimer = setTimeout(() => { visitsTimer = null; save(true); }, VISITS_SAVE_MS).unref();
+}
 function todayVisits() {
   const key = visitDateKey();
   if (!DB.visits || DB.visits.date !== key) {
     DB.visits = { date: key, count: 0 };
-    save();
+    saveVisitsLater();
   }
   return DB.visits.count;
 }
@@ -110,7 +137,7 @@ function bumpVisit() {
   const key = visitDateKey();
   if (!DB.visits || DB.visits.date !== key) DB.visits = { date: key, count: 0 };
   DB.visits.count = (Number(DB.visits.count) || 0) + 1;
-  save();
+  saveVisitsLater();
 }
 
 /* ---------- 小工具 ---------- */
@@ -303,27 +330,35 @@ function beijingDay(ts) {
 }
 /* 聊天室每发言一条获得的经验（改这个数就能调整发言的权重） */
 const XP_PER_MSG = 1;
-function userGrowth(u) {
-  const uid = u && u.id;
-  let threads = 0, likes = 0, archives = 0, chat = 0;
-  if (uid) {
-    /* 帖子维度：只统计本人发布的主题（发帖数 + 主题获赞）
-       回复维度：遍历全部未删除主题，凡本人回复不论主题作者是谁都计入获赞
-       （修正：此前回复获赞只在本人主题内统计，导致在他人主题下的回复获赞漏算） */
-    for (const t of (DB.threads || [])) {
-      if (t.deleted) continue;
-      if (t.authorId === uid) {
-        threads++;
-        likes += (t.likes || []).length;
-      }
-      for (const r of (t.replies || [])) if (!r.deleted && r.authorId === uid) likes += (r.likes || []).length;
+/* 一个用户计入等级的四项计数。全站等级表会换一种算法一次算完所有人的（见 allUserLevels），
+   这里的逐个版本只给单个用户用（个人主页等），两处规则要一致。 */
+function growthStats(uid) {
+  const s = { threads: 0, likes: 0, archives: 0, chat: 0 };
+  if (!uid) return s;
+  /* 帖子维度：只统计本人发布的主题（发帖数 + 主题获赞）
+     回复维度：遍历全部未删除主题，凡本人回复不论主题作者是谁都计入获赞
+     （修正：此前回复获赞只在本人主题内统计，导致在他人主题下的回复获赞漏算） */
+  for (const t of (DB.threads || [])) {
+    if (t.deleted) continue;
+    if (t.authorId === uid) {
+      s.threads++;
+      s.likes += (t.likes || []).length;
     }
-    for (const p of (DB.posts || [])) if (p.status === 'approved' && (p.submitterId === uid || p.authorId === uid)) archives++;
-    /* 聊天室发言：只算 chat 类、未被管理员带痕删除的消息（系统消息不计） */
-    for (const m of (DB.messages || [])) {
-      if (m.kind === 'chat' && m.userId === uid && !m.adminDeleted) chat++;
-    }
+    for (const r of (t.replies || [])) if (!r.deleted && r.authorId === uid) s.likes += (r.likes || []).length;
   }
+  for (const p of (DB.posts || [])) if (p.status === 'approved' && (p.submitterId === uid || p.authorId === uid)) s.archives++;
+  /* 聊天室发言：只算 chat 类、未被管理员带痕删除的消息（系统消息不计） */
+  for (const m of (DB.messages || [])) {
+    if (m.kind === 'chat' && m.userId === uid && !m.adminDeleted) s.chat++;
+  }
+  return s;
+}
+function userGrowth(u) {
+  return growthLevel(u && u.id, growthStats(u && u.id));
+}
+/* 由四项计数算出等级 / 称号 / 进度 */
+function growthLevel(uid, s) {
+  const threads = s.threads, likes = s.likes, archives = s.archives, chat = s.chat;
   /* 发帖 ×10 + 获赞 ×3 + 档案 ×20 + 发言 ×XP_PER_MSG */
   const farmXp = Number.isSafeInteger(DB.petri?.[uid]?.forumXp) && DB.petri[uid].forumXp > 0 ? DB.petri[uid].forumXp : 0;
   const score = threads * 10 + likes * 3 + archives * 20 + chat * XP_PER_MSG + farmXp;
@@ -342,15 +377,27 @@ function userGrowth(u) {
     stats: { threads, likes, archives, chat, farmXp }
   };
 }
-/* 全站玩家等级映射（头像渐暗机制用）：按 save() 失效缓存，一次遍历内按用户去重计算。 */
+/* 全站玩家等级映射（头像渐暗机制用），每次登录态接口都会用。
+   只在全站数据扫一遍：帖子 / 回复 / 档案 / 消息各过一次，给每个用户累加计数再算等级。
+   （此前是每个用户各扫一遍全站数据，耗时是「用户数 × 全站数据量」。）
+   结果缓存；数据有改动（save()）才作废重算。访问计数不影响等级，它落盘时不作废。 */
 function allUserLevels() {
   if (levelMapCache) return levelMapCache;
-  const cache = new Map(), map = {};
-  for (const u of (DB.users || [])) {
-    if (!u || !u.id) continue;
-    if (!cache.has(u.id)) cache.set(u.id, userGrowth(u).lv);
-    map[u.id] = cache.get(u.id);
+  const stats = new Map();
+  const get = id => { let s = stats.get(id); if (!s) stats.set(id, s = { threads: 0, likes: 0, archives: 0, chat: 0 }); return s; };
+  for (const t of (DB.threads || [])) {
+    if (t.deleted) continue;
+    if (t.authorId) { const s = get(t.authorId); s.threads++; s.likes += (t.likes || []).length; }
+    for (const r of (t.replies || [])) if (!r.deleted && r.authorId) get(r.authorId).likes += (r.likes || []).length;
   }
+  for (const p of (DB.posts || [])) {
+    if (p.status !== 'approved') continue;
+    if (p.submitterId) get(p.submitterId).archives++;
+    if (p.authorId && p.authorId !== p.submitterId) get(p.authorId).archives++;
+  }
+  for (const m of (DB.messages || [])) if (m.kind === 'chat' && m.userId && !m.adminDeleted) get(m.userId).chat++;
+  const map = {};
+  for (const u of (DB.users || [])) if (u && u.id) map[u.id] = growthLevel(u.id, stats.get(u.id) || { threads: 0, likes: 0, archives: 0, chat: 0 }).lv;
   levelMapCache = map;
   return map;
 }
@@ -2092,7 +2139,7 @@ function addMessage(kind, payload) {
     if (u) {
       msg.noProfile = isNoProfileUser(u); msg.muted = isMutedUser(u);
       /* 聊天室显示发言人等级：随消息一起广播 */
-      if (!u.banned) msg.level = userGrowth(u).lv;
+      if (!u.banned) msg.level = allUserLevels()[u.id] || 1;
       /* 禁封账号发出的聊天消息直接按已清除处理，实时广播也一致（新增：禁封功能） */
       if (u.banned) {
         msg.banned = true;
@@ -2908,7 +2955,7 @@ route('POST', /^\/api\/posts\/([a-z0-9]+)\/masks$/, async (req, res, m) => {
    存档点之前的历史通过 /api/chat/archives 随时查看。 */
 function chatArchives() { return DB.config.chatArchives || []; }
 function latestChatCutoff() { return chatArchives().reduce((mx, a) => Math.max(mx, a.cutoffId || 0), 0); }
-function decorateChatMsg(x, lvCache) {
+function decorateChatMsg(x) {
   /* 发言人名字按 userId 实时解析网名，改名后旧消息也统一显示；并附带禁言状态 */
   if (x.kind !== 'chat' || !x.userId) return x;
   const u = DB.users.find(y => y.id === x.userId);
@@ -2917,15 +2964,9 @@ function decorateChatMsg(x, lvCache) {
   if (u.nickname && u.nickname !== x.nickname) out.nickname = u.nickname;
   out.muted = isMutedUser(u);
   out.noProfile = isNoProfileUser(u);
-  /* 等级随消息实时计算（按批次缓存，避免每条消息重算一遍全站帖子） */
-  if (!u.banned) {
-    if (lvCache) {
-      if (!lvCache.has(u.id)) lvCache.set(u.id, userGrowth(u).lv);
-      out.level = lvCache.get(u.id);
-    } else {
-      out.level = userGrowth(u).lv;
-    }
-  }
+  /* 等级随消息实时计算：直接查全站等级表（数据没变时所有请求共用一份），
+     不再在本请求内逐个用户各扫一遍全站帖子 */
+  if (!u.banned) out.level = allUserLevels()[u.id] || 1;
   /* 被禁封账号的历史消息统一显示【已清除】+封号头像（新增：禁封功能） */
   if (u.banned || x.bannedCleared) {
     out.banned = true;
@@ -2955,10 +2996,9 @@ function archiveSummary(a) {
 route('GET', /^\/api\/messages$/, async (req, res, m, url) => {
   const after = Number(url.searchParams.get('after') || 0);
   const cutoff = latestChatCutoff();
-  /* 存档点之前的历史请走 /api/chat/archives；存档之后的新消息不再做 200 条截断 */
-  const lvCache = new Map();
+  /* 存档点之前的历史请走 /api/chat/archives；存档点之后的新消息不再做 200 条截断 */
   const list = (after ? DB.messages.filter(x => x.id > after) : DB.messages.filter(x => x.id > cutoff))
-    .map(x => decorateChatMsg(x, lvCache));
+    .map(x => decorateChatMsg(x));
   sendJSON(res, 200, list);
 });
 
@@ -2975,8 +3015,7 @@ route('GET', /^\/api\/chat\/archives\/(\d+)\/messages$/, async (req, res, m, url
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 200);
   const fromId = archiveSummary(a).fromId;
   const src = DB.messages.filter(x => x.id >= fromId && x.id <= a.cutoffId && (!before || x.id < before));
-  const lvCache = new Map();
-  const list = src.slice(-limit).map(x => decorateChatMsg(x, lvCache));
+  const list = src.slice(-limit).map(x => decorateChatMsg(x));
   sendJSON(res, 200, { archive: archiveSummary(a), messages: list, hasMore: src.length > list.length });
 });
 
@@ -3316,8 +3355,8 @@ function flushCanvasSync() {
     fs.renameSync(CANVAS_FILE + '.tmp', CANVAS_FILE);
   } catch (err) { console.error('[canvas] 退出前保存失败:', err.message); }
 }
-process.on('SIGINT', () => { flushCanvasSync(); process.exit(0); });
-process.on('SIGTERM', () => { flushCanvasSync(); process.exit(0); });
+process.on('SIGINT', () => { flushCanvasSync(); flushDbSync(); process.exit(0); });
+process.on('SIGTERM', () => { flushCanvasSync(); flushDbSync(); process.exit(0); });
 
 function canvasEditor(req) {
   const u = sessionUser(req);

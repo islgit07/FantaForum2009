@@ -204,11 +204,14 @@ function createDuel(store, { settle = async () => {}, canonAccount = v => String
         r.g.fight.auto = !r.g.fight.auto;
         r.g.fight.dx = r.g.fight.dy = 0;
       }
-    } else if (act === 'move' || act === 'attack') {
-      /* 主持人控制黑球（Boss），玩家控制自己的角色；此前 KP 的 move/attack 一律 403 */
+    } else if (act === 'move' || act === 'attack' || act === 'dash') {
+      /* 主持人控制黑球（Boss），玩家控制自己的角色；此前 KP 的 move/attack 一律 403。
+       * 冲刺只有玩家有：冷却中没冲成就回 {"ok":0}，页面据此撤掉本地预判的那段冲刺 */
       const actor = c.kp ? r.g.fight : c.p;
       if (!actor) { res.writeHead(403).end('未加入战场'); return; }
-      E.duelAction(r.g, actor, act === 'attack' ? { move: 'attack' } : { dx: body.dx, dy: body.dy, seq: body.seq }, c.kp);
+      const cast = E.duelAction(r.g, actor, act === 'attack' ? { move: 'attack' }
+        : act === 'dash' ? { move: 'dash', dx: body.dx, dy: body.dy, dash: body.dash } : { dx: body.dx, dy: body.dy, seq: body.seq }, c.kp);
+      if (act === 'dash' && !cast) { res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":0}'); return; }
     } else {
       res.writeHead(400).end('unknown action'); return;
     }

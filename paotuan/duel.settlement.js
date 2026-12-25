@@ -10,11 +10,9 @@ function createDuelSettlement({ store, appendMessage, normalizeCharacter }) {
       const card = cards.find(c => c.id === row.characterId && c.ownerClientId === row.user);
       if (card) {
         const patch = { hp: Math.max(0, Math.min(card.maxHp, row.hp)) };
-        if (row.usedReverse) patch.reverseUsed = true;
+        /* 只写回剩余血量 */
         const normalized = normalizeCharacter(patch, card);
-        const fields = { hp: normalized.hp };
-        if (row.usedReverse) fields.reverseUsed = normalized.reverseUsed;
-        await store.patchCharacter(card.id, fields);
+        await store.patchCharacter(card.id, { hp: normalized.hp });
       }
       rows.push({ ...row, saved: !!card });
     }

@@ -92,9 +92,6 @@
 #combat-body .val-label{font-size:12px;letter-spacing:0}
 #combat-body .val-head small{max-width:46%;font-size:11px}
 #combat-body .val-btn{background:var(--panel2);font-size:17px}
-#combat-body .shared-photo-preview,#combat-body .shared-photo-empty{background:var(--panel2);margin:15px 0;border-radius:10px;padding:35px 10px}
-#combat-body .shared-photo-preview img{max-height:32dvh}
-#combat-body [data-photo-upload],#combat-body [data-photo-remove]{padding:9px}
 @media(max-width:860px){
   #drawer{width:100%;height:min(81dvh,750px);max-width:none;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -8px 32px #17314720!important}
   #drawer .d-head{padding:13px 12px 8px;gap:7px}
