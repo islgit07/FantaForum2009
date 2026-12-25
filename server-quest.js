@@ -547,7 +547,8 @@ module.exports = function installQuests(ctx) {
     /* 页码 = 轮次：只有委托人或管理员能勾选开新页，普通评论落在正在查看的页 */
     const admin = isAdmin(req);
     const owner = q.authorId && q.authorId === u.id;
-    const newPage = !!b.newPage && (owner || admin);
+    if (b.newPage && !(owner || admin)) throw httpError(403, '只有委托人（非匿名）或管理员可以开启新一页。');
+    const newPage = !!b.newPage;
     const latest = maxCommentPage(q.id);
     const requested = b.page ?? latest;
     const changed = '页码已变动（最新第 ' + latest + ' 页），请确认最新页后再发送。';

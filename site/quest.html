@@ -412,15 +412,21 @@ function renderDrafts() {
     '<button type="button" data-cm-drop="' + i + '" aria-label="移除">×</button></span>').join('');
 }
 
-/* 只有委托人 / 管理员能看到「开新页」勾选 */
+/* 只有委托人 / 管理员能看到「开新页」勾选；
+ * 勾选状态独立于 DOM，避免上传图片期间 SSE 重绘把 checkbox 清掉导致落回旧页 */
+let wantNewPage = false;
+function canOpenNewPage() {
+  return !!(cur && cur.canManage && cmPage === (cur.maxPage || 1));
+}
 function renderNewPageOption() {
-  const can = !!(cur && cur.canManage && cmPage === (cur.maxPage || 1));
+  const can = canOpenNewPage();
   $('q-newpage-label').hidden = !can;
-  if (!can) $('q-comment-newpage').checked = false;
+  if (!can) wantNewPage = false;
+  $('q-comment-newpage').checked = can && wantNewPage;
 }
 
 function updateSendLabel() {
-  $('q-comment-go').textContent = $('q-comment-newpage').checked
+  $('q-comment-go').textContent = canOpenNewPage() && $('q-comment-newpage').checked
     ? '开启第 ' + (cmPage + 1) + ' 页' : '回复第 ' + cmPage + ' 页';
 }
 
@@ -437,6 +443,7 @@ function switchCommentPage(page) {
   box.value = draft ? draft.text : '';
   md.checked = !!draft?.md;
   cmImages = draft ? draft.images : [];
+  wantNewPage = false;
   $('q-comment-newpage').checked = false;
   cmPage = page;
   renderDrafts();
@@ -451,26 +458,32 @@ async function sendComment(retry) {
   if (!text && !cmImages.length) { $('q-comment-note').textContent = '请写点内容或选张图片。'; return; }
   if (!me || !me.user) { $('q-comment-note').textContent = '请先登入后再发表评论。'; return; }
   const btn = $('q-comment-go');
-  btn.disabled = true; $('q-comment-note').textContent = '发送中…';
+  const beforeMax = cur.maxPage || 1;
+  /* 发送瞬间再确认一次开新页意图：即使图片处理期间 DOM 勾选被重绘影响，也以 wantNewPage 为准 */
+  const wantNew = !!wantNewPage && canOpenNewPage();
+  btn.disabled = true; $('q-comment-note').textContent = wantNew ? '正在开启新一页…' : '发送中…';
   try {
-    const body = { page:cmPage, seenLatest:cur.maxPage || 1, text, markdown: $('q-comment-md').checked, images: cmImages.slice() };
-    if (!retry && $('q-comment-newpage').checked) body.newPage = true;
+    const body = { page:cmPage, seenLatest:beforeMax, text, markdown: $('q-comment-md').checked, images: cmImages.slice(), newPage: wantNew };
     const out = await FF.api('/api/quests/' + encodeURIComponent(qid) + '/comments', { body });
     box.value = '';
     cmImages = []; renderDrafts();
+    wantNewPage = false;
     $('q-comment-newpage').checked = false;
     $('q-comment-md').checked = false;
     cur.comments = out.comments; cur.commentTotal = out.commentTotal; cur.maxPage = out.maxPage;
     cmPage = out.page;   /* 跳到刚发表的那一页 */
     loadSeq++;           /* 让发送前在途的旧 load 响应失效，避免刚发的楼被旧快照盖掉 */
     renderComments(cur);
-    $('q-comment-note').textContent = retry ? '已发到最新页。' : '已发表。';
+    $('q-comment-note').textContent = retry ? '已发到最新页。' : (wantNew ? '已开启新一页。' : '已发表。');
   } catch (err) {
     if (err.message.includes('最新页') && !retry) {
       /* 别人刚开了新页：自动补拉最新状态并把原文重发到最新页，不吞楼 */
       $('q-comment-note').textContent = '页码已更新，正在重新发送…';
       await load().catch(() => {});
-      cmPage = cur.maxPage || 1;
+      const newest = cur.maxPage || 1;
+      if (newest > beforeMax) { wantNewPage = false; $('q-comment-newpage').checked = false; }
+      cmPage = newest;
+      renderComments(cur);
       await sendComment(1);
       return;
     }
@@ -731,7 +744,7 @@ function openEditQuest() {
     switchCommentPage(cur.maxPage || 1);
     $('q-editor').scrollIntoView({block:'nearest'});
   };
-  $('q-comment-newpage').onchange = updateSendLabel;
+  $('q-comment-newpage').onchange = () => { wantNewPage = $('q-comment-newpage').checked; updateSendLabel(); };
   $('q-comment-go').onclick = sendComment;
   /* 评论图片：选择后压缩成 data URL，先预览，发送时一并提交 */
   $('q-comment-file').onchange = async e => {
