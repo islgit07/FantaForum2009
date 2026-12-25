@@ -8660,9 +8660,7 @@ async function chooseAccount(name) {
   /* 换账号后消息可见性会变：先清空并立刻渲染房间框架，历史消息后台按当前频道补，做到切换零等待 */
   loadedChannels.clear();
   state.messages = [];
-  renderAll();
   startRoom();
-  reloadAll();
   toast(`已以「${n}」进入`);
 }
 

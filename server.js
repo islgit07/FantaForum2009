@@ -2135,32 +2135,71 @@ function applyUserBan(u, banned) {
  * 编码用系统 cwebp（libwebp 官方编码器），不引入 npm 依赖。
  * cwebp 缺失或转码失败时降级保存原格式，绝不因为压缩让上传直接报错。
  */
-const WEBP_QUALITY = 90;  // 与站内已有图片同一档质量
-const WEBP_METHOD = 4;    // m=6 对 2.4MB PNG 要 50 秒，移动端会超时断连；m=4 约 5 秒、体积几乎不变
+const WEBP_QUALITY = 82;
+const WEBP_METHOD = 3;
+const WEBP_MAX_EDGE = 2048;
 let cwebpMissing = false;
+let ffmpegMissing = false;
+
+function imageDimensions(buf, ext) {
+  if (ext === 'png' && buf.length >= 24) return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  if (ext === 'webp' && buf.length >= 30 && buf.slice(12, 16).toString('ascii') === 'VP8X') {
+    return { width: 1 + buf[24] + (buf[25] << 8) + (buf[26] << 16), height: 1 + buf[27] + (buf[28] << 8) + (buf[29] << 16) };
+  }
+  if (ext === 'jpeg' || ext === 'jpg') {
+    let p = 2;
+    while (p + 9 < buf.length) {
+      if (buf[p] !== 0xff) { p++; continue; }
+      const marker = buf[p + 1]; p += 2;
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      const size = buf.readUInt16BE(p); if (size < 2 || p + size > buf.length) break;
+      if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+        return { height: buf.readUInt16BE(p + 3), width: buf.readUInt16BE(p + 5) };
+      }
+      p += size;
+    }
+  }
+  return null;
+}
 
 function cwebpEncode(buf, srcExt) {
   return new Promise(resolve => {
-    if (cwebpMissing) return resolve(null);
+    if (cwebpMissing && ffmpegMissing) return resolve(null);
     const tag = crypto.randomBytes(8).toString('hex');
     const src = path.join(os.tmpdir(), 'ff-upload-' + tag + '.' + (srcExt === 'jpeg' ? 'jpg' : srcExt));
     const dst = path.join(os.tmpdir(), 'ff-upload-' + tag + '.webp');
     const cleanup = () => { for (const f of [src, dst]) { try { fs.unlinkSync(f); } catch {} } };
     fs.writeFile(src, buf, err => {
       if (err) { cleanup(); return resolve(null); }
-      execFile('cwebp', ['-quiet', '-q', String(WEBP_QUALITY), '-m', String(WEBP_METHOD),
-        '-metadata', 'icc', src, '-o', dst], { timeout: 60000 }, async e => {
+      const size = imageDimensions(buf, srcExt);
+      const resize = size && Math.max(size.width, size.height) > WEBP_MAX_EDGE
+        ? ['-resize', String(WEBP_MAX_EDGE), String(WEBP_MAX_EDGE)] : [];
+      const finish = async e => {
         let out = null;
         if (!e) { try { out = await fsp.readFile(dst); } catch {} }
         else if (e.code === 'ENOENT') {
           cwebpMissing = true;
-          console.warn('[img] 未找到 cwebp，图片按原格式保存（apt install webp 可恢复转码）。');
+          const scale = size && Math.max(size.width, size.height) > WEBP_MAX_EDGE
+            ? ['-vf', size.width >= size.height ? `scale=${WEBP_MAX_EDGE}:-1` : `scale=-1:${WEBP_MAX_EDGE}`] : [];
+          execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, ...scale,
+            '-c:v', 'libwebp', '-quality', String(WEBP_QUALITY), '-compression_level', String(WEBP_METHOD), dst], { timeout: 30000 }, async ferr => {
+            if (ferr) {
+              if (ferr.code === 'ENOENT') ffmpegMissing = true;
+              console.warn('[img] 图片转码失败，保留原格式：' + (ferr.message || ferr));
+              cleanup(); return resolve(null);
+            }
+            try { out = await fsp.readFile(dst); } catch {}
+            cleanup(); resolve(out && out.length ? out : null);
+          });
+          return;
         } else {
           console.warn('[img] cwebp 转码失败，降级原格式：' + (e.message || e));
         }
         cleanup();
         resolve(out && out.length ? out : null);
-      });
+      };
+      execFile('cwebp', ['-quiet', '-q', String(WEBP_QUALITY), '-m', String(WEBP_METHOD),
+        ...resize, '-metadata', 'none', src, '-o', dst], { timeout: 30000 }, finish);
     });
   });
 }
