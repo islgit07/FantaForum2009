@@ -4246,6 +4246,68 @@ route('GET', /^\/api\/xmas\/img\/([a-z0-9]+)$/, async (req, res, m) => {
   res.end(buf);
 });
 
+/* ---------- 匿名提问箱 ---------- */
+const ASKBOX = { questions: [] };
+const ASKBOX_FILE = path.join(DATA, 'askbox.json');
+let askboxLoadP = null, askboxQueue = Promise.resolve();
+function loadAskbox() {
+  if (!askboxLoadP) askboxLoadP = fsp.readFile(ASKBOX_FILE, 'utf8').then(x => {
+    const j = JSON.parse(x); ASKBOX.questions = Array.isArray(j.questions) ? j.questions : [];
+  }).catch(() => { ASKBOX.questions = []; });
+  return askboxLoadP;
+}
+function saveAskbox() {
+  askboxQueue = askboxQueue.then(async () => {
+    const tmp = ASKBOX_FILE + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(ASKBOX), 'utf8');
+    await fsp.rename(tmp, ASKBOX_FILE);
+  }).catch(err => console.error('[askbox] 保存失败:', err.message));
+  return askboxQueue;
+}
+function askboxUser(req) {
+  const u = sessionUser(req);
+  if (!u || u.status !== 'approved') throw httpError(403, '请先登入已过审账号。');
+  return u;
+}
+function followedUsers(u) {
+  return (u.following || []).map(id => DB.users.find(x => x.id === id))
+    .filter(x => x && x.status === 'approved' && !x.banned && !isNoProfileUser(x));
+}
+route('GET', /^\/api\/askbox\/overview$/, async (req, res) => {
+  const me = askboxUser(req); await loadAskbox();
+  const following = followedUsers(me).map(u => ({ id: u.id, nickname: u.nickname, avatar: xmasAvatar(u), count: ASKBOX.questions.filter(q => q.to === u.id).length }));
+  sendJSON(res, 200, { following, mine: ASKBOX.questions.filter(q => q.from === me.id).length, me: { id: me.id, nickname: me.nickname, avatar: xmasAvatar(me) } });
+});
+route('GET', /^\/api\/askbox\/person$/, async (req, res, m, url) => {
+  const me = askboxUser(req); await loadAskbox();
+  const id = String(url.searchParams.get('to') || '');
+  const target = DB.users.find(u => u.id === id && u.status === 'approved' && !u.banned);
+  if (!target) throw httpError(404, '没有这个人。');
+  const questions = ASKBOX.questions.filter(q => q.to === id).map(q => ({ id: q.id, text: q.text, answer: q.answer || null, answeredAt: q.answeredAt || null }));
+  sendJSON(res, 200, { person: { id, nickname: target.nickname, avatar: xmasAvatar(target) }, isMe: id === me.id, canAsk: id !== me.id && (me.following || []).includes(id), questions });
+});
+route('GET', /^\/api\/askbox\/mine$/, async (req, res) => {
+  const me = askboxUser(req); await loadAskbox();
+  const questions = ASKBOX.questions.filter(q => q.from === me.id).map(q => ({ id: q.id, text: q.text, answer: q.answer || null, answeredAt: q.answeredAt || null, to: q.to, toName: DB.users.find(u => u.id === q.to)?.nickname || '已注销' }));
+  sendJSON(res, 200, { questions });
+});
+route('POST', /^\/api\/askbox\/ask$/, async (req, res) => {
+  const me = askboxUser(req); await loadAskbox(); const b = await readJSON(req);
+  const to = DB.users.find(u => u.id === String(b.to || '') && u.status === 'approved' && !u.banned);
+  if (!to || to.id === me.id) throw httpError(400, '提问对象不存在。');
+  if (!(me.following || []).includes(to.id)) throw httpError(403, '只能向你关注的人提问。');
+  const textValue = text(b.text, 500, '问题'); if (!textValue) throw httpError(400, '问题不能为空。');
+  const q = { id: uid(), to: to.id, from: me.id, text: textValue, answer: null, ts: Date.now(), answeredAt: null };
+  ASKBOX.questions.push(q); await saveAskbox(); sendJSON(res, 200, { ok: true, id: q.id });
+});
+route('POST', /^\/api\/askbox\/answer$/, async (req, res) => {
+  const me = askboxUser(req); await loadAskbox(); const b = await readJSON(req);
+  const q = ASKBOX.questions.find(x => x.id === String(b.id || ''));
+  if (!q || q.to !== me.id) throw httpError(404, '问题不存在。');
+  const answer = text(b.answer, 1000, '回答'); if (!answer) throw httpError(400, '回答不能为空。');
+  q.answer = answer; q.answeredAt = Date.now(); await saveAskbox(); sendJSON(res, 200, { ok: true });
+});
+
 /* ---------- 照片墙 ----------
  * 独立存一份 photos.json，不动 db.json。一条记录 = 一张照片。
  * 只做「贴上去」和「看」：没有点赞、没有评论、也没有删除——贴上去就一直在。
