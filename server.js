@@ -4297,7 +4297,10 @@ route('POST', /^\/api\/askbox\/ask$/, async (req, res) => {
   if (!to || to.id === me.id) throw httpError(400, '提问对象不存在。');
   if (!(me.following || []).includes(to.id)) throw httpError(403, '只能向你关注的人提问。');
   const textValue = text(b.text, 500, '问题'); if (!textValue) throw httpError(400, '问题不能为空。');
-  const q = { id: uid(), to: to.id, from: me.id, text: textValue, answer: null, ts: Date.now(), answeredAt: null };
+  const now = Date.now();
+  const dup = ASKBOX.questions.find(x => x.from === me.id && x.to === to.id && x.text === textValue && now - x.ts < 15000);
+  if (dup) return sendJSON(res, 200, { ok: true, id: dup.id, duplicate: true });
+  const q = { id: uid(), to: to.id, from: me.id, text: textValue, answer: null, ts: now, answeredAt: null };
   ASKBOX.questions.push(q); await saveAskbox(); sendJSON(res, 200, { ok: true, id: q.id });
 });
 route('POST', /^\/api\/askbox\/answer$/, async (req, res) => {
