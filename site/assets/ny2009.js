@@ -113,12 +113,12 @@
         s: 2.2 + Math.random() * 2, tw: Math.random() * 10
       });
     }
-    if (sparks.length > 2200) sparks.splice(0, sparks.length - 2200);
+    if (sparks.length > 3000) sparks.splice(0, sparks.length - 3000);
   }
   function launch() {
     var x = W * (0.1 + Math.random() * 0.8);
     rockets.push({
-      x: x, y: H + 14, tx: x + (Math.random() * 140 - 70), ty: H * (0.08 + Math.random() * 0.34),
+      x: x, y: H + 14, tx: x + (Math.random() * 140 - 70), ty: H * (0.06 + Math.random() * 0.28),
       vy: -(12 + Math.random() * 4), c: COLORS[Math.floor(Math.random() * COLORS.length)]
     });
   }
@@ -162,7 +162,7 @@
         if (Math.random() < 0.25) launch();
       }
       schedule();
-    }, 380 + Math.random() * 480);
+    }, 240 + Math.random() * 360);
     timers.push(t);
   }
   function salvo(n, gap) {
@@ -185,7 +185,7 @@
     });
     raf = requestAnimationFrame(frame);
     if (manual) { launch(); return; }
-    launch(); salvo(10, 110);
+    launch(); salvo(14, 80);
     schedule();
   }
 
@@ -232,7 +232,7 @@
     handM = clock.querySelector('.ny-hand.m');
     yearEl = clock.querySelector('.ny-year');
     countEl = clock.querySelector('.ny-count');
-    clock.onclick = function () { fireworks(true); salvo(16, 100); };
+    clock.onclick = function () { fireworks(true); salvo(20, 80); };
     clock.querySelector('.ny-off').onclick = function (ev) {
       ev.stopPropagation();
       try { localStorage.setItem('ff_ny_off', '1'); } catch (e) {}
@@ -259,7 +259,7 @@
       if (phase === 'a') {
         clock.classList.add('is-2010');
         banner();
-        if (!reduce) salvo(48, 80);
+        if (!reduce) salvo(60, 60);
       }
     }
     phase = inA ? 'a' : 'b';
