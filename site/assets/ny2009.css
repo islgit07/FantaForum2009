@@ -21,15 +21,15 @@ html.ny-skin {
   --office: #ffe2a8;
 }
 
-/* ---------- 底：保留原背景图，只叠一层暖红 ---------- */
+/* ---------- 底：红底金线祥云纹，叠暖红暗纱保证文字可读 ---------- */
 html.ny-skin body {
   background-image:
-    radial-gradient(circle at 50% 0%, #ff5a3c38 0, transparent 46%),
-    linear-gradient(180deg, #4a070ccc 0%, #1d0407e6 55%, #120305f2 100%),
-    url("/tools/guaitan/assets/forum-background.webp");
+    radial-gradient(circle at 50% 0%, #ff5a3c24 0, transparent 46%),
+    linear-gradient(180deg, #58070c70 0%, #2a040790 55%, #1a0306aa 100%),
+    url("/assets/ny2009-bg.webp?v=20261227");
   background-size: auto, auto, cover;
 }
-html.ny-skin body::before { background: #3a0508a8; }
+html.ny-skin body::before { background: #3004075c; }
 html.ny-skin body::after {
   background: repeating-linear-gradient(0deg, transparent 0 3px, #2a020414 3px 4px);
 }

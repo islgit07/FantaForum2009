@@ -21,7 +21,7 @@
     root.classList.add('ny-skin');
     var link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/assets/ny2009.css?v=20261226';
+    link.href = '/assets/ny2009.css?v=20261227';
     link.dataset.nySkin = 'true';
     (document.head || root).appendChild(link);
     var s = document.createElement('script');
