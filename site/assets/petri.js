@@ -41,7 +41,7 @@ function collection(){
 async function sellGoods(itemId,quantity,all=false){
  if(busy)return;if(!data){$('login').showModal();return}if(data.visiting){toast('请先回到自己的农场整理仓库。');return}
  if(!all&&(!Number.isSafeInteger(quantity)||quantity<1)){toast('请输入有效的出售数量。');return}
- busy=true;render();try{const result=await api(all?'/api/petri/sell-all':'/api/petri/sell',all?{}:{itemId,quantity});accept(result);toast('出售了'+result.sale.quantity+'份收获物，获得'+result.sale.amount+'枚孢子，论坛经验 +'+(result.sale.forumXp||0)+'。')}catch(err){toast(err.message)}finally{busy=false;render()}
+ busy=true;render();try{const result=await api(all?'/api/petri/sell-all':'/api/petri/sell',all?{}:{itemId,quantity});accept(result);if(result.story==='lv10')showLv10Story();toast('出售了'+result.sale.quantity+'份收获物，获得'+result.sale.amount+'枚孢子，论坛经验 +'+(result.sale.forumXp||0)+'。')}catch(err){toast(err.message)}finally{busy=false;render()}
 }
 function render(){document.querySelector('.scene').classList.toggle('visiting',!!data?.visiting);if(data?.visiting){document.querySelectorAll('.farm-window').forEach(panel=>panel.hidden=true)}if(data){$('account').textContent=data.visiting?'返回我的农场':data.user.nickname+'的农场';$('owner').textContent=data.user.nickname+'的农场';$('spores').textContent=data.spores;document.querySelector('.resources').title=data.visiting?'这里显示你自己的孢子':'我的孢子';const level=data.user.level;$('exp-label').textContent=level?'Lv.'+level.lv+' '+(level.nextScore==null?'满级':level.score+' / '+level.nextScore):'论坛经验暂不可用';$('exp-fill').style.width=(level?Math.max(0,Math.min(100,level.percent)):0)+'%';$('exp-label').parentElement.title=level?'论坛等级 '+level.lv+' · '+level.title+' · 总经验 '+level.score:'论坛经验';const avatar=$('forum-avatar');$('avatar-fallback').textContent=String(data.user.nickname||'?').slice(0,1);if(data.user.avatar){if(avatar.getAttribute('src')!==data.user.avatar)avatar.src=data.user.avatar;avatar.hidden=false;$('avatar-fallback').hidden=true}else{avatar.hidden=true;avatar.removeAttribute('src');$('avatar-fallback').textContent=String(data.user.nickname||'?').slice(0,1);$('avatar-fallback').hidden=false}$('records').querySelector('h2').textContent='农场记录'+(data.reserveCount?' · '+data.reserveCount+'株旧田作物等待空位移栽':'');$('log').innerHTML=data.log.slice(0,5).map(x=>'<div class="log-row"><time>'+new Date(x.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'</time><span>'+esc(x.text)+'</span></div>').join('')}plots();seedDrawer();collection()}
 function accept(d){if(d.landCosts)landCosts=d.landCosts;const accountChanged=(data?.viewerId||data?.user?.id)!==(d.viewerId||d.user.id);data=d;if(accountChanged){followingLoaded=false;loadFollowing()}else if(!$('friends-widget').classList.contains('collapsed'))loadFollowing();seeds=d.seeds;if(selected&&!(d.inventory?.[selected]>0)){selected=null;if(tool==='plant'){cursorIndex=null;delete farmScene.dataset.cursor;hideToolCursor()}}seedTypes=d.cropTypes||d.seeds;offset=d.now-Date.now();$('connection').textContent='';render()}
@@ -122,3 +122,17 @@ if(matchMedia('(max-width:850px)').matches){$('friends-widget').classList.add('c
 
 $('friends-close').onclick=()=>{if(!$('friends-widget').classList.contains('collapsed'))$('friends-toggle').click()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('friends-widget').classList.contains('collapsed'))$('friends-close').click()});
+
+let storyTimer;
+function showLv10Story(){
+ const dlg=$('lv10-story'),btn=$('lv10-story-close'),tip=$('lv10-story-tip');
+ if(!dlg||dlg.open)return;
+ btn.disabled=true;let left=5;tip.textContent='还需阅读 '+left+' 秒';
+ dlg.showModal();
+ clearInterval(storyTimer);
+ storyTimer=setInterval(()=>{left--;if(left<=0){clearInterval(storyTimer);btn.disabled=false;tip.textContent='阅读完毕，可以关闭了'}else tip.textContent='还需阅读 '+left+' 秒'},1000);
+}
+$('lv10-story').addEventListener('cancel',e=>{if($('lv10-story-close').disabled)e.preventDefault()});
+$('lv10-story').addEventListener('click',e=>{if(e.target===$('lv10-story')&&$('lv10-story-close').disabled)e.preventDefault()});
+$('lv10-story').addEventListener('close',()=>{clearInterval(storyTimer);if(!$('lv10-story-close').disabled)api('/api/petri/story/seen',{}).catch(()=>{})});
+$('lv10-story-close').onclick=()=>$('lv10-story').close();
