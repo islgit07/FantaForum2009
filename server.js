@@ -4276,7 +4276,7 @@ function followedUsers(u) {
 route('GET', /^\/api\/askbox\/overview$/, async (req, res) => {
   const me = askboxUser(req); await loadAskbox();
   const following = followedUsers(me).map(u => ({ id: u.id, nickname: u.nickname, avatar: xmasAvatar(u), count: ASKBOX.questions.filter(q => q.to === u.id).length }));
-  sendJSON(res, 200, { following, mine: ASKBOX.questions.filter(q => q.from === me.id).length, me: { id: me.id, nickname: me.nickname, avatar: xmasAvatar(me) } });
+  sendJSON(res, 200, { following, mine: ASKBOX.questions.filter(q => q.from === me.id).length, received: ASKBOX.questions.filter(q => q.to === me.id).length, me: { id: me.id, nickname: me.nickname, avatar: xmasAvatar(me) } });
 });
 route('GET', /^\/api\/askbox\/person$/, async (req, res, m, url) => {
   const me = askboxUser(req); await loadAskbox();
