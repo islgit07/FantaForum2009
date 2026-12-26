@@ -2,7 +2,7 @@
 'use strict';
 
 /* ---------- 元旦皮肤（2009 → 2010） ----------
- * 只在 12/26 ~ 1/3 自动挂载，其余时间页面与平时完全一致；不改动任何页面结构。
+ * 只在 12/31 ~ 1/3 自动挂载，其余时间页面与平时完全一致；不改动任何页面结构。
  * ?ny=1 强制预览（并清除关闭标记），?ny=0 临时关闭；点挂钟右上角 × 可永久关掉。
  * 皮肤本体：/assets/ny2009.css + /assets/ny2009.js
  */
@@ -15,7 +15,7 @@
     if (q === '1') { off = false; try { localStorage.removeItem('ff_ny_off'); } catch (e) {} }
     if (off) return;
     var d = new Date(), m = d.getMonth(), day = d.getDate();
-    if (q !== '1' && !((m === 11 && day >= 26) || (m === 0 && day <= 3))) return;
+    if (q !== '1' && !((m === 11 && day === 31) || (m === 0 && day <= 3))) return;
     if (!document.querySelector('link[href*="forum.css"]')) return;
     var root = document.documentElement;
     root.classList.add('ny-skin');
