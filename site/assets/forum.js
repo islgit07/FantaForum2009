@@ -1,5 +1,35 @@
 /* 怪啖论坛 · 站点公共脚本 */
 'use strict';
+
+/* ---------- 元旦皮肤（2009 → 2010） ----------
+ * 只在 12/26 ~ 1/3 自动挂载，其余时间页面与平时完全一致；不改动任何页面结构。
+ * ?ny=1 强制预览（并清除关闭标记），?ny=0 临时关闭；点挂钟右上角 × 可永久关掉。
+ * 皮肤本体：/assets/ny2009.css + /assets/ny2009.js
+ */
+(function () {
+  try {
+    var q = new URLSearchParams(location.search).get('ny');
+    if (q === '0') return;
+    var off = false;
+    try { off = localStorage.getItem('ff_ny_off') === '1'; } catch (e) {}
+    if (q === '1') { off = false; try { localStorage.removeItem('ff_ny_off'); } catch (e) {} }
+    if (off) return;
+    var d = new Date(), m = d.getMonth(), day = d.getDate();
+    if (q !== '1' && !((m === 11 && day >= 26) || (m === 0 && day <= 3))) return;
+    if (!document.querySelector('link[href*="forum.css"]')) return;
+    var root = document.documentElement;
+    root.classList.add('ny-skin');
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/assets/ny2009.css?v=20261226';
+    link.dataset.nySkin = 'true';
+    (document.head || root).appendChild(link);
+    var s = document.createElement('script');
+    s.src = '/assets/ny2009.js?v=20261226';
+    s.defer = true;
+    (document.head || root).appendChild(s);
+  } catch (e) { /* 皮肤失败不影响论坛本体 */ }
+})();
 const FF = (() => {
   /* 音乐功能已搬进 GR4VES 音像店（/music），曲库由 server-music.js 提供 */
   let sessionCache = null;

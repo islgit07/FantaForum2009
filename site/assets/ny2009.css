@@ -1,0 +1,334 @@
+/* 怪啖论坛 · 2009 → 2010 元旦皮肤
+ * 纯覆盖层：所有规则都限定在 html.ny-skin 下，不改页面结构、不动任何功能。
+ * 节日窗口结束、或用户点「关掉皮肤」后，页面与原来完全一致。
+ * 配色：朱红 + 描金，保留原站「暗底 + 红/青错位 + 宋体 + Win95 浮雕」的骨架。
+ */
+html.ny-skin {
+  --ny-red: #d81e2c;
+  --ny-red-hot: #ff5a4a;
+  --ny-red-deep: #8c1019;
+  --ny-red-dark: #2b070b;
+  --ny-gold: #ffcf5c;
+  --ny-gold-deep: #c8912a;
+  --ny-paper: #fff3da;
+
+  /* 借用原站变量，把「青」错位换成「金」 */
+  --red: #ff5a4a;
+  --red-hot: #ff8a6b;
+  --red-deep: #b3121f;
+  --red-line: #c8912a;
+  --cyan: #c8912a;
+  --office: #ffe2a8;
+}
+
+/* ---------- 底：保留原背景图，只叠一层暖红 ---------- */
+html.ny-skin body {
+  background-image:
+    radial-gradient(circle at 50% 0%, #ff5a3c38 0, transparent 46%),
+    linear-gradient(180deg, #4a070ccc 0%, #1d0407e6 55%, #120305f2 100%),
+    url("/tools/guaitan/assets/forum-background.webp");
+  background-size: auto, auto, cover;
+}
+html.ny-skin body::before { background: #3a0508a8; }
+html.ny-skin body::after {
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #2a020414 3px 4px);
+}
+html.ny-skin ::selection { background: #b3121f; color: #fff3da; }
+html.ny-skin ::-webkit-scrollbar-track { background: #170406; }
+html.ny-skin ::-webkit-scrollbar-thumb { background: linear-gradient(#c8912a, #8c1019); border: 2px solid #170406; }
+
+/* ---------- 顶栏：红底金线 ---------- */
+html.ny-skin .site-header {
+  background: linear-gradient(180deg, #a8121cf2, #5e0a12f2);
+  border-bottom: 3px double var(--ny-gold);
+  box-shadow: 0 2px 14px #000a, inset 0 1px #ff9c8a55;
+}
+html.ny-skin .site-header .brand {
+  color: var(--ny-gold);
+  text-shadow: 2px 0 #b3121f, 0 0 12px #ffcf5c88;
+}
+html.ny-skin .site-header .slash { color: var(--ny-gold-deep); }
+html.ny-skin .site-header .section-name { color: var(--ny-paper); }
+html.ny-skin .site-header .kicker { color: #ffd9a0; }
+html.ny-skin .site-header .kicker.cool { color: #ffbf8a; }
+html.ny-skin .site-header nav a,
+html.ny-skin .site-header nav button { color: #ffe9c4; }
+html.ny-skin .site-header nav a:hover,
+html.ny-skin .site-header nav button:hover {
+  color: #fff; border: 1px solid var(--ny-gold); background: #00000040;
+}
+html.ny-skin .site-header nav a.active {
+  color: var(--ny-gold); border: 1px solid var(--ny-gold-deep); background: #00000055;
+}
+html.ny-skin .ny-head-tag {
+  font: 11px var(--mono); letter-spacing: .18em; color: var(--ny-gold);
+  padding: 2px 8px; border: 1px solid var(--ny-gold-deep); background: #00000055;
+  white-space: nowrap;
+}
+
+/* ---------- 窗口：朱红木 + 描金浮雕 ---------- */
+html.ny-skin .win {
+  background: linear-gradient(135deg, #4b0c12f2, #1a0508 40%, #2a080d);
+  border-color: #170406;
+  box-shadow:
+    0 0 0 3px var(--ny-gold-deep), 0 0 0 5px #4a0a10,
+    6px 8px 0 #0008, inset 1px 1px #ffd98b44;
+}
+html.ny-skin .win-bar {
+  background: linear-gradient(#c8202e, #8c1019 45%, #5e0a12 47%, #8c1019);
+  color: var(--ny-paper);
+  border-bottom: 3px double var(--ny-gold);
+  box-shadow: inset 0 1px #ffb4a0aa, inset 0 -3px #3a0508;
+  text-shadow: 1px 1px #000;
+}
+html.ny-skin .win-bar::before {
+  border-color: var(--ny-gold);
+  background: repeating-linear-gradient(0deg, var(--ny-gold) 0 1px, #5e0a12 1px 4px);
+}
+html.ny-skin .win-bar .bar-sub { color: #ffd9a0; }
+html.ny-skin .corner {
+  background: linear-gradient(135deg, #ffe08a, #c8912a);
+  border-color: #fff3da #6b4a12 #6b4a12 #fff3da;
+  color: #b3121f;
+  text-shadow: none;
+}
+
+/* ---------- 控件 ---------- */
+html.ny-skin button.btn,
+html.ny-skin a.btn {
+  color: #fff3da;
+  background: linear-gradient(#b5614a, #7d3023 48%, #4a1715 50%, #853723);
+  border-color: #ffbd72 #35100d #35100d #ffbd72;
+}
+html.ny-skin button.btn.primary,
+html.ny-skin a.btn.primary {
+  background: linear-gradient(#ff6a55, #c8102e 48%, #8c1019 50%, #d81e2c);
+  border-color: #ffcf5c #4a0a10 #4a0a10 #ffcf5c;
+}
+html.ny-skin button.btn.ghost,
+html.ny-skin a.btn.ghost { background: #2a080d; border: 1px dashed var(--ny-gold-deep); color: #ffe2b0; }
+html.ny-skin input.field,
+html.ny-skin textarea.field,
+html.ny-skin select.field {
+  background: #1a0508; color: #fff3da;
+  border-color: var(--ny-gold-deep);
+  box-shadow: inset 2px 2px #0009, inset -1px -1px #ffcf5c22;
+}
+html.ny-skin label.lab { color: #e8c9a8; }
+html.ny-skin .hint { color: #c9a48a; }
+html.ny-skin .toolbar-strip {
+  background: linear-gradient(#5e0a12ed, #2a080ded 52%, #1a0508ed);
+  border-color: var(--ny-gold-deep);
+  box-shadow: inset 0 1px #ffcf5c33;
+}
+
+/* ---------- 文字 ---------- */
+html.ny-skin a { color: var(--ny-gold); }
+html.ny-skin a:hover { color: var(--ny-paper); }
+html.ny-skin .page-title,
+html.ny-skin h1,
+html.ny-skin h2 {
+  color: var(--ny-gold);
+  text-shadow: 2px 0 #b3121f;
+}
+html.ny-skin .page-title .en { color: #ffbf8a; }
+html.ny-skin .msg .who { color: #ff8a6b; }
+html.ny-skin .msg .body { color: #f4e6d6; }
+html.ny-skin .msg .time { color: #d9a87a; }
+html.ny-skin .msg .avatar { border-color: var(--ny-gold-deep); }
+html.ny-skin .site-foot { color: #d9a87a; }
+html.ny-skin .site-foot span { color: var(--ny-gold); }
+html.ny-skin .auth-win { background: #1a0508ed; border-color: var(--ny-gold-deep); }
+html.ny-skin .chat-log { background: #12030599; }
+html.ny-skin .chat-input { border-top-color: var(--ny-gold-deep); background: #1a0508b8; }
+html.ny-skin .mention { color: #ffe08a; border-bottom-color: #c8912a; }
+html.ny-skin .mention:hover { color: #fff; border-bottom-color: #fff; }
+html.ny-skin ::-webkit-scrollbar-thumb { background: linear-gradient(#c8912a, #8c1019); }
+
+/* ---------- 装饰：灯笼（挂在顶栏下沿，不拦截点击） ---------- */
+html.ny-skin .ny-lantern {
+  position: absolute; top: 100%; width: 28px; height: 36px;
+  pointer-events: none; z-index: 60;
+  transform-origin: 50% 0;
+  animation: ny-sway 3.8s ease-in-out infinite;
+}
+html.ny-skin .ny-lantern.r { right: 1%; animation-delay: -1.9s; }
+html.ny-skin .ny-lantern.l { left: 1%; }
+html.ny-skin .ny-lantern::before {
+  content: ""; position: absolute; left: 50%; top: -10px; width: 2px; height: 12px;
+  background: var(--ny-gold); transform: translateX(-50%);
+}
+html.ny-skin .ny-lantern .body {
+  position: absolute; inset: 0; border-radius: 46% / 50%;
+  background: radial-gradient(circle at 50% 38%, #ff7a5a 0, #e01e2c 56%, #9c0f1a 100%);
+  border: 1px solid var(--ny-gold);
+  box-shadow: 0 0 16px #ff5a3c99, inset 0 -5px 9px #5e0a1288;
+}
+html.ny-skin .ny-lantern .body::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, #ffcf5c38 6px 7px);
+}
+html.ny-skin .ny-lantern .fu {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font: 700 13px/1 SimSun, "Songti SC", serif; color: #ffe08a;
+  text-shadow: 0 1px 2px #5e0a12;
+}
+html.ny-skin .ny-lantern .cap {
+  position: absolute; left: 22%; right: 22%; height: 6px;
+  background: linear-gradient(#ffe08a, #c8912a); border-radius: 2px;
+}
+html.ny-skin .ny-lantern .cap.t { top: -3px; }
+html.ny-skin .ny-lantern .cap.b { bottom: -3px; }
+html.ny-skin .ny-lantern .tassel {
+  position: absolute; left: 50%; top: 100%; width: 2px; height: 14px;
+  background: linear-gradient(#ffcf5c, #c8912a); transform: translateX(-50%);
+}
+html.ny-skin .ny-lantern .tassel::after {
+  content: ""; position: absolute; left: -3px; bottom: -7px; width: 8px; height: 8px;
+  border-radius: 50%; background: #ff5a4a;
+}
+@keyframes ny-sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+/* 灯笼垂在顶栏下沿：主内容整体下移一点，避免压住标题 */
+html.ny-skin .layout { padding-top: 72px; }
+
+/* ---------- 装饰：飘落的金箔 / 红纸屑 ---------- */
+html.ny-skin .ny-confetti {
+  position: fixed; top: -24px; width: 8px; height: 12px; z-index: 801;
+  pointer-events: none; opacity: .85;
+  animation: ny-fall linear infinite;
+}
+@keyframes ny-fall {
+  to { transform: translate3d(var(--dx, 40px), 106vh, 0) rotate(var(--rot, 720deg)); }
+}
+
+/* ---------- 装饰：烟花画布 ---------- */
+html.ny-skin #ny-fireworks {
+  position: fixed; inset: 0; z-index: 800; pointer-events: none;
+}
+
+/* ---------- 跨年挂钟（右下角，可点、可关） ---------- */
+html.ny-skin #ny-clock {
+  position: fixed; right: 18px; bottom: 18px; z-index: 900;
+  width: 136px; height: 136px; border-radius: 50%;
+  background: radial-gradient(circle, #6b0d15 0 56%, #3a0508 58% 100%);
+  border: 3px solid var(--ny-gold);
+  box-shadow:
+    0 0 0 4px #8c1019, 0 0 0 5px var(--ny-gold-deep),
+    0 8px 22px #000b, 0 0 28px #ff5a3c55;
+  color: var(--ny-gold);
+  cursor: pointer; user-select: none;
+  transition: transform .25s ease, opacity .6s ease;
+}
+html.ny-skin #ny-clock:hover { transform: scale(1.04); }
+html.ny-skin #ny-clock.fade { opacity: 0; }
+html.ny-skin #ny-clock .ny-ticks {
+  position: absolute; inset: 6%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, #ffcf5c 0 1.4deg, transparent 1.4deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 84%, #000 85% 92%, transparent 93%);
+  mask: radial-gradient(circle, transparent 0 84%, #000 85% 92%, transparent 93%);
+}
+html.ny-skin #ny-clock .ny-num {
+  position: absolute; font: 700 12px/1 "Courier New", monospace; color: #ffd98b;
+  text-shadow: 0 1px 2px #000;
+}
+html.ny-skin #ny-clock .ny-num.n12 { left: 50%; top: 12%; transform: translateX(-50%); color: #fff3da; }
+html.ny-skin #ny-clock .ny-num.n3 { right: 12%; top: 50%; transform: translateY(-50%); }
+html.ny-skin #ny-clock .ny-num.n9 { left: 12%; top: 50%; transform: translateY(-50%); }
+html.ny-skin #ny-clock .ny-year {
+  position: absolute; left: 0; right: 0; top: 58%; text-align: center;
+  font: 700 23px/1 "Courier New", monospace; color: #ffe08a;
+  text-shadow: 0 0 10px #ff5a3c, 0 1px 2px #000;
+  transition: transform .45s cubic-bezier(.2, 1.6, .4, 1), color .45s;
+}
+html.ny-skin #ny-clock.is-2010 .ny-year { color: #fff; transform: scale(1.18); }
+html.ny-skin #ny-clock .ny-count {
+  position: absolute; left: 0; right: 0; bottom: 11%; text-align: center;
+  font: 10px/1.2 "Courier New", monospace; color: #ffbf8a; letter-spacing: .04em;
+}
+html.ny-skin #ny-clock.is-2010 .ny-count { color: #ffe08a; }
+html.ny-skin #ny-clock .ny-hand {
+  position: absolute; left: 50%; bottom: 50%;
+  transform-origin: 50% 100%; border-radius: 4px; display: block;
+  box-shadow: 0 0 8px #000a;
+}
+html.ny-skin #ny-clock .ny-hand.h { width: 6px; height: 22%; margin-left: -3px; background: #ffe08a; }
+html.ny-skin #ny-clock .ny-hand.m { width: 4px; height: 34%; margin-left: -2px; background: #ff5a4a; }
+html.ny-skin #ny-clock .ny-pin {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  background: var(--ny-gold); box-shadow: 0 0 10px #ff5a3c;
+}
+html.ny-skin #ny-clock .ny-ring {
+  position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #ffe08a;
+  opacity: 0; pointer-events: none;
+}
+html.ny-skin #ny-clock.is-2010 .ny-ring { animation: ny-ring 1.6s ease-out 2; }
+@keyframes ny-ring {
+  0% { opacity: .9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+html.ny-skin #ny-clock .ny-off {
+  position: absolute; right: -6px; top: -6px; width: 22px; height: 22px;
+  border-radius: 50%; border: 1px solid var(--ny-gold-deep);
+  background: #2a080d; color: #ffd98b; font: 12px/20px "Courier New", monospace;
+  text-align: center; cursor: pointer;
+}
+html.ny-skin #ny-clock .ny-off:hover { background: #8c1019; color: #fff; }
+
+/* ---------- 跨年横幅 ---------- */
+html.ny-skin .ny-banner {
+  position: fixed; left: 50%; top: 17%; z-index: 950; pointer-events: none;
+  transform: translate(-50%, -50%); opacity: 0; white-space: nowrap;
+  padding: 12px 34px;
+  background: radial-gradient(ellipse at center, #5e0a12d9 0%, #5e0a1299 52%, transparent 78%);
+  font: 700 clamp(26px, 5.6vw, 66px)/1.2 SimSun, "Songti SC", serif;
+  color: #ffe08a; letter-spacing: .16em;
+  text-shadow: 3px 3px 0 #8c1019, 0 0 22px #ff5a3c, 0 0 46px #ffcf5c88;
+}
+html.ny-skin .ny-banner.show { animation: ny-banner 3.8s ease-out both; }
+html.ny-skin .ny-banner.loop { animation-iteration-count: infinite; }
+@keyframes ny-banner {
+  0% { opacity: 0; transform: translate(-50%, -38%) scale(.6); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  72% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -64%) scale(1.04); }
+}
+
+/* ---------- 给右下角挂钟让位，避免遮住原有浮层 ---------- */
+html.ny-skin .ach-pop,
+html.ny-skin .ff-idle-note { right: 172px; }
+
+/* ---------- 跨年瞬间：全屏一闪 ---------- */
+html.ny-skin .ny-flash {
+  position: fixed; inset: 0; z-index: 940; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 28%, #ffe08a66 0, #ff5a3c26 38%, transparent 72%);
+}
+html.ny-skin .ny-flash.show { animation: ny-flash 1.2s ease-out both; }
+@keyframes ny-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- 小屏与动效偏好 ---------- */
+@media (max-width: 640px) {
+  html.ny-skin .ny-lantern { display: none; }
+  html.ny-skin .layout { padding-top: 18px; }
+  html.ny-skin #ny-clock { width: 104px; height: 104px; right: 10px; bottom: 10px; }
+  html.ny-skin #ny-clock .ny-year { font-size: 19px; }
+  html.ny-skin #ny-clock .ny-hand.m { height: 34%; }
+  html.ny-skin .ny-head-tag { display: none; }
+  html.ny-skin .ach-pop { left: 12px; right: 124px; }
+  html.ny-skin .ff-idle-note { right: 124px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ny-skin .ny-lantern,
+  html.ny-skin .ny-confetti { animation: none; }
+  html.ny-skin .ny-banner.show { animation-duration: .001s; }
+}
+/* ?motion=1 时即使系统开了「减少动态效果」也照常动 */
+html.ny-skin.ny-motion .ny-lantern { animation-name: ny-sway; }
+html.ny-skin.ny-motion .ny-confetti { animation-name: ny-fall; }
