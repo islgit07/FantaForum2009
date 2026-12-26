@@ -26,13 +26,13 @@
 }
 
 
-/* 距离新的一天倒计时（千禧年 CRT 风） */
+/* 距离新的一天 / 新的一年倒计时（千禧年 CRT 风） */
 .cd-body { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 20px 12px 18px; }
 .cd-digits { font-family: "Courier New", monospace; font-size: 42px; font-weight: bold; letter-spacing: 2px; color: #9bd9ff; text-shadow: 0 0 12px #6cc2ff66, 0 0 3px #6cc2ffaa; }
 .cd-digits i { font-style: normal; font-size: 16px; color: #ed3828; margin: 0 5px; text-shadow: none; letter-spacing: 1px; }
 .cd-cursor { font-family: "Courier New", monospace; font-size: 34px; color: #ed3828; animation: cd-blink 1s steps(1) infinite; }
 @keyframes cd-blink { 50% { opacity: 0; } }
-@media (max-width: 640px) { .cd-digits { font-size: 30px; } .cd-cursor { font-size: 24px; } }
+@media (max-width: 640px) { .cd-digits { font-size: 30px; } .cd-digits.ny-year { font-size: 24px; letter-spacing: 0; } .cd-cursor { font-size: 24px; } }
 
 /* 论坛滚动通知条（顶部跑马灯） */
 .notice-ticker {
@@ -131,7 +131,7 @@ html.crash-mode body { animation: crash-shake .09s steps(2) infinite; }
     </section>
 
     <section class="win" style="margin-bottom:16px">
-      <div class="win-bar"><span class="bar-title">距离新的一天</span><span class="corner" aria-hidden="true">×</span></div>
+      <div class="win-bar"><span class="bar-title" id="cd-title">距离新的一天</span><span class="corner" aria-hidden="true">×</span></div>
       <div class="win-body cd-body">
         <span class="cd-digits" id="cd">--<i>时</i>--<i>分</i>--<i>秒</i></span>
         <span class="cd-cursor">▍</span>
@@ -243,15 +243,23 @@ function renderHome(d) {
   );
 })();
 
-/* 距离新的一天倒计时 + 跨夜彩蛋 */
+/* 距离新的一天 / 元旦期间距离新的一年倒计时 + 跨夜彩蛋
+ * 元旦皮肤生效时：倒计时改为「距离新的一年」（站点纪年 2009 → 2010），过夜失败彩蛋隐藏不触发；
+ * 皮肤关闭或过了元旦窗口，自动还原成原来的「距离新的一天」与彩蛋。 */
+const NY_CD = document.documentElement.classList.contains('ny-skin');
 const cdEl = document.getElementById('cd');
+const cdTitle = document.getElementById('cd-title');
 let cdDay = new Date().getDate();
 let cdBroken = false, cdBrokenSec = 44, cdPressed = false;
+if (NY_CD) {
+  cdTitle.textContent = '距离新的一年';
+  cdEl.classList.add('ny-year');
+}
 function cdTick() {
   const now = new Date();
   const d = now.getDate();
-  /* 跨夜瞬间仍开着页面的人：钟坏了 */
-  if (!cdBroken && d !== cdDay) {
+  /* 跨夜瞬间仍开着页面的人：钟坏了（元旦期间隐藏，不触发） */
+  if (!NY_CD && !cdBroken && d !== cdDay) {
     cdBroken = true;
     cdBrokenSec = 44;
     /* 成就：跨夜失败 = 触发首页过 00:00 彩蛋（需登入，失败静默） */
@@ -267,12 +275,16 @@ function cdTick() {
     return;
   }
   const next = new Date(now);
-  next.setHours(24, 0, 0, 0);
+  if (NY_CD) next.setFullYear(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+  else next.setHours(24, 0, 0, 0);
   const s = Math.max(0, Math.floor((next - now) / 1000));
   const p = n => String(n).padStart(2, '0');
-  cdEl.innerHTML = p(Math.floor(s / 3600)) + '<i>时</i>' + p(Math.floor(s % 3600 / 60)) + '<i>分</i>' + p(s % 60) + '<i>秒</i>';
+  cdEl.innerHTML = NY_CD
+    ? p(Math.floor(s / 86400)) + '<i>天</i>' + p(Math.floor(s % 86400 / 3600)) + '<i>时</i>' + p(Math.floor(s % 3600 / 60)) + '<i>分</i>' + p(s % 60) + '<i>秒</i>'
+    : p(Math.floor(s / 3600)) + '<i>时</i>' + p(Math.floor(s % 3600 / 60)) + '<i>分</i>' + p(s % 60) + '<i>秒</i>';
 }
 function cdEggModal() {
+  if (NY_CD) return; /* 元旦期间隐藏过夜失败彩蛋 */
   const back = document.createElement('div');
   back.className = 'modal-backdrop egg-modal';
   back.innerHTML = '<div class="win modal"><div class="win-body">' +
@@ -293,9 +305,14 @@ function cdEggModal() {
     }, 4000);
   };
 }
-window.ffMidnightEgg = () => { if (!cdBroken) { cdBroken = true; cdBrokenSec = 44; FF.api('/api/achievements/unlock', { body: { id: 'night_fail' } })
-      .then(r => { if (r && r.unlocked && r.achievement) FF.notifyAchievement(r.achievement); })
-      .catch(() => {}); setTimeout(cdEggModal, 3000); } }; /* 验证钩子 */
+window.ffMidnightEgg = () => {
+  if (NY_CD || cdBroken) return; /* 元旦期间隐藏过夜失败彩蛋 */
+  cdBroken = true; cdBrokenSec = 44;
+  FF.api('/api/achievements/unlock', { body: { id: 'night_fail' } })
+    .then(r => { if (r && r.unlocked && r.achievement) FF.notifyAchievement(r.achievement); })
+    .catch(() => {});
+  setTimeout(cdEggModal, 3000);
+}; /* 验证钩子 */
 cdTick();
 setInterval(cdTick, 1000);
 
