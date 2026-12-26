@@ -125,12 +125,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('friends-widget'
 
 let storyTimer;
 function showLv10Story(){
- const dlg=$('lv10-story'),btn=$('lv10-story-close'),tip=$('lv10-story-tip');
+ const dlg=$('lv10-story'),btn=$('lv10-story-close');
  if(!dlg||dlg.open)return;
- btn.disabled=true;let left=5;tip.textContent='还需阅读 '+left+' 秒';
+ btn.disabled=true;let left=5;
  dlg.showModal();
  clearInterval(storyTimer);
- storyTimer=setInterval(()=>{left--;if(left<=0){clearInterval(storyTimer);btn.disabled=false;tip.textContent='阅读完毕，可以关闭了'}else tip.textContent='还需阅读 '+left+' 秒'},1000);
+ storyTimer=setInterval(()=>{if(--left<=0){clearInterval(storyTimer);btn.disabled=false}},1000);
 }
 $('lv10-story').addEventListener('cancel',e=>{if($('lv10-story-close').disabled)e.preventDefault()});
 $('lv10-story').addEventListener('click',e=>{if(e.target===$('lv10-story')&&$('lv10-story-close').disabled)e.preventDefault()});
