@@ -13,7 +13,7 @@
 <div class="layout single">
   <main>
     <h1 class="page-title">消息<span class="en">NOTIFICATIONS</span></h1>
-    <p class="hint">有人回复、点赞、在你的个人空间留言、你关注的人发布了新帖子，或删除了你的内容时，会记录在这里。</p>
+    <p class="hint">有人回复、点赞、在你的个人空间留言、向你的匿名提问箱提问、你关注的人发布了新帖子，或删除了你的内容时，会记录在这里。</p>
     <section class="win">
       <div class="win-bar"><span class="bar-title">与我相关</span><span class="bar-sub" id="cnt"></span><span class="corner" aria-hidden="true">×</span></div>
       <div class="win-body"><div id="list"></div></div>
@@ -34,7 +34,8 @@ const LABEL = {
   guestbookReply: '回复了你在个人空间的留言',
   followPost: '发布了新帖子（你关注的人）',
   followUser: '关注了你', reportUser: '举报了你',
-  mikuRequest: '投稿了一个视频建议（mikufans）'
+  mikuRequest: '投稿了一个视频建议（mikufans）',
+  askboxQuestion: '向你的匿名提问箱提了一个问题'
 };
 function text(n) {
   const prefix = (n.follow ? '你关注的人 ' : '') + '<b>' + FF.esc(n.actorName || '某人') + '</b> ' + (LABEL[n.type] || '操作了你的内容');
@@ -50,10 +51,12 @@ function text(n) {
   if (n.mentionOf) floorBits.push('回复 @' + n.mentionOf.author + '(' + n.mentionOf.floor + '楼)');
   if (floorBits.length) detail += '<div class="hint">' + FF.esc(floorBits.join(' · ')) + '</div>';
   if (n.excerpt && n.type !== 'mikuRequest') detail += '<div class="hint">「' + FF.esc(n.excerpt) + '」</div>';
-  const link = n.threadId
+  const link = n.type === 'askboxQuestion'
+    ? '<a class="btn" style="margin-left:8px" href="askbox.html">去回答</a>'
+    : (n.threadId
     ? '<a class="btn" style="margin-left:8px" href="thread.html?id=' + FF.esc(n.threadId) + '">查看</a>'
     : (n.chat ? '<a class="btn" style="margin-left:8px" href="index.html">查看聊天室</a>'
-      : (n.profileId ? '<a class="btn" style="margin-left:8px" href="profile.html?id=' + FF.esc(n.profileId) + '">查看空间</a>' : ''));
+      : (n.profileId ? '<a class="btn" style="margin-left:8px" href="profile.html?id=' + FF.esc(n.profileId) + '">查看空间</a>' : '')));
   return prefix + (n.by ? '（' + (n.by === 'admin' ? '管理员' : n.by === 'owner' ? '帖主' : '本人') + '）' : '') +
     link + (detail ? '<div class="hint">' + detail + '</div>' : '');
 }

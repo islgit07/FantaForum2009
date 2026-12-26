@@ -4301,7 +4301,11 @@ route('POST', /^\/api\/askbox\/ask$/, async (req, res) => {
   const dup = ASKBOX.questions.find(x => x.from === me.id && x.to === to.id && x.text === textValue && now - x.ts < 15000);
   if (dup) return sendJSON(res, 200, { ok: true, id: dup.id, duplicate: true });
   const q = { id: uid(), to: to.id, from: me.id, text: textValue, answer: null, ts: now, answeredAt: null };
-  ASKBOX.questions.push(q); await saveAskbox(); sendJSON(res, 200, { ok: true, id: q.id });
+  ASKBOX.questions.push(q); await saveAskbox();
+  forum.notify(to.id, 'askboxQuestion', { id: 'anonymous', name: '匿名', role: 'user' }, {
+    excerpt: textValue.length > 60 ? textValue.slice(0, 60) + '…' : textValue
+  });
+  sendJSON(res, 200, { ok: true, id: q.id });
 });
 route('POST', /^\/api\/askbox\/answer$/, async (req, res) => {
   const me = askboxUser(req); await loadAskbox(); const b = await readJSON(req);
