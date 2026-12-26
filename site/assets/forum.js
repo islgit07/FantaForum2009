@@ -25,7 +25,7 @@
     link.dataset.nySkin = 'true';
     (document.head || root).appendChild(link);
     var s = document.createElement('script');
-    s.src = '/assets/ny2009.js?v=20261226';
+    s.src = '/assets/ny2009.js?v=20261227b';
     s.defer = true;
     (document.head || root).appendChild(s);
   } catch (e) { /* 皮肤失败不影响论坛本体 */ }

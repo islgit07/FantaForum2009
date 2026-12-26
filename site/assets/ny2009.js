@@ -113,6 +113,7 @@
         s: 2.2 + Math.random() * 2, tw: Math.random() * 10
       });
     }
+    if (sparks.length > 2200) sparks.splice(0, sparks.length - 2200);
   }
   function launch() {
     var x = W * (0.1 + Math.random() * 0.8);
@@ -155,12 +156,19 @@
   }
   function schedule() {
     var t = setTimeout(function () {
-      if (!document.hidden) launch();
+      if (!document.hidden) {
+        launch();
+        if (Math.random() < 0.65) launch();   /* 常常成对齐放 */
+        if (Math.random() < 0.25) launch();
+      }
       schedule();
-    }, 2400 + Math.random() * 2200);
+    }, 380 + Math.random() * 480);
     timers.push(t);
   }
-  function salvo(n) { for (var i = 0; i < n; i++) timers.push(setTimeout(launch, i * 170)); }
+  function salvo(n, gap) {
+    gap = gap || 120;
+    for (var i = 0; i < n; i++) timers.push(setTimeout(launch, i * gap));
+  }
   /* manual=true：用户主动点挂钟时，即使系统开了「减少动态效果」也照放一波 */
   function fireworks(manual) {
     if (reduce && !manual) return;
@@ -177,7 +185,7 @@
     });
     raf = requestAnimationFrame(frame);
     if (manual) { launch(); return; }
-    launch(); salvo(2);
+    launch(); salvo(10, 110);
     schedule();
   }
 
@@ -224,7 +232,7 @@
     handM = clock.querySelector('.ny-hand.m');
     yearEl = clock.querySelector('.ny-year');
     countEl = clock.querySelector('.ny-count');
-    clock.onclick = function () { fireworks(true); salvo(6); };
+    clock.onclick = function () { fireworks(true); salvo(16, 100); };
     clock.querySelector('.ny-off').onclick = function (ev) {
       ev.stopPropagation();
       try { localStorage.setItem('ff_ny_off', '1'); } catch (e) {}
@@ -251,7 +259,7 @@
       if (phase === 'a') {
         clock.classList.add('is-2010');
         banner();
-        if (!reduce) salvo(22);
+        if (!reduce) salvo(48, 80);
       }
     }
     phase = inA ? 'a' : 'b';
