@@ -15,15 +15,7 @@
     reduce = false;
     root.classList.add('ny-motion');
   }
-  var CYCLE = 60;   /* 一轮「最后一分钟」：分针走一圈，时针从 11 点走到 12 点 */
-  var HOLD = 14;    /* 跨年后保持 2010 的秒数，随后循环 */
-  var FIRST = 12;   /* 第一次打开页面后多少秒跨年（?first=3 可临时改短，仅用于预览） */
-  (function () {
-    var f = Number(new URLSearchParams(location.search).get('first'));
-    if (f > 0 && f < CYCLE) FIRST = f;
-  })();
-  var t0 = Date.now() - (CYCLE - FIRST) * 1000;
-  var phase = 'a';
+  var lastNyYear = null;
   var timers = [];
   var raf = 0;
   var mo = null;
@@ -213,7 +205,7 @@
   }
 
   /* ---------- 跨年挂钟 ---------- */
-  var clock = null, handH = null, handM = null, yearEl = null, countEl = null;
+  var clock = null, handH = null, handM = null, handS = null, yearEl = null, countEl = null;
   function buildClock() {
     clock = el('div');
     clock.id = 'ny-clock';
@@ -225,11 +217,12 @@
       '<span class="ny-num n12">12</span><span class="ny-num n3">3</span>' +
       '<span class="ny-num n9">9</span>' +
       '<span class="ny-year">2009</span><span class="ny-count"></span>' +
-      '<i class="ny-hand h"></i><i class="ny-hand m"></i><i class="ny-pin"></i><i class="ny-ring"></i>' +
+      '<i class="ny-hand h"></i><i class="ny-hand m"></i><i class="ny-hand s"></i><i class="ny-pin"></i><i class="ny-ring"></i>' +
       '<button type="button" class="ny-off" title="关掉元旦皮肤" aria-label="关掉元旦皮肤">×</button>';
     document.body.appendChild(clock);
     handH = clock.querySelector('.ny-hand.h');
     handM = clock.querySelector('.ny-hand.m');
+    handS = clock.querySelector('.ny-hand.s');
     yearEl = clock.querySelector('.ny-year');
     countEl = clock.querySelector('.ny-count');
     clock.onclick = function () { fireworks(true); salvo(20, 80); };
@@ -240,29 +233,27 @@
     };
   }
   function tick() {
-    var t = ((Date.now() - t0) / 1000) % (CYCLE + HOLD);
-    var inA = t < CYCLE;
-    var sec = inA ? t : t - CYCLE;
-    handM.style.transform = 'rotate(' + ((sec / CYCLE) * 360).toFixed(2) + 'deg)';
-    handH.style.transform = 'rotate(' + (inA ? -30 + (sec / CYCLE) * 30 : (sec / CYCLE) * 30).toFixed(2) + 'deg)';
-    if (inA) {
-      if (yearEl.textContent !== '2009') yearEl.textContent = '2009';
-      countEl.textContent = '距 2010 · ' + Math.ceil(CYCLE - sec) + 's';
-      if (phase === 'b') {
-        clock.classList.remove('is-2010');
-        clock.classList.add('fade');
-        timers.push(setTimeout(function () { if (clock) clock.classList.remove('fade'); }, 600));
-      }
+    var now = new Date();
+    var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds(), ms = now.getMilliseconds();
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    /* 三根指针严格按本机真实时间走：秒针每秒准确落在对应刻度 */
+    handS.style.transform = 'rotate(' + ((s + ms / 1000) * 6).toFixed(2) + 'deg)';
+    handM.style.transform = 'rotate(' + ((m + s / 60) * 6).toFixed(2) + 'deg)';
+    handH.style.transform = 'rotate(' + (((h % 12) + m / 60) * 30).toFixed(2) + 'deg)';
+    countEl.textContent = p2(h) + ':' + p2(m) + ':' + p2(s);
+    /* 站点纪年 2009 → 2010：12/31 为 2009，1/1 起为 2010；真实跨年瞬间放横幅与烟花 */
+    var nyYear = (now.getMonth() === 0 && now.getDate() <= 3) ? 2010 : 2009;
+    if (yearEl.textContent !== String(nyYear)) yearEl.textContent = String(nyYear);
+    if (lastNyYear === 2009 && nyYear === 2010) {
+      clock.classList.add('is-2010');
+      banner();
+      if (!reduce) salvo(60, 60);
+    } else if (nyYear === 2010) {
+      clock.classList.add('is-2010');
     } else {
-      if (yearEl.textContent !== '2010') yearEl.textContent = '2010';
-      countEl.textContent = '新年快乐';
-      if (phase === 'a') {
-        clock.classList.add('is-2010');
-        banner();
-        if (!reduce) salvo(60, 60);
-      }
+      clock.classList.remove('is-2010');
     }
-    phase = inA ? 'a' : 'b';
+    lastNyYear = nyYear;
   }
 
   /* ---------- 关掉皮肤：把页面还原成平时的样子 ---------- */

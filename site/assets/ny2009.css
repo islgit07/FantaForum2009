@@ -246,7 +246,7 @@ html.ny-skin #ny-clock .ny-year {
 html.ny-skin #ny-clock.is-2010 .ny-year { color: #fff; transform: scale(1.18); }
 html.ny-skin #ny-clock .ny-count {
   position: absolute; left: 0; right: 0; bottom: 11%; text-align: center;
-  font: 10px/1.2 "Courier New", monospace; color: #ffbf8a; letter-spacing: .04em;
+  font: 700 11px/1.2 "Courier New", monospace; color: #ffbf8a; letter-spacing: .04em;
 }
 html.ny-skin #ny-clock.is-2010 .ny-count { color: #ffe08a; }
 html.ny-skin #ny-clock .ny-hand {
@@ -256,6 +256,7 @@ html.ny-skin #ny-clock .ny-hand {
 }
 html.ny-skin #ny-clock .ny-hand.h { width: 6px; height: 22%; margin-left: -3px; background: #ffe08a; }
 html.ny-skin #ny-clock .ny-hand.m { width: 4px; height: 34%; margin-left: -2px; background: #ff5a4a; }
+html.ny-skin #ny-clock .ny-hand.s { width: 2px; height: 40%; margin-left: -1px; background: #fff3da; box-shadow: 0 0 6px #ff5a3c; }
 html.ny-skin #ny-clock .ny-pin {
   position: absolute; left: 50%; top: 50%; width: 12px; height: 12px;
   transform: translate(-50%, -50%); border-radius: 50%;
