@@ -1823,8 +1823,9 @@ function readForumCards() {
        不再丢掉——这类多见于官方号 / 匿名号 / 档案号 */
     const rawName = String(u.playerName || '').trim();
     const playerName = (!rawName || rawName.toLowerCase() === 'unknown') ? 'unknown' : rawName;
-    /* 角色名缺失时用论坛昵称兜底，保证 unknown 组也能显示 */
-    const charName = String((u.archive && u.archive.realName) || '').trim()
+    /* 角色名缺失时用论坛昵称兜底，保证 unknown 组也能显示；
+       paotuanCharName 供登录名与显示名不同的分身号（如「睡眠症」）指定跑团桌显示名 */
+    const charName = String((u.paotuanCharName || (u.archive && u.archive.realName)) || '').trim()
       || String(u.nickname || '').trim();
     if (!u.id || !charName) {
       skipped += 1;
