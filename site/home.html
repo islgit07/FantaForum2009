@@ -275,7 +275,7 @@ function cdTick() {
     return;
   }
   const next = new Date(now);
-  if (NY_CD) next.setFullYear(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+  if (NY_CD) { next.setFullYear(now.getFullYear() + 1, 0, 1); next.setHours(0, 0, 0, 0); }
   else next.setHours(24, 0, 0, 0);
   const s = Math.max(0, Math.floor((next - now) / 1000));
   const p = n => String(n).padStart(2, '0');
