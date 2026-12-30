@@ -240,10 +240,16 @@
     handS.style.transform = 'rotate(' + ((s + ms / 1000) * 6).toFixed(2) + 'deg)';
     handM.style.transform = 'rotate(' + ((m + s / 60) * 6).toFixed(2) + 'deg)';
     handH.style.transform = 'rotate(' + (((h % 12) + m / 60) * 30).toFixed(2) + 'deg)';
-    countEl.textContent = p2(h) + ':' + p2(m) + ':' + p2(s);
     /* 站点纪年 2009 → 2010：12/31 为 2009，1/1 起为 2010；真实跨年瞬间放横幅与烟花 */
     var nyYear = (now.getMonth() === 0 && now.getDate() <= 3) ? 2010 : 2009;
     if (yearEl.textContent !== String(nyYear)) yearEl.textContent = String(nyYear);
+    /* 倒计时目标是真实的下一年 1/1 00:00，每秒与系统时间严格同步 */
+    var target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+    var left = Math.max(0, Math.floor((target - now) / 1000));
+    var countTxt = nyYear === 2009
+      ? p2(Math.floor(left / 3600)) + ':' + p2(Math.floor(left % 3600 / 60)) + ':' + p2(left % 60)
+      : '新年快乐';
+    if (countEl.textContent !== countTxt) countEl.textContent = countTxt;
     if (lastNyYear === 2009 && nyYear === 2010) {
       clock.classList.add('is-2010');
       banner();
