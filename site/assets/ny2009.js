@@ -1,6 +1,7 @@
 /* 怪啖论坛 · 2009 → 2010 元旦皮肤
  * 只往页面里挂装饰层（灯笼 / 飘带 / 烟花 / 跨年挂钟），不改任何现有节点与功能。
- * 由 forum.js 在节日窗口内引导加载；点挂钟右上角「×」或过了 1 月 3 日即恢复原样。
+ * 由 forum.js 在节日窗口内强制加载，页面内不可关闭；1 月 4 日起自动还原。
+ * 手机端点击右下角挂钟可开关烟花。
  */
 (function () {
   'use strict';
@@ -17,6 +18,10 @@
   }
   var lastNyYear = null;
   var timers = [];
+  /* 手机端：点挂钟切换烟花开 / 关；桌面端：点挂钟加放一波 */
+  var isTouchDevice = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    || (('ontouchstart' in window) && Math.min(window.innerWidth, window.innerHeight) <= 820);
+  var fwOff = false, fwTimer = 0, fwScheduled = false;
   var raf = 0;
   var mo = null;
 
@@ -108,6 +113,7 @@
     if (sparks.length > 3000) sparks.splice(0, sparks.length - 3000);
   }
   function launch() {
+    if (fwOff) return;
     var x = W * (0.1 + Math.random() * 0.8);
     rockets.push({
       x: x, y: H + 14, tx: x + (Math.random() * 140 - 70), ty: H * (0.06 + Math.random() * 0.28),
@@ -147,7 +153,11 @@
     raf = requestAnimationFrame(frame);
   }
   function schedule() {
-    var t = setTimeout(function () {
+    if (fwScheduled) return;
+    fwScheduled = true;
+    fwTimer = setTimeout(function () {
+      fwTimer = 0;
+      if (fwOff) { fwScheduled = false; return; }
       if (!document.hidden) {
         launch();
         if (Math.random() < 0.65) launch();   /* 常常成对齐放 */
@@ -155,7 +165,34 @@
       }
       schedule();
     }, 240 + Math.random() * 360);
-    timers.push(t);
+    timers.push(fwTimer);
+  }
+  function stopFireworks() {
+    fwOff = true;
+    fwScheduled = false;
+    clearTimeout(fwTimer); fwTimer = 0;
+    cancelAnimationFrame(raf); raf = 0;
+    rockets = []; sparks = []; flashes = [];
+    if (cv) { cv.remove(); cv = null; }
+    ctx = null;
+    if (clock) {
+      clock.classList.add('fw-off');
+      clock.title = '点一下开启烟花';
+      clock.setAttribute('aria-label', '跨年挂钟，点一下开启烟花');
+    }
+  }
+  function startFireworks() {
+    fwOff = false;
+    if (clock) {
+      clock.classList.remove('fw-off');
+      clock.title = '点一下关闭烟花';
+      clock.setAttribute('aria-label', '跨年挂钟，点一下关闭烟花');
+    }
+    if (!cv) fireworks(false);
+    else { launch(); salvo(12, 90); schedule(); }
+  }
+  function toggleFireworks() {
+    if (fwOff) startFireworks(); else stopFireworks();
   }
   function salvo(n, gap) {
     gap = gap || 120;
@@ -163,6 +200,7 @@
   }
   /* manual=true：用户主动点挂钟时，即使系统开了「减少动态效果」也照放一波 */
   function fireworks(manual) {
+    if (fwOff) return;
     if (reduce && !manual) return;
     if (cv) return;
     cv = el('canvas'); cv.id = 'ny-fireworks'; cv.setAttribute('aria-hidden', 'true');
@@ -211,25 +249,23 @@
     clock.id = 'ny-clock';
     clock.setAttribute('role', 'img');
     clock.setAttribute('aria-label', '跨年挂钟');
-    clock.title = '点一下放烟花';
+    clock.title = isTouchDevice ? '点一下关闭烟花' : '点一下放烟花';
+    clock.setAttribute('aria-label', isTouchDevice ? '跨年挂钟，点一下关闭烟花' : '跨年挂钟');
     clock.innerHTML =
       '<i class="ny-ticks"></i>' +
       '<span class="ny-num n12">12</span><span class="ny-num n3">3</span>' +
       '<span class="ny-num n9">9</span>' +
       '<span class="ny-year">2009</span><span class="ny-count"></span>' +
-      '<i class="ny-hand h"></i><i class="ny-hand m"></i><i class="ny-hand s"></i><i class="ny-pin"></i><i class="ny-ring"></i>' +
-      '<button type="button" class="ny-off" title="关掉元旦皮肤" aria-label="关掉元旦皮肤">×</button>';
+      '<i class="ny-hand h"></i><i class="ny-hand m"></i><i class="ny-hand s"></i><i class="ny-pin"></i><i class="ny-ring"></i>';
     document.body.appendChild(clock);
     handH = clock.querySelector('.ny-hand.h');
     handM = clock.querySelector('.ny-hand.m');
     handS = clock.querySelector('.ny-hand.s');
     yearEl = clock.querySelector('.ny-year');
     countEl = clock.querySelector('.ny-count');
-    clock.onclick = function () { fireworks(true); salvo(20, 80); };
-    clock.querySelector('.ny-off').onclick = function (ev) {
-      ev.stopPropagation();
-      try { localStorage.setItem('ff_ny_off', '1'); } catch (e) {}
-      teardown();
+    clock.onclick = function () {
+      if (isTouchDevice) toggleFireworks();
+      else { fireworks(true); salvo(20, 80); }
     };
   }
   function tick() {
@@ -264,6 +300,7 @@
 
   /* ---------- 关掉皮肤：把页面还原成平时的样子 ---------- */
   function teardown() {
+    fwOff = true; fwScheduled = false; fwTimer = 0;
     timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
     timers = [];
     cancelAnimationFrame(raf); raf = 0;

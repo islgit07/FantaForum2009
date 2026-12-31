@@ -209,7 +209,7 @@ html.ny-skin #ny-fireworks {
   position: fixed; inset: 0; z-index: 800; pointer-events: none;
 }
 
-/* ---------- 跨年挂钟（右下角，可点、可关） ---------- */
+/* ---------- 跨年挂钟（右下角，可点；手机点按开关烟花） ---------- */
 html.ny-skin #ny-clock {
   position: fixed; right: 18px; bottom: 18px; z-index: 900;
   width: 136px; height: 136px; border-radius: 50%;
@@ -271,13 +271,10 @@ html.ny-skin #ny-clock.is-2010 .ny-ring { animation: ny-ring 1.6s ease-out 2; }
   0% { opacity: .9; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.7); }
 }
-html.ny-skin #ny-clock .ny-off {
-  position: absolute; right: -6px; top: -6px; width: 22px; height: 22px;
-  border-radius: 50%; border: 1px solid var(--ny-gold-deep);
-  background: #2a080d; color: #ffd98b; font: 12px/20px "Courier New", monospace;
-  text-align: center; cursor: pointer;
+html.ny-skin #ny-clock.fw-off {
+  filter: saturate(.55) brightness(.8);
+  box-shadow: 0 0 0 4px #8c1019, 0 0 0 5px var(--ny-gold-deep), 0 8px 22px #000b;
 }
-html.ny-skin #ny-clock .ny-off:hover { background: #8c1019; color: #fff; }
 
 /* ---------- 跨年横幅 ---------- */
 html.ny-skin .ny-banner {
