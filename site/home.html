@@ -13,6 +13,9 @@
 #forum-tools .tool-no, #forum-games .tool-no { font: 700 22px var(--mono); color: #7a828c; letter-spacing: 2px; transition: color .15s; }
 #forum-tools .chan-card:hover .tool-no, #forum-games .chan-card:hover .tool-no { color: var(--red-hot); }
 @media (max-width: 640px) { #forum-tools .tool-no, #forum-games .tool-no { font-size: 19px; } }
+/* 农场保卫战入口提示弹窗 */
+.garden-tip { margin: 4px 0 16px; font-size: 15px; line-height: 1.9; letter-spacing: 1px; }
+.garden-tip-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .home-module .module-note { margin: 0 0 10px; color: #8d99a7; font-size: 13px; }
 .site-foot .footer-link { margin-left: 10px; color: #9bd9ff; text-decoration: none; white-space: nowrap; }
 .site-foot .footer-link:hover { color: #fff; text-decoration: underline; }
@@ -222,7 +225,10 @@ function renderHome(d) {
     card('/spy.html', '谁是卧底', '04', '描述版与问答版玩法') +
     card('/bar.html', '酒吧', '05', '酒诡双人互动游戏') +
     card('/candy.html', '猫薄荷糖店', '06', '论坛小游戏') +
-    card('/petri.html', '怪谈农场', '07', '怪谈从地里长出来了');
+    card('/petri.html', '怪谈农场', '07', '怪谈从地里长出来了') +
+    card('/garden.html', '怪啖农场保卫战', '08', '植物大战怪谈');
+  const gardenCard = document.querySelector('#forum-games a[href="/garden.html"]');
+  if (gardenCard) gardenCard.addEventListener('click', e => { e.preventDefault(); openGardenNotice(); });
   const friendLink = (href, title, extra='') =>
     '<a class="footer-link" href="' + href + '"' + extra + '>' + title + '</a>';
   document.getElementById('friend-links').innerHTML =
@@ -231,6 +237,19 @@ function renderHome(d) {
     '<li><a href="thread.html?id=' + FF.esc(r.id) + '">' + FF.esc(r.title) +
       (r.isNew ? '<span class="tag-new">new</span>' : '') + '</a>' +
       '<span class="likes">♥ ' + r.likes + '</span></li>').join('') : '<li><span class="hint">暂无帖子。</span></li>';
+}
+
+/* 农场保卫战入口：先弹提示，点「进入游戏」才跳转 /garden.html */
+function openGardenNotice() {
+  const back = FF.openModal(
+    '<p class="garden-tip">游戏只做了前5关，内测存档不会保留</p>' +
+    '<div class="garden-tip-actions">' +
+      '<button type="button" class="btn ghost" data-garden-cancel>取消</button>' +
+      '<button type="button" class="btn primary" data-garden-go>进入游戏</button>' +
+    '</div>'
+  );
+  back.querySelector('[data-garden-cancel]').onclick = () => back.remove();
+  back.querySelector('[data-garden-go]').onclick = () => { location.href = '/garden.html'; };
 }
 
 (async () => {
